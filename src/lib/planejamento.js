@@ -1,7 +1,7 @@
 // Regras do Planejamento (Last Planner): EAP, dias úteis e, nas próximas
 // abas, cronograma, restrições e PPC. Regra pura: sem React, sem banco.
 // As quatro abas leem a MESMA lista de atividades (a EAP da obra).
-import { paraData, somarDias } from './formato.js'
+import { paraData, somarDias, diasEntre, segundaDaSemana } from './formato.js'
 
 // ── Dias úteis ────────────────────────────────────────────────
 // Calendário padrão: segunda a sexta, sem os feriados nacionais.
@@ -27,20 +27,46 @@ function pascoa(ano) {
   return `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`
 }
 
+const nacionaisPorAno = new Map()
 export function feriadosNacionais(ano) {
-  const p = pascoa(ano)
-  const fixos = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']
-  return [...fixos.map((md) => `${ano}-${md}`), somarDias(p, -48), somarDias(p, -47), somarDias(p, -2)].sort()
+  if (!nacionaisPorAno.has(ano)) {
+    const p = pascoa(ano)
+    const fixos = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']
+    nacionaisPorAno.set(ano, [...fixos.map((md) => `${ano}-${md}`), somarDias(p, -48), somarDias(p, -47), somarDias(p, -2)].sort())
+  }
+  return [...nacionaisPorAno.get(ano)]
 }
 
-// calendario: { dias: [1..5], feriados: ['AAAA-MM-DD', ...] }. Sem feriados
-// informados, usa os nacionais do ano de cada data.
+// calendario da obra: { dias: [1..5], feriados: ['AAAA-MM-DD', ...] }.
+// `feriados` são os da obra (municipais, ponto da empresa) e SOMAM aos nacionais.
 export function ehDiaUtil(iso, calendario = {}) {
   const dias = calendario.dias ?? DIAS_DE_TRABALHO_PADRAO
   if (!dias.includes(paraData(iso).getDay())) return false
-  const feriados = calendario.feriados ?? feriadosNacionais(Number(iso.slice(0, 4)))
-  return !feriados.includes(iso)
+  if ((calendario.feriados ?? []).includes(iso)) return false
+  return !feriadosNacionais(Number(iso.slice(0, 4))).includes(iso)
 }
+
+export const NOMES_DOS_DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+
+// "segunda a sexta", "segunda a sábado" ou a lista ("Seg, Qua, Sex").
+export function textoDosDias(dias = DIAS_DE_TRABALHO_PADRAO) {
+  const d = [...dias].sort((a, b) => a - b)
+  const LONGOS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+  const seguidos = d.length > 1 && d.every((x, i) => i === 0 || x === d[i - 1] + 1)
+  if (seguidos) return `${LONGOS[d[0]]} a ${LONGOS[d[d.length - 1]]}`
+  return d.map((x) => NOMES_DOS_DIAS[x]).join(', ')
+}
+
+export function errosDoCalendario({ dias, feriados }) {
+  const erros = {}
+  if (!Array.isArray(dias) || dias.length === 0) erros.dias = 'Marque pelo menos um dia de trabalho.'
+  else if (dias.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) erros.dias = 'Dia da semana inválido.'
+  if (!Array.isArray(feriados) || feriados.some((f) => !dataValida(f))) erros.feriados = 'Há um feriado com data inválida.'
+  return erros
+}
+
+// Feriados sem repetição e em ordem de data.
+export const arrumarFeriados = (feriados) => [...new Set(feriados)].sort()
 
 // Dias úteis de `inicio` a `fim`, contando os dois. Fim antes do início: 0.
 export function diasUteis(inicio, fim, calendario = {}) {
@@ -134,3 +160,105 @@ export function errosDaAtividade(dados) {
 }
 
 export const motivoParaNaoSalvarAtividade = (dados) => Object.values(errosDaAtividade(dados))[0] ?? null
+
+// ── Avanço: previsto x real ───────────────────────────────────
+// Previsto para hoje, em linha reta pelos DIAS ÚTEIS: antes do início 0,
+// depois do fim 100. Atividade sem dia útil no período: 100 quando acaba.
+export function previstoHoje(inicio, fim, hoje, calendario = {}) {
+  if (hoje < inicio) return 0
+  if (hoje >= fim) return 100
+  const total = diasUteis(inicio, fim, calendario)
+  if (total === 0) return 0
+  return Math.round((diasUteis(inicio, hoje, calendario) / total) * 100)
+}
+
+// A árvore (montarArvore) com o avanço de cada linha:
+//   - atividade sem filhas ativas: real = o % lançado; previsto pelas datas dela;
+//   - grupo: real e previsto são a média das atividades de dentro (as sem
+//     filhas), pesada pelos dias úteis de cada uma. O % do grupo não se digita.
+//   - atrasada: o real está abaixo do previsto para hoje.
+export function comAvanco(arvore, hoje, calendario = {}) {
+  const ativas = arvore.filter((x) => !x.arquivada)
+  const filhasDe = (id) => ativas.filter((x) => x.pai_id === id)
+  const folhasDe = (item) => {
+    const filhas = filhasDe(item.id)
+    return filhas.length === 0 ? [item] : filhas.flatMap(folhasDe)
+  }
+  const media = (folhas, valor) => {
+    const pesos = folhas.map((f) => Math.max(diasUteis(f.inicio, f.fim, calendario), 1))
+    const soma = pesos.reduce((s, p) => s + p, 0)
+    return Math.round(folhas.reduce((s, f, i) => s + valor(f) * pesos[i], 0) / soma)
+  }
+  const prev = (f) => previstoHoje(f.inicio, f.fim, hoje, calendario)
+  return arvore.map((item) => {
+    if (item.arquivada) return { ...item, ehGrupo: false, real: item.percentual, previsto: null, atrasada: false }
+    const folhas = folhasDe(item)
+    const ehGrupo = folhas.length > 1 || folhas[0] !== item
+    const real = ehGrupo ? media(folhas, (f) => f.percentual) : item.percentual
+    const previsto = ehGrupo ? media(folhas, prev) : prev(item)
+    return { ...item, ehGrupo, real, previsto, atrasada: real < previsto }
+  })
+}
+
+// Avanço da obra inteira (linhas de comAvanco): a média das atividades sem
+// filhas, pesada pelos dias úteis de cada uma, a mesma conta do grupo. Pesar
+// pelos grupos daria outro número quando há folga entre as de dentro.
+export function avancoGeral(linhas, calendario = {}) {
+  const folhas = linhas.filter((x) => !x.arquivada && !x.ehGrupo)
+  if (folhas.length === 0) return null
+  const pesos = folhas.map((f) => Math.max(diasUteis(f.inicio, f.fim, calendario), 1))
+  const soma = pesos.reduce((s, p) => s + p, 0)
+  const media = (campo) => Math.round(folhas.reduce((s, f, i) => s + f[campo] * pesos[i], 0) / soma)
+  const real = media('real')
+  const previsto = media('previsto')
+  return { real, previsto, atrasada: real < previsto, atrasadas: folhas.filter((f) => f.atrasada).length }
+}
+
+// O que se digita no campo de avanço: só número inteiro de 0 a 100.
+export function lerPercentual(texto) {
+  const t = String(texto ?? '').trim()
+  if (!/^\d{1,3}$/.test(t)) return null
+  const n = Number(t)
+  return n <= 100 ? n : null
+}
+export const ERRO_PERCENTUAL = 'Digite um número de 0 a 100.'
+
+// ── Escala do cronograma em barras ────────────────────────────
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const primeiroDoMes = (iso) => `${iso.slice(0, 7)}-01`
+const ultimoDoMes = (iso) => {
+  const [a, m] = iso.split('-').map(Number)
+  const d = new Date(a, m, 0) // dia 0 do mês seguinte
+  return `${a}-${String(m).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const contarDias = (de, ate) => diasEntre(de, ate) + 1
+
+// visao: 'Semanas' | 'Meses'. Devolve as colunas e a posição de hoje, em %
+// da largura; `barra(inicio, fim)` dá a posição de cada barra. null sem atividade.
+export function escalaDoCronograma(atividades, visao, hoje) {
+  const validas = atividades.filter((a) => dataValida(a.inicio) && dataValida(a.fim))
+  if (validas.length === 0) return null
+  const menor = validas.reduce((m, a) => (a.inicio < m ? a.inicio : m), validas[0].inicio)
+  const maior = validas.reduce((m, a) => (a.fim > m ? a.fim : m), validas[0].fim)
+  const porMes = visao === 'Meses'
+  const comeco = porMes ? primeiroDoMes(menor) : segundaDaSemana(menor)
+  const final = porMes ? ultimoDoMes(maior) : somarDias(segundaDaSemana(maior), 6)
+  const total = contarDias(comeco, final)
+  const pct = (dias) => (dias / total) * 100
+  const colunas = []
+  for (let c = comeco; c <= final;) {
+    const fimDaColuna = porMes ? ultimoDoMes(c) : somarDias(c, 6)
+    const [, m, d] = c.split('-')
+    colunas.push({
+      inicio: c,
+      rotulo: porMes ? `${MESES_CURTOS[Number(m) - 1]}/${c.slice(2, 4)}` : `${d}/${m}`,
+      esquerda: pct(contarDias(comeco, c) - 1), largura: pct(contarDias(c, fimDaColuna)),
+    })
+    c = somarDias(fimDaColuna, 1)
+  }
+  return {
+    colunas,
+    hoje: hoje >= comeco && hoje <= final ? pct(contarDias(comeco, hoje) - 0.5) : null,
+    barra: (inicio, fim) => ({ esquerda: pct(contarDias(comeco, inicio) - 1), largura: pct(contarDias(inicio, fim)) }),
+  }
+}

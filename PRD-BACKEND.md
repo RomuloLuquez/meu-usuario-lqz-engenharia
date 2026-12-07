@@ -404,6 +404,22 @@ Para que serve: a EAP de cada obra, a lista única que as quatro abas do Planeja
 **Quem mexe:** Gestor e Engenheiro de Campo das obras dele (RLS por obra, como `atividades`).
 **Índices úteis:** (`obra_id`, `pai_id`, `ordem`).
 
+## Tabela `obras_calendario` (Planejamento, Longo prazo, 07/12/2026)
+
+Para que serve: os dias de trabalho e os feriados próprios de cada obra. Sem linha = segunda a sexta,
+sem feriados da obra. Os feriados nacionais são calculados pelo app, não guardados.
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| id | uuid | sim | chave |
+| obra_id | uuid | sim | **único**: uma linha por obra |
+| dias | smallint[] | sim | 0 = domingo … 6 = sábado; pelo menos um; sem repetir |
+| feriados | date[] | sim | padrão vazio; municipais, ponto da empresa |
+| updated_at | timestamptz | sim | automático |
+
+**Quem mexe:** Gestor e Engenheiro de Campo das obras dele (RLS por obra). `grant` só para
+`authenticated` e `service_role`.
+
 ## Tabela `restricoes` (Planejamento, Médio prazo — ainda não construída)
 
 Os impedimentos do Lookahead: `obra_id`, `atividade_id` (da EAP, mesma obra), `descricao`, `tipo`

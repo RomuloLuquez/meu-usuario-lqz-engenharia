@@ -21,7 +21,10 @@ import { falta, situacaoDoPagamento, situacaoDaNota, pagamentoPendente, notaPend
 import { alertaDeDevolucao } from './obras.js'
 import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade, quantidadeNoAlmoxarifado } from './materiais.js'
 import { saldoDosMovimentos, insumoCritico, saidaNaEntrega, motivoParaNaoBaixar } from './estoque.js'
-import { motivoParaNaoSalvarAtividade, descendentes, proximaOrdem, montarArvore } from './planejamento.js'
+import {
+  motivoParaNaoSalvarAtividade, descendentes, proximaOrdem, montarArvore, lerPercentual, ERRO_PERCENTUAL,
+  errosDoCalendario, arrumarFeriados, DIAS_DE_TRABALHO_PADRAO,
+} from './planejamento.js'
 
 // Cópia mexível do mock, para salvar durante a sessão (some ao recarregar).
 const banco = structuredClone({
@@ -33,7 +36,7 @@ const banco = structuredClone({
   atividades: mock.mockAtividades, medicoes: mock.mockMedicoes,
   materiais: mock.mockMateriais, pedidos: mock.mockPedidos, pedidoHistorico: mock.mockPedidoHistorico,
   insumos: mock.mockInsumos, movimentos: mock.mockMovimentos,
-  eap: mock.mockEap,
+  eap: mock.mockEap, calendarios: mock.mockCalendarios,
 })
 
 const ok = (data) => Promise.resolve({ data: structuredClone(data), erro: null })
@@ -298,6 +301,42 @@ export function arquivarAtividadeDaEap(id, arquivada) {
   if (!a) return falha('Atividade não encontrada nesta obra.')
   a.arquivada = Boolean(arquivada)
   return ok(a)
+}
+
+// Avanço real (%) de uma atividade sem filhas ativas. O do grupo é calculado
+// pelas de dentro (comAvanco) e não se digita.
+export function atualizarPercentualDaEap(id, texto) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const lista = daObra(banco.eap)
+  const a = montarArvore(lista).find((x) => x.id === id)
+  if (!a) return falha('Atividade não encontrada nesta obra.')
+  if (lista.some((x) => x.pai_id === id && !x.arquivada)) {
+    return falha('O avanço do grupo é calculado pelas subatividades.')
+  }
+  const percentual = lerPercentual(texto)
+  if (percentual === null) return falha(ERRO_PERCENTUAL)
+  const salvo = lista.find((x) => x.id === id)
+  salvo.percentual = percentual
+  return ok(salvo)
+}
+
+// Calendário de trabalho da obra (dias da semana e feriados próprios).
+// Obra sem calendário salvo usa o padrão: segunda a sexta.
+export function buscarCalendario() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const c = daObra(banco.calendarios)[0]
+  return ok({ dias: c?.dias ?? DIAS_DE_TRABALHO_PADRAO, feriados: c?.feriados ?? [] })
+}
+
+export function salvarCalendario(dados) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const motivo = Object.values(errosDoCalendario(dados))[0]
+  if (motivo) return falha(motivo)
+  const campos = { dias: [...new Set(dados.dias)].sort((a, b) => a - b), feriados: arrumarFeriados(dados.feriados) }
+  const c = daObra(banco.calendarios)[0]
+  if (c) Object.assign(c, campos)
+  else banco.calendarios.push({ id: novoId('cal'), obra_id: obraAtualId, ...campos })
+  return ok(campos)
 }
 
 export function listarMedicoes() {

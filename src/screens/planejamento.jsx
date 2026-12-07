@@ -2,11 +2,17 @@
 // As quatro abas leem a MESMA lista (a EAP da obra), carregada uma vez aqui:
 // o que muda numa aba aparece nas outras. Sem nenhum preço (o engenheiro vê).
 import { useRef, useState } from 'react'
-import { listarEap, salvarAtividadeDaEap, arquivarAtividadeDaEap, listarAtividadesDaSemana, listarServicos } from '../lib/dados'
-import { montarArvore, paisPossiveis, errosDaAtividade, diasUteis, textoDiasUteis, filhasAtivas, TITULO_MAXIMO } from '../lib/planejamento'
+import {
+  listarEap, salvarAtividadeDaEap, arquivarAtividadeDaEap, atualizarPercentualDaEap,
+  buscarCalendario, salvarCalendario, listarAtividadesDaSemana,
+} from '../lib/dados'
+import {
+  montarArvore, paisPossiveis, errosDaAtividade, diasUteis, textoDiasUteis, filhasAtivas, TITULO_MAXIMO,
+  comAvanco, avancoGeral, escalaDoCronograma, lerPercentual, ERRO_PERCENTUAL,
+  textoDosDias, errosDoCalendario, arrumarFeriados, NOMES_DOS_DIAS,
+} from '../lib/planejamento'
 import { dataBR, dataCurta, diaDaSemana, hojeIso, segundaDaSemana } from '../lib/formato'
-import { previstoParaHoje, servicoAtrasado } from '../lib/obras'
-import { Cabecalho, Abas, Bloco, Etiqueta, Carregando, Vazio, Icon } from '../components'
+import { Cabecalho, Abas, Bloco, Etiqueta, Numero, Carregando, Vazio, Icon, useTelaLarga } from '../components'
 import { useCarga, juntar } from '../components/useCarga'
 import { Folha } from './materiais'
 
@@ -16,7 +22,7 @@ export function Planejamento({ avisar, params = {} }) {
   const segunda = segundaDaSemana(hojeIso())
   const [aba, setAba] = useState(ABAS.includes(params.aba) ? params.aba : 'EAP')
   const { data, erro, carregando, recarregar } = useCarga(() => juntar({
-    eap: listarEap(), servicos: listarServicos(), atividades: listarAtividadesDaSemana(segunda),
+    eap: listarEap(), calendario: buscarCalendario(), atividades: listarAtividadesDaSemana(segunda),
   }))
   const abas = <Abas abas={ABAS} atual={aba} onTrocar={setAba} rotulo="Horizonte do planejamento" />
 
@@ -34,19 +40,21 @@ export function Planejamento({ avisar, params = {} }) {
       </>
     )
   }
-  return <Horizontes inicial={data} aba={aba} abas={abas} avisar={avisar} />
+  return <Horizontes inicial={data} aba={aba} setAba={setAba} abas={abas} avisar={avisar} />
 }
 
-function Horizontes({ inicial, aba, abas, avisar }) {
+function Horizontes({ inicial, aba, setAba, abas, avisar }) {
   const [eap, setEap] = useState(inicial.eap)
-  // { tipo: 'nova', paiId? } | { tipo: 'editar', item } | { tipo: 'acoes', item }
+  const [calendario, setCalendario] = useState(inicial.calendario)
+  // { tipo: 'nova', paiId? } | { tipo: 'editar', item } | { tipo: 'acoes', item } | { tipo: 'avanco', linha } | { tipo: 'calendario' }
   const [folha, setFolha] = useState(null)
   const fechar = () => setFolha(null)
+  const trocarItem = (item) => setEap((l) => (l.some((x) => x.id === item.id) ? l.map((x) => (x.id === item.id ? item : x)) : [...l, item]))
 
   async function salvar(dados) {
     const { data, erro } = await salvarAtividadeDaEap(dados)
     if (erro) return erro
-    setEap((l) => (l.some((x) => x.id === data.id) ? l.map((x) => (x.id === data.id ? data : x)) : [...l, data]))
+    trocarItem(data)
     fechar()
     avisar(dados.id ? 'Atividade salva.' : 'Atividade criada.')
     return null
@@ -55,9 +63,27 @@ function Horizontes({ inicial, aba, abas, avisar }) {
   async function arquivar(item, arquivada) {
     const { data, erro } = await arquivarAtividadeDaEap(item.id, arquivada)
     if (erro) return erro
-    setEap((l) => l.map((x) => (x.id === data.id ? data : x)))
+    trocarItem(data)
     fechar()
     avisar(arquivada ? 'Atividade arquivada.' : 'Atividade de volta à EAP.')
+    return null
+  }
+
+  async function salvarAvanco(id, texto) {
+    const { data, erro } = await atualizarPercentualDaEap(id, texto)
+    if (erro) return erro
+    trocarItem(data)
+    fechar()
+    avisar('Avanço atualizado.')
+    return null
+  }
+
+  async function guardarCalendario(dados) {
+    const { data, erro } = await salvarCalendario(dados)
+    if (erro) return erro
+    setCalendario(data)
+    fechar()
+    avisar('Calendário da obra salvo.')
     return null
   }
 
@@ -71,8 +97,14 @@ function Horizontes({ inicial, aba, abas, avisar }) {
     <>
       <Cabecalho titulo="Planejamento" sub="EAP → Longo prazo → Médio prazo → Curto prazo" acao={novaAtividade}>{abas}</Cabecalho>
       <div className="miolo">
-        {aba === 'EAP' && <AbaEap eap={eap} onAbrir={(item) => setFolha({ tipo: 'acoes', item })} onNova={() => setFolha({ tipo: 'nova' })} />}
-        {aba === 'Longo prazo' && <CronogramaDosServicos servicos={inicial.servicos} />}
+        {aba === 'EAP' && (
+          <AbaEap eap={eap} calendario={calendario} onAbrir={(item) => setFolha({ tipo: 'acoes', item })}
+            onNova={() => setFolha({ tipo: 'nova' })} />
+        )}
+        {aba === 'Longo prazo' && (
+          <AbaLongoPrazo eap={eap} calendario={calendario} onAbrir={(linha) => setFolha({ tipo: 'avanco', linha })}
+            onCalendario={() => setFolha({ tipo: 'calendario' })} onIrParaEap={() => setAba('EAP')} />
+        )}
         {aba === 'Médio prazo' && (
           <div className="vazio construcao">
             <div className="icone"><Icon nome="ferramenta" /></div>
@@ -84,25 +116,30 @@ function Horizontes({ inicial, aba, abas, avisar }) {
       </div>
 
       {folha?.tipo === 'nova' && (
-        <FolhaAtividade titulo={folha.paiId ? 'Nova subatividade' : 'Nova atividade'} eap={eap}
+        <FolhaAtividade titulo={folha.paiId ? 'Nova subatividade' : 'Nova atividade'} eap={eap} calendario={calendario}
           inicial={{ titulo: '', inicio: hojeIso(), fim: hojeIso(), pai_id: folha.paiId ?? '' }} onSalvar={salvar} onFechar={fechar} />
       )}
       {folha?.tipo === 'editar' && (
-        <FolhaAtividade titulo="Editar atividade" eap={eap}
+        <FolhaAtividade titulo="Editar atividade" eap={eap} calendario={calendario}
           inicial={{ id: folha.item.id, titulo: folha.item.titulo, inicio: folha.item.inicio, fim: folha.item.fim, pai_id: folha.item.pai_id ?? '' }}
           onSalvar={salvar} onFechar={fechar} />
       )}
       {folha?.tipo === 'acoes' && (
-        <FolhaAcoes item={folha.item} eap={eap} onFechar={fechar} onArquivar={arquivar}
+        <FolhaAcoes item={folha.item} eap={eap} calendario={calendario} onFechar={fechar} onArquivar={arquivar}
           onEditar={() => setFolha({ tipo: 'editar', item: folha.item })}
           onSubatividade={() => setFolha({ tipo: 'nova', paiId: folha.item.id })} />
       )}
+      {folha?.tipo === 'avanco' && <FolhaAvanco linha={folha.linha} onSalvar={salvarAvanco} onFechar={fechar} />}
+      {folha?.tipo === 'calendario' && <FolhaCalendario inicial={calendario} onSalvar={guardarCalendario} onFechar={fechar} />}
     </>
   )
 }
 
+const notaDoCalendario = (cal) =>
+  `Dias úteis: ${textoDosDias(cal.dias)}, tirando os feriados nacionais${cal.feriados.length ? ` e ${cal.feriados.length === 1 ? 'o feriado' : `os ${cal.feriados.length} feriados`} da obra` : ''}.`
+
 // ── Aba EAP ───────────────────────────────────────────────────
-function AbaEap({ eap, onAbrir, onNova }) {
+function AbaEap({ eap, calendario, onAbrir, onNova }) {
   const [mostrarArquivadas, setMostrarArquivadas] = useState(false)
   if (eap.length === 0) {
     return (
@@ -112,8 +149,8 @@ function AbaEap({ eap, onAbrir, onNova }) {
       </Vazio>
     )
   }
-  const arvore = montarArvore(eap, { mostrarArquivadas })
-  const ativas = arvore.filter((x) => !x.arquivada).length
+  const linhas = comAvanco(montarArvore(eap, { mostrarArquivadas }), hojeIso(), calendario)
+  const ativas = linhas.filter((x) => !x.arquivada).length
   const arquivadas = eap.filter((x) => x.arquivada).length
   return (
     <>
@@ -124,10 +161,10 @@ function AbaEap({ eap, onAbrir, onNova }) {
         </label>
       )}
       <Bloco titulo="Estrutura da obra" direita={<span className="rotulo">{ativas} {ativas === 1 ? 'atividade' : 'atividades'}</span>}>
-        {arvore.length === 0 && (
+        {linhas.length === 0 && (
           <div className="bloco-corpo">Todas as atividades estão arquivadas. Marque “Mostrar arquivadas” para trazer alguma de volta.</div>
         )}
-        {arvore.map((a) => (
+        {linhas.map((a) => (
           <button key={a.id} type="button" className={`linha-item eap-linha ${a.temFilhos ? 'grupo' : ''} ${a.arquivada ? 'arquivada' : ''}`}
             style={{ paddingLeft: 14 + a.nivel * 18 }} onClick={() => onAbrir(a)}>
             <span className="eap-codigo">{a.codigo ?? '—'}</span>
@@ -135,20 +172,20 @@ function AbaEap({ eap, onAbrir, onNova }) {
               <div className="titulo">{a.titulo}</div>
               <div className="meta">
                 <span>{dataCurta(a.inicio)} a {dataCurta(a.fim)}</span>
-                <span>{textoDiasUteis(diasUteis(a.inicio, a.fim))}</span>
+                <span>{textoDiasUteis(diasUteis(a.inicio, a.fim, calendario))}</span>
                 <span>{a.arquivada ? 'Arquivada' : a.situacao}</span>
               </div>
             </div>
-            <div className="num-dir">{a.percentual}%</div>
+            <div className="num-dir">{a.real}%</div>
           </button>
         ))}
       </Bloco>
-      <p className="nota-rodape">O código (1, 1.1, 1.1.1) é automático e segue a ordem da lista. Dias úteis: segunda a sexta, sem feriados nacionais.</p>
+      <p className="nota-rodape">O código (1, 1.1, 1.1.1) é automático e segue a ordem da lista. O % de um grupo é a média das atividades de dentro. {notaDoCalendario(calendario)}</p>
     </>
   )
 }
 
-function FolhaAcoes({ item, eap, onFechar, onEditar, onSubatividade, onArquivar }) {
+function FolhaAcoes({ item, eap, calendario, onFechar, onEditar, onSubatividade, onArquivar }) {
   const [confirmando, setConfirmando] = useState(false)
   const [erro, setErro] = useState(null)
   const [enviando, setEnviando] = useState(false)
@@ -164,13 +201,13 @@ function FolhaAcoes({ item, eap, onFechar, onEditar, onSubatividade, onArquivar 
 
   return (
     <Folha titulo={nome} onFechar={onFechar}>
-      <p className="folha-resumo">{dataBR(item.inicio)} a {dataBR(item.fim)} · {textoDiasUteis(diasUteis(item.inicio, item.fim))} · {item.percentual}%</p>
+      <p className="folha-resumo">{dataBR(item.inicio)} a {dataBR(item.fim)} · {textoDiasUteis(diasUteis(item.inicio, item.fim, calendario))} · {item.real}%</p>
       {erro && <div className="faixa crit" role="alert"><span>{erro}</span></div>}
       {confirmando ? (
         <>
           <p className="folha-texto">
             Arquivar <b>{item.titulo}</b>?{filhas === 1 && ' A subatividade de dentro sai junto.'}{filhas > 1 && ` As ${filhas} subatividades de dentro saem junto.`} Ela
-            sai da EAP, mas não é apagada: dá para trazer de volta em “Mostrar arquivadas”.
+            sai da EAP e do cronograma, mas não é apagada: dá para trazer de volta em “Mostrar arquivadas”.
           </p>
           <div className="folha-acoes">
             <button type="button" className="btn escuro cheio" disabled={enviando} onClick={() => mudarArquivo(true)}>{enviando ? 'Arquivando…' : 'Sim, arquivar'}</button>
@@ -194,7 +231,7 @@ function FolhaAcoes({ item, eap, onFechar, onEditar, onSubatividade, onArquivar 
   )
 }
 
-function FolhaAtividade({ titulo, eap, inicial, onSalvar, onFechar }) {
+function FolhaAtividade({ titulo, eap, calendario, inicial, onSalvar, onFechar }) {
   const [dados, setDados] = useState(inicial)
   const [tocados, setTocados] = useState({})
   const [enviando, setEnviando] = useState(false)
@@ -204,7 +241,7 @@ function FolhaAtividade({ titulo, eap, inicial, onSalvar, onFechar }) {
   const tocar = (campo) => setTocados((t) => ({ ...t, [campo]: true }))
   const mostrar = (campo) => tocados[campo] && erros[campo]
   const opcoes = paisPossiveis(eap, inicial.id ?? null)
-  const uteis = !erros.inicio && !erros.fim ? diasUteis(dados.inicio, dados.fim) : null
+  const uteis = !erros.inicio && !erros.fim ? diasUteis(dados.inicio, dados.fim, calendario) : null
 
   // A trava é uma ref: o estado só muda depois do clique, e um duplo clique
   // rápido passaria pelos dois e criaria a atividade duas vezes.
@@ -249,7 +286,7 @@ function FolhaAtividade({ titulo, eap, inicial, onSalvar, onFechar }) {
             {mostrar('fim') && <span className="erro-campo">{erros.fim}</span>}
           </div>
         </div>
-        {uteis !== null && <p className="dica-campo">{textoDiasUteis(uteis)} (segunda a sexta, sem feriados)</p>}
+        {uteis !== null && <p className="dica-campo">{textoDiasUteis(uteis)} ({textoDosDias(calendario.dias)}, sem feriados)</p>}
         <div className="campo">
           <label className="rotulo" htmlFor="eap-pai">Fica dentro de</label>
           <select id="eap-pai" className="campo-claro" value={dados.pai_id} onChange={(e) => mudar('pai_id', e.target.value)}>
@@ -267,41 +304,235 @@ function FolhaAtividade({ titulo, eap, inicial, onSalvar, onFechar }) {
   )
 }
 
-// ── Abas ainda não refeitas: mostram o que a tela Semana já mostrava ──
-// Longo prazo e Curto prazo passam a ler a EAP nas próximas etapas.
-function CronogramaDosServicos({ servicos }) {
+// ── Aba Longo prazo: o cronograma ─────────────────────────────
+// Tela larga: barras por semana ou por mês. Celular: lista.
+function AbaLongoPrazo({ eap, calendario, onAbrir, onCalendario, onIrParaEap }) {
+  const larga = useTelaLarga()
+  const [visao, setVisao] = useState('Semanas')
   const hoje = hojeIso()
-  if (servicos.length === 0) {
-    return <Vazio icone="semana" titulo="Esta obra ainda não tem cronograma" texto="O gestor cadastra os serviços em Obras → Medição → Serviços da obra. O cronograma em barras da EAP entra na próxima etapa." />
+  const linhas = comAvanco(montarArvore(eap), hoje, calendario)
+  const botaoCalendario = (
+    <button type="button" className="btn pequeno" onClick={onCalendario}>
+      <Icon nome="semana" />Calendário: {textoDosDias(calendario.dias)}
+    </button>
+  )
+  if (linhas.length === 0) {
+    return (
+      <Vazio icone="semana" titulo="Ainda não há o que pôr no cronograma"
+        texto="O cronograma é desenhado com as atividades da EAP. Monte a EAP primeiro, com as datas de cada atividade.">
+        <button type="button" className="btn principal" onClick={onIrParaEap}>Ir para a EAP</button>
+      </Vazio>
+    )
   }
+  const geral = avancoGeral(linhas, calendario)
+  const { atrasadas } = geral
   return (
     <>
-      <div className="faixa info"><span>Por enquanto, os serviços do contrato. O cronograma em barras da EAP entra na próxima etapa.</span></div>
-      <Bloco titulo="Realizado x previsto para hoje">
-        {servicos.map((s) => {
-          const previsto = previstoParaHoje(s, hoje)
-          const atrasado = servicoAtrasado(s, hoje)
-          return (
-            <div key={s.id} className="linha-item">
-              <div className="corpo">
-                <div className="titulo">{s.item} · {s.descricao}</div>
-                <div className="meta">
-                  <span>{s.quantidade.toLocaleString('pt-BR')} {s.unidade}</span>
-                  <span>{dataCurta(s.inicio_previsto)} a {dataCurta(s.fim_previsto)}</span>
-                  <span>previsto hoje: {previsto}%</span>
-                  {atrasado && <Etiqueta cor="crit">Atrasado</Etiqueta>}
-                </div>
-                <div className={`barra-avanco ${atrasado ? 'atrasado' : ''}`}><i style={{ width: `${s.percentual_realizado}%` }} /></div>
-              </div>
-              <div className="num-dir">{s.percentual_realizado}%<small>realizado</small></div>
-            </div>
-          )
-        })}
-      </Bloco>
+      <div className="numeros">
+        <Numero rotulo="Avanço real" valor={`${geral.real}%`} cor={geral.atrasada ? 'crit' : 'ok'}
+          extra={atrasadas ? `${atrasadas} ${atrasadas === 1 ? 'atividade atrasada' : 'atividades atrasadas'}` : 'nada atrasado'} />
+        <Numero rotulo="Previsto para hoje" valor={`${geral.previsto}%`} extra={`pelas datas, em dias úteis`} />
+      </div>
+      <div className="crono-controles">
+        {botaoCalendario}
+        {larga && (
+          <div className="abas-claras crono-visao" role="tablist" aria-label="Escala do cronograma">
+            {['Semanas', 'Meses'].map((v) => (
+              <button key={v} type="button" role="tab" aria-selected={visao === v} onClick={() => setVisao(v)}>{v}</button>
+            ))}
+          </div>
+        )}
+      </div>
+      {larga ? <Barras linhas={linhas} visao={visao} hoje={hoje} onAbrir={onAbrir} /> : <ListaDoCronograma linhas={linhas} calendario={calendario} onAbrir={onAbrir} />}
+      <p className="nota-rodape">
+        {larga && 'A parte cheia da barra é o avanço real; o risco escuro, o previsto para hoje; a linha amarela, hoje. '}
+        Vermelho: o real está abaixo do previsto. Toque numa atividade para atualizar o avanço. {notaDoCalendario(calendario)}
+      </p>
     </>
   )
 }
 
+const rotuloDaLinha = (l) => `${l.codigo} ${l.titulo}: real ${l.real}%, previsto para hoje ${l.previsto}%${l.atrasada ? ', atrasada' : ''}`
+
+function Barras({ linhas, visao, hoje, onAbrir }) {
+  const escala = escalaDoCronograma(linhas, visao, hoje)
+  if (!escala) return null
+  const larguraColuna = visao === 'Semanas' ? 64 : 110
+  return (
+    <div className="bloco crono-rola">
+      <div className="crono" style={{ minWidth: 300 + escala.colunas.length * larguraColuna }}>
+        <div className="crono-linha crono-cab" aria-hidden="true">
+          <div className="crono-nome">Atividade</div>
+          <div className="crono-trilho">
+            {escala.colunas.map((c) => <span key={c.inicio} className="crono-coluna" style={{ left: `${c.esquerda}%`, width: `${c.largura}%` }}>{c.rotulo}</span>)}
+          </div>
+        </div>
+        {linhas.map((l) => {
+          const b = escala.barra(l.inicio, l.fim)
+          return (
+            <button key={l.id} type="button" className={`crono-linha ${l.ehGrupo ? 'grupo' : ''}`} aria-label={rotuloDaLinha(l)} onClick={() => onAbrir(l)}>
+              <div className="crono-nome" style={{ paddingLeft: 12 + l.nivel * 16 }}>
+                <span className="eap-codigo">{l.codigo}</span>
+                <span className="crono-titulo">{l.titulo}</span>
+                <small className={l.atrasada ? 'crit' : ''}>{l.real}%</small>
+              </div>
+              <div className="crono-trilho">
+                {escala.colunas.map((c) => <span key={c.inicio} className="crono-grade" style={{ left: `${c.esquerda}%` }} />)}
+                {escala.hoje !== null && <span className="crono-hoje" style={{ left: `${escala.hoje}%` }} />}
+                <span className={`crono-barra ${l.atrasada ? 'atrasada' : ''}`} style={{ left: `${b.esquerda}%`, width: `${b.largura}%` }}>
+                  <i style={{ width: `${l.real}%` }} />
+                  {l.previsto > 0 && l.previsto < 100 && <em style={{ left: `${l.previsto}%` }} />}
+                </span>
+              </div>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function ListaDoCronograma({ linhas, calendario, onAbrir }) {
+  return (
+    <Bloco titulo="Cronograma">
+      {linhas.map((l) => (
+        <button key={l.id} type="button" className={`linha-item eap-linha ${l.ehGrupo ? 'grupo' : ''}`} style={{ paddingLeft: 14 + l.nivel * 18 }}
+          aria-label={rotuloDaLinha(l)} onClick={() => onAbrir(l)}>
+          <span className="eap-codigo">{l.codigo}</span>
+          <div className="corpo">
+            <div className="titulo">{l.titulo}</div>
+            <div className="meta">
+              <span>{dataCurta(l.inicio)} a {dataCurta(l.fim)}</span>
+              <span>{textoDiasUteis(diasUteis(l.inicio, l.fim, calendario))}</span>
+              {l.atrasada && <Etiqueta cor="crit">Atrasada</Etiqueta>}
+            </div>
+            <div className={`barra-avanco ${l.atrasada ? 'atrasado' : ''}`}><i style={{ width: `${l.real}%` }} /></div>
+          </div>
+          <div className="num-dir">{l.real}%<small>prev. {l.previsto}%</small></div>
+        </button>
+      ))}
+    </Bloco>
+  )
+}
+
+function FolhaAvanco({ linha, onSalvar, onFechar }) {
+  const [texto, setTexto] = useState(String(linha.real))
+  const [tocado, setTocado] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [erroServidor, setErroServidor] = useState(null)
+  const travado = useRef(false)
+  const invalido = lerPercentual(texto) === null
+  const nome = `${linha.codigo} · ${linha.titulo}`
+
+  async function enviar(e) {
+    e.preventDefault()
+    setTocado(true)
+    if (invalido || travado.current) return
+    travado.current = true
+    setEnviando(true)
+    setErroServidor(null)
+    const erro = await onSalvar(linha.id, texto)
+    travado.current = false
+    setEnviando(false)
+    if (erro) setErroServidor(`Não salvou: ${erro}`)
+  }
+
+  return (
+    <Folha titulo={nome} onFechar={onFechar}>
+      <p className="folha-resumo">{dataBR(linha.inicio)} a {dataBR(linha.fim)} · previsto para hoje: {linha.previsto}%</p>
+      {linha.ehGrupo ? (
+        <p className="folha-texto">
+          O avanço de um grupo ({linha.real}%) é a média das atividades de dentro, pesada pelos dias úteis de cada uma.
+          Para mudar, atualize as atividades de dentro.
+        </p>
+      ) : (
+        <form onSubmit={enviar} noValidate>
+          {erroServidor && <div className="faixa crit" role="alert"><span>{erroServidor}</span></div>}
+          <div className="campo">
+            <label className="rotulo" htmlFor="avanco-real">Avanço real (%)</label>
+            <input id="avanco-real" className="campo-claro" inputMode="numeric" autoComplete="off" autoFocus maxLength={3}
+              value={texto} aria-invalid={tocado && invalido}
+              onChange={(e) => { setTexto(e.target.value.replace(/\D/g, '')); setTocado(true) }} onBlur={() => setTocado(true)} />
+            {tocado && invalido && <span className="erro-campo">{ERRO_PERCENTUAL}</span>}
+          </div>
+          <div className="acoes">
+            <button type="submit" className="btn principal cheio" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar avanço'}</button>
+          </div>
+        </form>
+      )}
+    </Folha>
+  )
+}
+
+function FolhaCalendario({ inicial, onSalvar, onFechar }) {
+  const [dias, setDias] = useState(inicial.dias)
+  const [feriados, setFeriados] = useState(inicial.feriados)
+  const [novo, setNovo] = useState(hojeIso())
+  const [removendo, setRemovendo] = useState(null)
+  const [enviando, setEnviando] = useState(false)
+  const [erroServidor, setErroServidor] = useState(null)
+  const travado = useRef(false)
+  const erros = errosDoCalendario({ dias, feriados })
+  const alternarDia = (d) => setDias((ds) => (ds.includes(d) ? ds.filter((x) => x !== d) : [...ds, d].sort((a, b) => a - b)))
+  const jaTem = feriados.includes(novo)
+
+  async function enviar() {
+    if (Object.keys(erros).length > 0 || travado.current) return
+    travado.current = true
+    setEnviando(true)
+    setErroServidor(null)
+    const erro = await onSalvar({ dias, feriados })
+    travado.current = false
+    setEnviando(false)
+    if (erro) setErroServidor(`Não salvou: ${erro}`)
+  }
+
+  return (
+    <Folha titulo="Calendário da obra" onFechar={onFechar}>
+      <p className="folha-resumo">Os dias úteis de todas as abas desta obra seguem este calendário. Os feriados nacionais já estão de fora.</p>
+      {erroServidor && <div className="faixa crit" role="alert"><span>{erroServidor}</span></div>}
+      <div className="campo">
+        <span className="rotulo">Dias de trabalho</span>
+        <div className="botoes-escolha sete-botoes" role="group" aria-label="Dias de trabalho">
+          {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+            <button key={d} type="button" aria-pressed={dias.includes(d)} onClick={() => alternarDia(d)}>{NOMES_DOS_DIAS[d]}</button>
+          ))}
+        </div>
+        {erros.dias && <span className="erro-campo">{erros.dias}</span>}
+      </div>
+      <div className="campo">
+        <span className="rotulo">Feriados da obra (municipais, ponto da empresa)</span>
+        {feriados.length === 0 && <p className="dica-campo">Nenhum. Só os nacionais ficam de fora.</p>}
+        {feriados.map((f) => (
+          <div key={f} className="feriado-linha">
+            <span>{diaDaSemana(f)} {dataBR(f)}</span>
+            {removendo === f ? (
+              <>
+                <button type="button" className="btn pequeno escuro" onClick={() => { setFeriados((fs) => fs.filter((x) => x !== f)); setRemovendo(null) }}>Sim, remover</button>
+                <button type="button" className="btn pequeno" onClick={() => setRemovendo(null)}>Não</button>
+              </>
+            ) : (
+              <button type="button" className="btn pequeno" onClick={() => setRemovendo(f)}>Remover</button>
+            )}
+          </div>
+        ))}
+        <div className="feriado-novo">
+          <input type="date" className="campo-claro" aria-label="Data do feriado" value={novo} onChange={(e) => setNovo(e.target.value)} />
+          <button type="button" className="btn pequeno" disabled={!novo || jaTem}
+            onClick={() => { setFeriados((fs) => arrumarFeriados([...fs, novo])); setNovo('') }}>Adicionar feriado</button>
+        </div>
+        {jaTem && <p className="dica-campo">Essa data já está na lista.</p>}
+      </div>
+      <div className="acoes">
+        <button type="button" className="btn principal cheio" disabled={enviando || Object.keys(erros).length > 0} onClick={enviar}>
+          {enviando ? 'Salvando…' : 'Salvar calendário'}
+        </button>
+      </div>
+    </Folha>
+  )
+}
+
+// ── Curto prazo, ainda não refeita: a lista da semana de antes ──
 function SemanaAtual({ atividades }) {
   if (atividades.length === 0) {
     return <Vazio icone="semana" titulo="Nenhuma atividade planejada para esta semana" texto="O Kanban da semana, lido da EAP, entra numa próxima etapa." />

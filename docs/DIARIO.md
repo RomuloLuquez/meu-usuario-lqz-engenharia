@@ -26,3 +26,9 @@ Uma linha por item aprovado na página "Testes do LQZ Engenharia": data, o que m
 - 07/12/2026 · Planejamento · trocar de obra troca a EAP inteira (EMLR só com as 3 dela).
 - 07/12/2026 · Planejamento · Engenheiro de Campo planeja na EAP e não vê valor em R$ em nenhuma aba.
 - 07/12/2026 · Planejamento · cartão Semana do Painel abre Curto prazo; botão da obra abre Longo prazo.
+- 07/12/2026 · Planejamento · subatividade arquivada dentro de grupo arquivado só volta com o grupo.
+- 07/12/2026 · Planejamento · Longo prazo: barras por semanas e por meses, linha de hoje e atrasadas em vermelho.
+- 07/12/2026 · Planejamento · Longo prazo no celular vira lista; Engenheiro de Campo não vê R$.
+- 07/12/2026 · Planejamento · atualizar % (0 a 100, recusa 150) e o grupo recalcula; grupo não recebe % à mão.
+- 07/12/2026 · Planejamento · calendário da obra: sábado, feriado da obra, remover pede confirmação, sem dia nenhum não salva.
+- 07/12/2026 · Planejamento · APTO302 e EMLR com calendário e cronograma próprios.

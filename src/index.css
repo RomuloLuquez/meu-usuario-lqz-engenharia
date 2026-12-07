@@ -413,3 +413,39 @@ textarea { width: 100%; min-height: 96px; border: 1px solid var(--cinza); border
 .folha-texto { font-size: 16px; line-height: 1.45; margin: var(--e3) 0 0 }
 .folha-acoes { display: grid; gap: var(--e2); margin-top: var(--e4) }
 @media (max-width: 420px) { .eap-codigo { min-width: 38px; font-size: 18px } }
+
+/* ── Planejamento: cronograma (Longo prazo) ───────────────── */
+.crono-controles { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); margin-top: var(--e3) }
+.crono-controles .btn svg { width: 18px; height: 18px }
+.crono-visao, .abas-claras.crono-visao { display: flex; margin: 0 0 0 auto; min-width: 220px }
+.crono-visao button { min-height: 44px }
+.crono-rola { overflow-x: auto }
+.crono { position: relative }
+.crono-linha { display: flex; align-items: stretch; width: 100%; min-height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--linha); background: none; text-align: left; color: inherit; font: inherit }
+.crono-linha:last-child { border-bottom: 0 }
+button.crono-linha:hover { background: var(--hover-claro) }
+.crono-linha.grupo .crono-titulo { font-weight: 700 }
+.crono-nome { flex: none; width: 300px; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 12px; border-right: 1px solid var(--linha); background: var(--branco); position: sticky; left: 0; z-index: 2 }
+button.crono-linha:hover .crono-nome { background: var(--hover-claro) }
+.crono-nome .eap-codigo { min-width: 38px; font-size: 17px }
+.crono-titulo { flex: 1; min-width: 0; font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
+.crono-nome small { font-family: var(--estreita); font-size: 17px; font-weight: 700 }
+.crono-nome small.crit { color: var(--crit-texto) }
+.crono-trilho { position: relative; flex: 1 }
+.crono-cab { min-height: 40px; background: var(--nevoa) }
+.crono-cab .crono-nome { background: var(--nevoa); font-size: 14px; font-weight: 600; color: var(--cinza) }
+.crono-coluna { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 6px; border-left: 1px solid var(--linha); font-size: 13px; font-weight: 600; color: var(--cinza); white-space: nowrap; overflow: hidden }
+.crono-grade { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--linha) }
+.crono-hoje { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--amarelo); z-index: 1 }
+.crono-barra { position: absolute; top: 50%; height: 18px; margin-top: -9px; min-width: 4px; border-radius: 4px; background: var(--tenue); border: 1px solid var(--musgo); overflow: hidden; z-index: 1 }
+.crono-barra i { display: block; height: 100%; background: var(--musgo) }
+.crono-barra.atrasada { border-color: var(--coral) }
+.crono-barra.atrasada i { background: var(--coral) }
+.crono-barra em { position: absolute; top: -1px; bottom: -1px; width: 3px; margin-left: -1px; background: var(--texto) }
+.crono-linha.grupo .crono-barra { height: 10px; margin-top: -5px; border-radius: 2px }
+.botoes-escolha.sete-botoes { grid-template-columns: repeat(7, minmax(0, 1fr)) }
+.botoes-escolha.sete-botoes button { min-height: 48px }
+.feriado-linha { display: flex; align-items: center; gap: var(--e2); padding: 6px 0; border-bottom: 1px solid var(--linha); font-size: 16px }
+.feriado-linha span { flex: 1 }
+.feriado-novo { display: flex; gap: var(--e2); margin-top: var(--e2); flex-wrap: wrap }
+.feriado-novo .campo-claro { flex: 1 1 160px }

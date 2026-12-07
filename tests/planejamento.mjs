@@ -2,6 +2,7 @@
 import {
   feriadosNacionais, ehDiaUtil, diasUteis, textoDiasUteis, dataValida, montarArvore, descendentes, paisPossiveis, filhasAtivas,
   proximaOrdem, errosDaAtividade, motivoParaNaoSalvarAtividade,
+  textoDosDias, errosDoCalendario, arrumarFeriados, previstoHoje, comAvanco, avancoGeral, lerPercentual, escalaDoCronograma,
 } from '../src/lib/planejamento.js'
 
 let ok = 0
@@ -21,7 +22,7 @@ conferir('segunda comum é dia útil', ehDiaUtil('2026-12-07'), true)
 conferir('sábado não é', ehDiaUtil('2026-12-12'), false)
 conferir('Natal não é', ehDiaUtil('2026-12-25'), false)
 conferir('sábado vira útil se a obra trabalha sábado', ehDiaUtil('2026-12-12', { dias: [1, 2, 3, 4, 5, 6] }), true)
-conferir('feriado informado substitui os nacionais', ehDiaUtil('2026-12-25', { feriados: [] }), true)
+conferir('feriado da obra soma aos nacionais', [ehDiaUtil('2026-12-08', { feriados: ['2026-12-08'] }), ehDiaUtil('2026-12-25', { feriados: ['2026-12-08'] })], [false, false])
 conferir('semana cheia: 5 dias úteis', diasUteis('2026-12-07', '2026-12-13'), 5)
 conferir('mesmo dia útil: 1', diasUteis('2026-12-07', '2026-12-07'), 1)
 conferir('semana do Natal: 4', diasUteis('2026-12-21', '2026-12-27'), 4)
@@ -85,6 +86,62 @@ conferir('sem datas', Object.keys(errosDaAtividade({ titulo: 'A' })), ['inicio',
 conferir('término antes do início', errosDaAtividade({ titulo: 'A', inicio: '2026-12-10', fim: '2026-12-07' }).fim, 'O término não pode ser antes do início.')
 conferir('motivo: o primeiro erro', motivoParaNaoSalvarAtividade({ titulo: '', inicio: '', fim: '' }), 'Escreva o nome da atividade.')
 conferir('motivo: nenhum', motivoParaNaoSalvarAtividade({ titulo: 'A', inicio: '2026-12-07', fim: '2026-12-07' }), null)
+
+// Calendário da obra
+conferir('texto dos dias: seguidos', [textoDosDias([1, 2, 3, 4, 5]), textoDosDias([6, 1, 2, 3, 4, 5])], ['segunda a sexta', 'segunda a sábado'])
+conferir('texto dos dias: salteados', textoDosDias([1, 3, 5]), 'Seg, Qua, Sex')
+conferir('sábado de trabalho entra na conta', diasUteis('2026-12-07', '2026-12-13', { dias: [1, 2, 3, 4, 5, 6] }), 6)
+conferir('feriado da obra sai da conta', diasUteis('2026-12-07', '2026-12-11', { feriados: ['2026-12-08'] }), 4)
+conferir('calendário sem dia: recusa', errosDoCalendario({ dias: [], feriados: [] }).dias, 'Marque pelo menos um dia de trabalho.')
+conferir('calendário com feriado inválido: recusa', Boolean(errosDoCalendario({ dias: [1], feriados: ['2026-02-30'] }).feriados), true)
+conferir('calendário certo', errosDoCalendario({ dias: [1, 2], feriados: ['2026-12-08'] }), {})
+conferir('feriados sem repetir e em ordem', arrumarFeriados(['2026-12-24', '2026-12-08', '2026-12-24']), ['2026-12-08', '2026-12-24'])
+
+// Previsto x real (semana de 07 a 11/12/2026, segunda a sexta)
+conferir('antes de começar: 0', previstoHoje('2026-12-07', '2026-12-11', '2026-12-04'), 0)
+conferir('no fim e depois: 100', [previstoHoje('2026-12-07', '2026-12-11', '2026-12-11'), previstoHoje('2026-12-07', '2026-12-11', '2026-12-20')], [100, 100])
+conferir('no primeiro dia: 1 de 5 = 20', previstoHoje('2026-12-07', '2026-12-11', '2026-12-07'), 20)
+conferir('na quarta: 3 de 5 = 60', previstoHoje('2026-12-07', '2026-12-11', '2026-12-09'), 60)
+conferir('fim de semana no meio não conta', previstoHoje('2026-12-10', '2026-12-15', '2026-12-13'), 50)
+
+const E = [
+  { id: 'g', pai_id: null, ordem: 1, titulo: 'Elétrica', inicio: '2026-12-07', fim: '2026-12-18', percentual: 99, arquivada: false },
+  { id: 'g1', pai_id: 'g', ordem: 1, titulo: 'Fiação', inicio: '2026-12-07', fim: '2026-12-11', percentual: 100, arquivada: false },
+  { id: 'g2', pai_id: 'g', ordem: 2, titulo: 'Tomadas', inicio: '2026-12-14', fim: '2026-12-18', percentual: 0, arquivada: false },
+  { id: 'g3', pai_id: 'g', ordem: 3, titulo: 'Velha', inicio: '2026-12-07', fim: '2026-12-08', percentual: 0, arquivada: true },
+  { id: 'h', pai_id: null, ordem: 2, titulo: 'Pintura', inicio: '2026-12-07', fim: '2026-12-11', percentual: 20, arquivada: false },
+]
+const av = comAvanco(montarArvore(E), '2026-12-09')
+const de = (id) => av.find((x) => x.id === id)
+conferir('grupo: real é a média das de dentro, não o digitado', [de('g').ehGrupo, de('g').real], [true, 50])
+conferir('grupo: previsto pesado pelos dias úteis', de('g').previsto, 30)
+conferir('arquivada não entra na conta do grupo', av.some((x) => x.id === 'g3'), false)
+conferir('atividade: real é o lançado', [de('h').ehGrupo, de('h').real, de('h').previsto], [false, 20, 60])
+conferir('atrasada quando real < previsto', [de('g').atrasada, de('g1').atrasada, de('h').atrasada], [false, false, true])
+conferir('avanço da obra pesado pelos dias úteis', avancoGeral(av), { real: 40, previsto: 40, atrasada: false, atrasadas: 1 })
+// Grupo com folga entre as de dentro: conta pelas atividades, não pelo tamanho do grupo
+const F = [
+  { id: 'k', pai_id: null, ordem: 1, titulo: 'Grupo', inicio: '2026-12-07', fim: '2026-12-18', percentual: 0, arquivada: false },
+  { id: 'k1', pai_id: 'k', ordem: 1, titulo: 'A', inicio: '2026-12-07', fim: '2026-12-08', percentual: 100, arquivada: false },
+  { id: 'k2', pai_id: 'k', ordem: 2, titulo: 'B', inicio: '2026-12-17', fim: '2026-12-18', percentual: 0, arquivada: false },
+  { id: 'm', pai_id: null, ordem: 2, titulo: 'Pintura', inicio: '2026-12-07', fim: '2026-12-11', percentual: 20, arquivada: false },
+]
+conferir('avanço da obra: grupo com folga não pesa a folga', avancoGeral(comAvanco(montarArvore(F), '2026-12-09')).real, 33)
+conferir('sem atividade: sem avanço', avancoGeral([]), null)
+
+conferir('percentual: aceita 0 a 100', [lerPercentual('0'), lerPercentual(' 45 '), lerPercentual('100')], [0, 45, 100])
+conferir('percentual: recusa o resto', [lerPercentual(''), lerPercentual('101'), lerPercentual('4,5'), lerPercentual('-1'), lerPercentual('abc')], [null, null, null, null, null])
+
+// Escala das barras
+const sem = escalaDoCronograma([{ inicio: '2026-12-09', fim: '2026-12-16' }], 'Semanas', '2026-12-07')
+conferir('semanas: de segunda a domingo', sem.colunas.map((c) => c.rotulo), ['07/12', '14/12'])
+conferir('semanas: colunas somam 100%', Math.round(sem.colunas.reduce((s, c) => s + c.largura, 0)), 100)
+conferir('barra: começa na quarta (2 de 14 dias) e dura 8 dias', [Math.round(sem.barra('2026-12-09', '2026-12-16').esquerda * 100) / 100, Math.round(sem.barra('2026-12-09', '2026-12-16').largura * 100) / 100], [14.29, 57.14])
+conferir('hoje dentro da escala', sem.hoje > 0 && sem.hoje < 10, true)
+const mes = escalaDoCronograma([{ inicio: '2026-11-23', fim: '2027-01-10' }], 'Meses', '2027-03-01')
+conferir('meses: rótulos', mes.colunas.map((c) => c.rotulo), ['nov/26', 'dez/26', 'jan/27'])
+conferir('hoje fora da escala: sem linha', mes.hoje, null)
+conferir('sem atividade: sem escala', escalaDoCronograma([], 'Meses', '2026-12-07'), null)
 
 console.log(`${ok}/${tot} — planejamento`)
 if (ok !== tot) process.exit(1)

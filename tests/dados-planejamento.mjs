@@ -1,6 +1,8 @@
 // EAP pela camada de dados (src/lib/dados.js, lendo o mock). Node puro.
 // Confere o que a tela não garante sozinha: obra certa e árvore sem laço.
-import { definirObraAtual, listarEap, salvarAtividadeDaEap, arquivarAtividadeDaEap } from '../src/lib/dados.js'
+import {
+  definirObraAtual, listarEap, salvarAtividadeDaEap, arquivarAtividadeDaEap, atualizarPercentualDaEap, buscarCalendario, salvarCalendario,
+} from '../src/lib/dados.js'
 
 let ok = 0
 let tot = 0
@@ -47,6 +49,20 @@ conferir('nem dentro de filha de arquivada (bug da revisão)',
   'A atividade escolhida para ficar dentro não está nesta obra.')
 await arquivarAtividadeDaEap('p3', false)
 conferir('desarquivar devolve', (await listarEap()).data.find((x) => x.id === 'p3').arquivada, false)
+
+// Avanço e calendário
+conferir('avanço de atividade de outra obra: recusa', (await atualizarPercentualDaEap('p6a', '50')).erro, 'Atividade não encontrada nesta obra.')
+conferir('avanço de grupo não se digita', (await atualizarPercentualDaEap('p3', '50')).erro, 'O avanço do grupo é calculado pelas subatividades.')
+conferir('avanço fora de 0 a 100: recusa', (await atualizarPercentualDaEap('p3a', '150')).erro, 'Digite um número de 0 a 100.')
+conferir('avanço salvo', (await atualizarPercentualDaEap('p3a', '75')).data.percentual, 75)
+conferir('apartamento sem calendário: padrão', (await buscarCalendario()).data, { dias: [1, 2, 3, 4, 5], feriados: [] })
+conferir('calendário sem dia: recusa', (await salvarCalendario({ dias: [], feriados: [] })).erro, 'Marque pelo menos um dia de trabalho.')
+await salvarCalendario({ dias: [6, 1, 2, 3, 4, 5, 1], feriados: ['2026-12-24', '2026-12-08', '2026-12-24'] })
+conferir('calendário salvo arrumado', (await buscarCalendario()).data, { dias: [1, 2, 3, 4, 5, 6], feriados: ['2026-12-08', '2026-12-24'] })
+await salvarCalendario({ dias: [1, 2, 3, 4, 5], feriados: [] })
+conferir('salvar de novo não duplica', (await buscarCalendario()).data.dias.length, 5)
+definirObraAtual('o-emlr')
+conferir('escola tem o calendário dela', (await buscarCalendario()).data.dias, [1, 2, 3, 4, 5, 6])
 
 console.log(`${ok}/${tot} — dados-planejamento`)
 if (ok !== tot) process.exit(1)

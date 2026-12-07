@@ -201,6 +201,13 @@ export const mockEap = [
   { id: 'p7', obra_id: 'o-emlr', pai_id: null, ordem: 2, titulo: 'Quadro elétrico do bloco A', inicio: naSemana(1), fim: naSemana(3), percentual: 0, situacao: 'Planejada', responsavel: 'Elétrica', servico_id: 's4', motivo: null, arquivada: false },
 ]
 
+// Calendário de trabalho de cada obra (somam aos feriados nacionais).
+// O Apartamento não tem: usa o padrão (segunda a sexta). A Escola trabalha
+// sábado e tem um feriado municipal inventado.
+export const mockCalendarios = [
+  { id: 'cal1', obra_id: 'o-emlr', dias: [1, 2, 3, 4, 5, 6], feriados: [naSemana(1)] },
+]
+
 // Restrições (impedimentos) do Lookahead. semana_inicio = a coluna
 // (segunda-feira) em que ela aparece no quadro.
 export const mockRestricoes = [

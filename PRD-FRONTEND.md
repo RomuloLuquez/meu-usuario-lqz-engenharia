@@ -375,13 +375,25 @@ arquivada não tem código e não fura a numeração), datas, dias úteis, % e s
 
 - Tocar numa atividade abre: **Editar**, **+ Subatividade**, **Arquivar** (pede confirmação; as
   filhas saem junto) ou **Desarquivar** (marcando "Mostrar arquivadas").
-- Dias úteis: segunda a sexta, sem feriados nacionais (Carnaval incluído). Configurar dias e
-  feriados por obra entra com a aba Longo prazo.
+- Dias úteis: pelo calendário da obra (padrão segunda a sexta), sempre sem os feriados nacionais
+  (Carnaval e Sexta-feira Santa incluídos).
 - Vazio: "Esta obra ainda não tem EAP" com o botão **Primeira atividade**.
 
-**Abas Longo, Médio e Curto prazo:** nas próximas etapas (cronograma em barras; Lookahead com
-restrições por tipo; Kanban da semana com PPC e causa do não realizado). Até lá, Longo prazo mostra
-os serviços do contrato e Curto prazo, a lista da semana abaixo.
+**Aba Longo prazo (pronta):** o cronograma da EAP.
+
+- Dois números no topo: **Avanço real** (média das atividades pesada pelos dias úteis) e **Previsto
+  para hoje** (pelas datas, linear nos dias úteis). Atividade atrasada = real abaixo do previsto.
+- Tela larga: barras sobre colunas de **Semanas** (segunda a domingo) ou **Meses**; parte cheia = real,
+  risco escuro = previsto hoje, linha amarela = hoje, vermelho = atrasada. Celular: lista com datas,
+  dias úteis, barra de % e o previsto.
+- Tocar numa atividade abre **Avanço real (%)** (teclado numérico, 0 a 100). Grupo com filhas não
+  recebe %: é calculado pelas filhas.
+- Botão **Calendário: …** abre o calendário da obra: dias de trabalho (pelo menos um) e feriados da
+  obra (remover pede confirmação). Vale para todas as abas desta obra.
+- Linha de base (previsto congelado x replanejado) fica para depois.
+
+**Abas Médio e Curto prazo:** nas próximas etapas (Lookahead com restrições por tipo; Kanban da
+semana com PPC e causa do não realizado). Até lá, Curto prazo mostra a lista da semana abaixo.
 
 ### Como era (vale até as abas Longo e Curto prazo ficarem prontas)
 
