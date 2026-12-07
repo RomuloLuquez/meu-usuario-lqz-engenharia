@@ -132,3 +132,107 @@ Cada função morta é uma mentira que o próximo leitor precisa desmascarar.
 - **Estado que nunca muda ou nunca é lido é lixo.**
 - **Limpeza NUNCA toca no banco nem em arquivo de dado.** Tabela ou coluna órfã
   continua existindo até decisão de quem é dono. Na dúvida, pergunte.
+
+## Checklist de testes vivo
+
+Rômulo não programa: decide o produto e testa na tela. O agente constrói. Para ele saber
+**o que testar** e o agente saber **o que deu errado**, existe uma página de testes viva,
+que o agente mantém e Rômulo marca. Vale em toda conversa, daqui pra frente.
+
+### 1. A página
+
+Na primeira melhoria que precisar de teste, criar uma página publicada (artifact) chamada
+**"Testes do LQZ Engenharia"**, com banco de dados próprio (as marcas ficam no servidor,
+não no navegador). Se não houver ferramenta de página publicada na conversa, criar
+`testes.html` na pasta do projeto, guardando as marcas no navegador, e avisar que, nesse
+caso, Rômulo precisa colar o resultado de volta no chat.
+
+A página tem:
+
+- **No topo, a rodada:** nome ("Rodada 2 · Cadastros no banco · 21/10"), nota curta do que
+  mudou e o que fazer antes de começar (ex.: "aperte Ctrl+F5").
+- **Um cartão por item**, agrupado por módulo, com:
+  - **título**: o que se testa, em uma linha;
+  - **passos**: numerados, uma ação por passo, com os nomes exatos da tela
+    ("Clique em **+ Empresa**", e não "crie uma empresa");
+  - **esperado**: o que se vê se deu certo, respondível com sim ou não;
+  - **três botões**: `A testar` · `Funcionou` · `Problema`;
+  - **campo de observação**.
+- Sem enfeite: é ferramenta. Funciona no celular.
+
+### 2. O ciclo
+
+1. O agente constrói a melhoria.
+2. **Antes de passar**, confere sozinho: `npm run check`, a tela no navegador (nas duas
+   obras), e, quando mexer no banco, o teste de permissões. **Só passa o que passou.** O que
+   não conseguiu conferir (ex.: exige a senha do Rômulo), diz qual.
+3. Escreve os itens na página e manda o link com uma linha de resumo por item.
+4. Rômulo testa e marca, escrevendo o que viu nos que deram problema.
+5. Rômulo avisa ("atualizei os testes"). O agente lê as marcas direto da página; nada é
+   copiado para o chat.
+6. **Para cada problema, a causa antes do conserto**: ler código, registros do servidor e
+   banco. Explicar em uma linha o que acontecia e o que mudou.
+7. **Limpar a página**: o que passou **sai**; o que deu problema volta como `A testar`, com
+   passos ajustados; o novo entra. Atualizar a nota da rodada.
+8. Repetir até não sobrar nada. A rodada fecha e a página diz "nada a testar agora".
+
+**Nada morto fica guardado.** A página mostra só o que falta testar. Histórico, se houver,
+é uma linha por item aprovado em `docs/DIARIO.md` (data, o que mudou, o que passou), nunca
+na página.
+
+### 3. Como escrever um bom item
+
+- **Um comportamento por item.** "Cadastrar e editar" são dois, se podem falhar separados.
+- **Passos que qualquer pessoa repete**, na ordem da tela.
+- **Esperado observável:** "a empresa aparece na lista com o telefone novo", não "salva
+  corretamente".
+- **Caminho errado também:** campo vazio, e-mail inválido, botão clicado duas vezes, o que
+  não deveria ser permitido.
+- **Dizer qual conta usar** quando importa (Gestor, Engenheiro de Campo, Cliente, Pendente)
+  e **qual obra** (APTO302, EMLR).
+- **Dizer se o teste grava dado de verdade**, e como desfazer depois.
+
+### 4. Quando o banco entra: itens que nunca faltam
+
+Para cada tela que passa a gravar, incluir itens que provem:
+
+| Prova | O item pergunta | Por que |
+|---|---|---|
+| **Ficou gravado** | Depois de salvar, **aperte F5**: continua lá? | O protótipo guardava na memória; o banco pode não ter gravado e a tela fingir que sim |
+| **Gravou certo** | O que voltou do F5 é exatamente o digitado (acento, data, número, ordem)? | Tradução tela ↔ banco perde campo sem avisar |
+| **Cada um vê o seu** | Com outro perfil e outra obra, vê só o que deve? | A RLS é a única tranca de verdade; esconder botão não protege |
+| **Quem não pode, não consegue, e é avisado** | O perfil sem permissão tenta gravar: o banco recusa **e a tela diz por quê**? | Recusa calada parece bug |
+| **Nada duplica** | Salvar duas vezes, importar de novo, tirar e pôr de volta: repete? | Duplo clique e reimportação são as duplicatas mais comuns |
+| **Apagar não some com histórico** | Desativar algo que outra tela usa: a outra tela continua funcionando? | Registro lido em outro lugar se desativa, não se apaga |
+| **Lista vazia e lista grande** | Sem dado, a tela diz o que fazer? Com muitos, aparece tudo? | O Supabase corta em 1.000 linhas sem avisar |
+| **Erro de rede** | Se a internet cair no meio, a tela diz que não salvou? | Gravação perdida sem aviso é o pior defeito |
+
+Do lado do agente, antes de passar qualquer item de banco:
+
+- **Toda mudança no banco é migration versionada** no projeto, nunca clique no painel.
+- **Teste de permissões automático**: cada perfil tenta ler e gravar no seu e no do vizinho
+  (outra obra), numa transação desfeita no fim. Roda após qualquer mudança de permissão.
+- **Revisão de código** (`/code-review`) em toda mudança na camada de dados, RLS ou login,
+  antes de subir.
+- **Avisos de segurança do painel do Supabase** conferidos após cada mudança, cada um
+  explicado (intencional ou a corrigir).
+
+### 5. O que o agente nunca faz
+
+- Digitar senha, chave ou token, nem criar conta em nome do Rômulo. O passo diz "entre com
+  a sua conta" e ele faz.
+- Pôr segredo (chave, senha, `.env`) no código, no Git ou na página de testes.
+- Usar dado real de cliente como exemplo. Exemplo é sempre fictício.
+- Dizer que algo está pronto sem rodar o portão e olhar a tela; se não conseguiu olhar,
+  dizer.
+- Apagar dado de verdade para "limpar o teste". Desativar, sim; apagar, só com o ok dele.
+
+### 6. Como responder depois de cada rodada
+
+Resposta curta, em português simples, sem jargão:
+
+- o que passou e saiu da página;
+- tabela de problemas: **o que estava acontecendo** · **o que mudou**;
+- o que voltou para teste e o que é novo;
+- o que não deu para conferir e por quê;
+- o que espera decisão do Rômulo — uma pergunta de cada vez, com a recomendação.
