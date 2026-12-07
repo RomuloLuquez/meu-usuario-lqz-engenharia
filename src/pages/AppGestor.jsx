@@ -15,6 +15,7 @@ import { DiarioDeHoje } from '../screens/diario-hoje'
 import { Diarios, Dia } from '../screens/diarios'
 import { Semana } from '../screens/semana'
 import { Equipamentos } from '../screens/equipamentos'
+import { Materiais } from '../screens/materiais'
 import { Servicos } from '../screens/servicos'
 import { Medicao } from '../screens/medicao'
 import { Fornecedores } from '../screens/fornecedores'
@@ -32,6 +33,7 @@ const MENU_LATERAL = [
     { tela: 'diarios', rotulo: 'Diário', icone: 'diario' },
     { tela: 'semana', rotulo: 'Semana', icone: 'semana' },
     { tela: 'equipamentos', rotulo: 'Equipamentos', icone: 'equip' },
+    { tela: 'materiais', rotulo: 'Materiais', icone: 'material' },
   ] },
   { grupo: 'Financeiro', itens: [
     { tela: 'pagamentos', rotulo: 'Pagamentos', icone: 'pagamento' },
@@ -57,6 +59,7 @@ const ATALHOS_CAMPO = [
   { tela: 'diarios', rotulo: 'Diários anteriores', texto: 'Todos os dias da obra', icone: 'diario' },
   { tela: 'semana', rotulo: 'Semana e cronograma', texto: 'Atividades e % realizado', icone: 'semana' },
   { tela: 'equipamentos', rotulo: 'Equipamentos', texto: 'O que está na obra', icone: 'equip' },
+  { tela: 'materiais', rotulo: 'Materiais', texto: 'Pedidos, do pedido à frente de serviço', icone: 'material' },
 ]
 const ATALHOS_MAIS = [
   { tela: 'pagamentos', rotulo: 'Pagamentos', texto: 'Comprovantes lançados', icone: 'pagamento' },
@@ -76,7 +79,7 @@ const ACENDE = {
   'novo-pagamento': ['conciliacao', 'conciliacao'], 'nova-nota': ['conciliacao', 'conciliacao'],
   obras: ['obras', 'obras'], obra: ['obras', 'obras'], servicos: ['obras', 'obras'], medicao: ['obras', 'obras'],
   campo: ['', 'campo'], 'diario-hoje': ['diarios', 'campo'], diarios: ['diarios', 'campo'], dia: ['diarios', 'campo'],
-  semana: ['semana', 'campo'], equipamentos: ['equipamentos', 'campo'],
+  semana: ['semana', 'campo'], equipamentos: ['equipamentos', 'campo'], materiais: ['materiais', 'campo'],
   pagamentos: ['pagamentos', 'mais'], pagamento: ['pagamentos', 'mais'], notas: ['notas', 'mais'], nota: ['notas', 'mais'],
   fornecedores: ['fornecedores', 'mais'], comparativo: ['comparativo', 'mais'], usuarios: ['usuarios', 'mais'],
   perfil: ['perfil', 'mais'], mais: ['', 'mais'],
@@ -115,6 +118,7 @@ function Shell({ perfil, onSair }) {
       case 'dia': corpo = <Dia {...p} params={params} />; break
       case 'semana': corpo = <Semana {...p} />; break
       case 'equipamentos': corpo = <Equipamentos {...p} />; break
+      case 'materiais': corpo = <Materiais {...p} />; break
       case 'servicos': corpo = <Servicos {...p} />; break
       case 'medicao': corpo = <Medicao {...p} />; break
       case 'fornecedores': corpo = <Fornecedores {...p} />; break

@@ -14,7 +14,10 @@ export const ORIGENS_EQUIPAMENTO = ['Próprio', 'Locado']
 export const SITUACOES_EQUIPAMENTO = ['Em uso', 'Parado', 'Em manutenção', 'Devolvido']
 export const SITUACOES_ATIVIDADE = ['Planejada', 'Em andamento', 'Concluída', 'Não feita']
 export const SITUACOES_MEDICAO = ['Rascunho', 'Enviada', 'Aprovada']
-export const PERFIS = ['Gestor', 'Engenheiro de Campo', 'Cliente', 'Pendente']
+export const SITUACOES_PEDIDO = ['Solicitar', 'Em cotação', 'Comprado', 'No almoxarifado', 'Entregue na frente']
+export const PRIORIDADES_PEDIDO = ['Normal', 'Crítico']
+export const CATEGORIAS_MATERIAL = ['Grosso', 'Acabamento', 'Instalações']
+export const PERFIS =['Gestor', 'Engenheiro de Campo', 'Cliente', 'Pendente']
 export const PAPEIS_NA_OBRA = ['Engenheiro de Campo', 'Cliente']
 
 // Cor da etiqueta. "Em andamento" e "Concluída" mudam de cor conforme o que
@@ -26,6 +29,8 @@ const CORES = {
   equipamento: { 'Em uso': 'ok', Parado: 'aten', 'Em manutenção': 'crit', Devolvido: 'neutra' },
   atividade: { Planejada: 'aten', 'Em andamento': 'aten', 'Concluída': 'ok', 'Não feita': 'crit' },
   medicao: { Rascunho: 'neutra', Enviada: 'aten', Aprovada: 'ok' },
+  // O app não tem azul: material grosso usa o musgo claro (info).
+  categoria_material: { Grosso: 'info', Acabamento: 'ok', 'Instalações': 'ok' },
 }
 
 export function corDaSituacao(lista, situacao) {

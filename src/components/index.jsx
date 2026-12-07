@@ -28,7 +28,8 @@ const P = {
   comparar: <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />,
   fotos: <><rect x="3" y="5" width="18" height="15" rx="2" /><circle cx="8.5" cy="10" r="1.5" /><path d="M21 16l-5-5-8 9" /></>,
   diario: <><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11" /></>,
-  ferramenta: <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z" />,
+  material: <><rect x="8" y="5" width="8" height="5" rx="1" /><rect x="3" y="12" width="8" height="5" rx="1" /><rect x="13" y="12" width="8" height="5" rx="1" /><path d="M3 20h18" /></>,
+  ferramenta:<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z" />,
   sair: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
   trocar: <path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7" />,
 }

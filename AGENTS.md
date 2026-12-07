@@ -13,9 +13,11 @@ A pessoa toca várias obras ao mesmo tempo e os dados nunca podem se misturar.
 
 1. **Toda tabela de lançamento tem `obra_id` obrigatório** (`not null`), desde a
    primeira migration: pagamentos, notas, vínculos, diários, fotos, serviços, preços,
-   atividades, medições, itens de medição — e qualquer tabela nova.
+   atividades, medições, itens de medição, pedidos de material e seu histórico — e
+   qualquer tabela nova.
    Exceções conscientes, que são cadastro e não lançamento: `fornecedores`
-   (compartilhado entre as obras, decisão de 06/12/2026), `profiles`, e
+   (compartilhado entre as obras, decisão de 06/12/2026), `materiais` (o catálogo de
+   materiais, compartilhado entre as obras, decisão de 07/12/2026), `profiles`, e
    `equipamentos.obra_id`, que pode ficar vazio quando o equipamento está "No depósito".
 2. **Todo módulo novo filtra por `obra_id`.** Quem filtra é `src/lib/dados.js`: a obra
    escolhida fica guardada lá (`definirObraAtual`) e as funções de lançamento usam

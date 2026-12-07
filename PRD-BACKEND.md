@@ -267,6 +267,41 @@ Para que serve: cada equipamento, próprio ou locado, e onde ele está agora.
 
 ---
 
+## Tabelas de Materiais (Fase 4, acrescentada em 07/12/2026)
+
+Hoje só no mock (`src/lib/mockData.js`). Viram migration quando o banco entrar.
+Só o Gestor lê e grava (o Engenheiro de Campo não vê: o pedido mostra fornecedor).
+
+**`materiais`** — catálogo, compartilhado entre as obras (como `fornecedores`, sem `obra_id`):
+`id`, `nome` (sim), `unidade` (sim), `categoria` (CHECK: `Grosso`, `Acabamento`, `Instalações`).
+
+**`pedidos`** — um lote de material de uma obra:
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| id | uuid | sim | chave |
+| obra_id | uuid | sim | |
+| material_id | uuid | sim | → `materiais` |
+| quantidade | numeric | sim | > 0 |
+| frente | text | sim | frente de serviço (ex.: Banheiro social) |
+| prioridade | text | sim | CHECK: `Normal`, `Crítico` |
+| situacao | text | sim | CHECK: `Solicitar`, `Em cotação`, `Comprado`, `No almoxarifado`, `Entregue na frente` |
+| fornecedor_id | uuid | não | → `fornecedores`; obrigatório a partir de `Comprado` |
+| previsao_entrega | date | não | obrigatório a partir de `Comprado` |
+| qtd_bate_nf | boolean | não | conferência do recebimento |
+| estado_ok | boolean | não | conferência do recebimento |
+| avarias | text | não | |
+| foto_nf_caminho | text | não | Storage, pasta da obra (entra com o banco) |
+| created_at | timestamptz | sim | automático |
+
+**`pedido_historico`** — cada mudança de coluna: `id`, `obra_id` (sim), `pedido_id` (sim),
+`situacao` (mesmo CHECK), `data` (date, sim). Daqui saem os dias na coluna e o prazo até o almoxarifado.
+
+**Regra:** o pedido só anda para a próxima coluna (`src/lib/materiais.js`, `motivoParaNaoMover`).
+**Índices úteis:** `pedidos(obra_id, situacao)`, `pedido_historico(pedido_id)`.
+
+---
+
 ## Tabela `servicos`
 
 Para que serve: os itens do contrato de cada obra. São o cronograma (com datas e % realizado) e a base

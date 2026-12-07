@@ -64,16 +64,18 @@ diário, foto e equipamento passam a morar aqui.
 - **Não lê o WhatsApp nem o e-mail sozinho.** Você sobe o arquivo (foto, PDF ou XML).
 - **Não puxa o extrato do banco.** A conciliação da v1 é *pagamento ↔ nota fiscal*. Comparar com o
   extrato bancário fica para a v2 (ver "A conta que vai chegar depois").
-- **Não controla estoque de materiais.** Equipamento sim; material (entrada, saída, saldo) fica para a v2.
+- ~~Não controla estoque de materiais.~~ **Mudou em 07/12/2026 (você):** Materiais (pedidos e estoque)
+  entrou na v1, como Fase 4. Ver "Materiais" abaixo.
 - **Não faz cronograma com dependências e caminho crítico** (tipo MS Project). A v1 tem início e fim
   previstos e % realizado por serviço.
 - **Não é app de loja (iPhone/Android).** Funciona no navegador do celular, com atalho na tela inicial.
 
 ## Funcionalidades (v1)
 
-Construída em **três fases, nesta ordem**, porque cada uma já resolve uma dor sozinha:
+Construída em **quatro fases, nesta ordem**, porque cada uma já resolve uma dor sozinha:
 **Fase 1 — Financeiro** (Conciliação, Pagamentos, Notas) · **Fase 2 — Campo** (Diário, Equipamentos,
-Cronograma e Planejamento da semana, Painel do dia) · **Fase 3 — Medição**.
+Cronograma e Planejamento da semana, Painel do dia) · **Fase 3 — Medição** · **Fase 4 — Materiais**
+(quadro de pedidos, depois estoque; acrescentada em 07/12/2026).
 
 ### Painel do dia (tela de início do gestor — você)
 - **Abre em:** painel.
@@ -147,6 +149,23 @@ Cronograma e Planejamento da semana, Painel do dia) · **Fase 3 — Medição**.
 - **Vazio:** "Esta obra ainda não tem serviços cadastrados."
 - **Nasce e morre:** você cria; depois de "Aprovada", fica travada.
 
+### Materiais (você) — Fase 4, acrescentada em 07/12/2026
+Não é inventário item a item: cada cartão é **um pedido** de material (ex.: "50 sacos de cimento").
+- **Abre em:** quadro de pedidos da obra escolhida, com 5 colunas: Solicitar → Em cotação → Comprado →
+  No almoxarifado → Entregue na frente. No celular, as colunas rolam para o lado.
+- **Mostra:** contadores (em cotação, chegando esta semana, atrasados); em cada cartão, material e
+  quantidade, frente de serviço, categoria, prioridade, fornecedor, previsão, há quantos dias está na
+  coluna e o tempo do pedido até o almoxarifado. **Atrasado** = previsão vencida e ainda "Comprado".
+- **Ações:** novo pedido (material do catálogo, quantidade, frente, prioridade) e mover de coluna por
+  botão. Para "Comprado": fornecedor (do cadastro) e previsão. Para "No almoxarifado": conferência do
+  recebimento (quantidade bate com a nota? material em bom estado? avarias, foto da nota); um "não"
+  marca o cartão com alerta. Para "Entregue na frente": confirmar a frente; o cartão sai do quadro
+  (filtro "ver entregues").
+- **Vazio:** "Nenhum pedido de material nesta obra."
+- **Nasce e morre:** você cria; termina em "Entregue na frente". Só você apaga.
+- **Depois do quadro, o estoque:** saldo por material da obra, entrada automática quando o pedido chega
+  ao almoxarifado conferido, baixa manual (nunca deixa saldo negativo), aviso de saldo crítico.
+
 ## Unidade principal
 
 **obra** — vai existir mais de uma? **sim** (você toca 12 ao mesmo tempo — você). Alguém trabalha em
@@ -175,6 +194,7 @@ mais de uma ao mesmo tempo? **sim** — você em todas; o engenheiro de campo po
 | Cronograma (serviços, datas, % realizado) | vê, cria, edita | **vê e atualiza o % realizado** | não vê |
 | Preço dos serviços e medição | vê, cria, edita | **não vê** | **não vê** |
 | Planejamento da semana | vê, cria, edita | **vê, cria, marca como feito** | não vê |
+| Materiais (pedidos e estoque) | vê, cria, move | **não vê (por enquanto)** `[confirmar]` | não vê |
 | % de avanço da obra | vê | vê | **vê** |
 | Apagar qualquer registro | **só o gestor** | não | não |
 | Gerenciar usuários e equipes | **só o gestor** | não | não |
@@ -280,7 +300,7 @@ Login
 │   ├── Obras  →  Obra (Resumo · Diário · Cronograma · Equipamentos · Medição · Financeiro · Equipe)
 │   │                ├── Medição do mês
 │   │                └── Serviços da obra (o cronograma com preços)
-│   ├── Campo: Diário · Equipamentos · Semana (todas as obras)
+│   ├── Campo: Diário · Equipamentos · Semana · Materiais (da obra escolhida)
 │   └── Mais: Pagamentos · Notas fiscais · Fornecedores · Usuários · Meu perfil
 ├── Engenheiro de Campo
 │   ├── Diário de hoje (início)  →  + Fotos
@@ -323,6 +343,10 @@ não entra duas vezes; um diário por obra por dia; uma medição por obra por m
 `notas_fiscais`, `pagamento_notas` (o vínculo), `diarios`, `fotos`, `equipamentos`, `servicos`,
 `servicos_precos`, `atividades`, `medicoes`, `medicao_itens`.
 
+**Fase 4 (07/12/2026):** `materiais` (catálogo, compartilhado entre as obras, como `fornecedores`),
+`pedidos` e `pedido_historico` (com `obra_id`); depois, para o estoque, `insumos` e `movimentos`
+(com `obra_id`). Mais 5 tabelas.
+
 **Isto passa bastante do teto de 7 tabelas da v1.** A IA recomenda manter, porque cada módulo foi uma
 dor que você citou, mas construir **em fases** (financeiro → campo → medição), com cada fase no ar antes
 da próxima. Preço e valor de contrato ficam em tabelas separadas (`servicos_precos`,
@@ -337,8 +361,6 @@ medição guarda o valor do mês; todo diário guarda o **efetivo**. `[confirmar
 
 ## Melhorias para a v2
 
-- **Controle de materiais** (entrada, saída, saldo por obra) — cortado porque é um módulo inteiro e não
-  estava na sua lista de "parar de fazer na mão".
 - **Conciliação com o extrato do banco** (arquivo OFX) — depende de saber o banco e como você exporta.
 - **Ler a nota pelo XML e preencher sozinho** número, CNPJ, valor e data.
 - **Receber nota e comprovante direto do WhatsApp ou do e-mail** — exige integração paga.

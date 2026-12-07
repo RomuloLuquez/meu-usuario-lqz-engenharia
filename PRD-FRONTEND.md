@@ -64,6 +64,9 @@ Login
 | Situação da medição | Rascunho, Enviada, Aprovada |
 | Perfil | Gestor, Engenheiro de Campo, Cliente, Pendente |
 | Papel na obra | Engenheiro de Campo, Cliente |
+| Situação do pedido de material (Fase 4) | Solicitar, Em cotação, Comprado, No almoxarifado, Entregue na frente |
+| Prioridade do pedido (Fase 4) | Normal, Crítico |
+| Categoria do material (Fase 4) | Grosso, Acabamento, Instalações |
 
 Etiquetas coloridas: **verde** = Conciliado, Paga, Aprovada, Em andamento (obra), Concluída (atividade),
 Em uso · **amarelo** = Parcial, Enviada, Paralisada, Parado, Em andamento (atividade), Planejada ·

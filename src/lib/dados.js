@@ -8,6 +8,7 @@
 // Exceções, todas com o nome dizendo o que são:
 //   - listarObrasPermitidas: a lista de obras do seletor;
 //   - listarFornecedores: cadastro compartilhado, sem obra_id;
+//   - listarCatalogoDeMateriais: cadastro compartilhado, sem obra_id;
 //   - listarUsuarios: cadastro de pessoas;
 //   - comparativoDasObras: a ÚNICA tela que mostra obras lado a lado.
 //
@@ -18,6 +19,7 @@ import * as mock from './mockData.js'
 import { hojeIso, arredondar, centavos } from './formato.js'
 import { falta, situacaoDoPagamento, situacaoDaNota, pagamentoPendente, notaPendente, motivoParaNaoVincular } from './conciliacao.js'
 import { alertaDeDevolucao } from './obras.js'
+import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade } from './materiais.js'
 
 // Cópia mexível do mock, para salvar durante a sessão (some ao recarregar).
 const banco = structuredClone({
@@ -27,6 +29,7 @@ const banco = structuredClone({
   diarios: mock.mockDiarios, fotos: mock.mockFotos, equipamentos: mock.mockEquipamentos,
   servicos: mock.mockServicos, precos: mock.mockServicosPrecos,
   atividades: mock.mockAtividades, medicoes: mock.mockMedicoes,
+  materiais: mock.mockMateriais, pedidos: mock.mockPedidos, pedidoHistorico: mock.mockPedidoHistorico,
 })
 
 const ok = (data) => Promise.resolve({ data: structuredClone(data), erro: null })
@@ -251,6 +254,59 @@ export function listarMedicoes() {
   return ok(daObra(banco.medicoes).sort((a, b) => b.mes_referencia.localeCompare(a.mes_referencia)))
 }
 
+// ── Materiais: pedidos (só o gestor) ──────────────────────────
+function montarPedido(p) {
+  const m = banco.materiais.find((x) => x.id === p.material_id)
+  return {
+    ...p,
+    material_nome: m?.nome ?? 'Material removido', unidade: m?.unidade ?? '', categoria: m?.categoria ?? null,
+    fornecedor_nome: p.fornecedor_id ? nomeFornecedor(p.fornecedor_id) : null,
+    historico: banco.pedidoHistorico.filter((h) => h.pedido_id === p.id)
+      .map(({ situacao, data }) => ({ situacao, data })).sort((a, b) => a.data.localeCompare(b.data)),
+  }
+}
+
+export function listarPedidos() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(daObra(banco.pedidos).map(montarPedido))
+}
+
+export function criarPedido(dados) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const motivo = motivoParaNaoCriar(dados)
+  if (motivo) return falha(motivo)
+  if (!banco.materiais.some((m) => m.id === dados.material_id)) return falha('Material não está no catálogo.')
+  const pedido = {
+    id: novoId('pd'), obra_id: obraAtualId, material_id: dados.material_id,
+    quantidade: lerQuantidade(dados.quantidade), frente: dados.frente.trim(),
+    prioridade: dados.prioridade === 'Crítico' ? 'Crítico' : 'Normal', situacao: 'Solicitar',
+    fornecedor_id: null, previsao_entrega: null, qtd_bate_nf: null, estado_ok: null, avarias: null,
+  }
+  banco.pedidos.push(pedido)
+  banco.pedidoHistorico.push({ id: novoId('ph'), obra_id: obraAtualId, pedido_id: pedido.id, situacao: 'Solicitar', data: hojeIso() })
+  return ok(montarPedido(pedido))
+}
+
+// Leva o pedido para a próxima coluna. `dados` traz o que a coluna pede
+// (fornecedor e previsão; conferência do recebimento; frente de aplicação).
+export function moverPedido(id, para, dados = {}) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const p = daObra(banco.pedidos).find((x) => x.id === id)
+  const motivo = motivoParaNaoMover(p, para, dados)
+  if (motivo) return falha(motivo)
+  if (para === 'Comprado' && !banco.fornecedores.some((f) => f.id === dados.fornecedor_id)) {
+    return falha('Fornecedor não está no cadastro.')
+  }
+  if (para === 'Comprado') Object.assign(p, { fornecedor_id: dados.fornecedor_id, previsao_entrega: dados.previsao_entrega })
+  if (para === 'No almoxarifado') {
+    Object.assign(p, { qtd_bate_nf: dados.qtd_bate_nf, estado_ok: dados.estado_ok, avarias: dados.avarias?.trim() || null })
+  }
+  if (para === 'Entregue na frente') p.frente = dados.frente.trim()
+  p.situacao = para
+  banco.pedidoHistorico.push({ id: novoId('ph'), obra_id: obraAtualId, pedido_id: p.id, situacao: para, data: hojeIso() })
+  return ok(montarPedido(p))
+}
+
 // ── Painel do dia (uma obra) ──────────────────────────────────
 export async function resumoDoPainel(semanaInicio) {
   if (!obraAtualId) return falha(SEM_OBRA)
@@ -276,6 +332,7 @@ export async function resumoDoPainel(semanaInicio) {
 
 // ── Cadastros compartilhados ──────────────────────────────────
 export const listarFornecedores = () => ok([...banco.fornecedores].sort((a, b) => a.nome.localeCompare(b.nome)))
+export const listarCatalogoDeMateriais = () => ok([...banco.materiais].sort((a, b) => a.nome.localeCompare(b.nome)))
 
 // ── Comparativo: a ÚNICA consulta que junta obras ──────────────
 // Uma consulta agregada, uma linha por obra (no Supabase vira uma view/rpc,
