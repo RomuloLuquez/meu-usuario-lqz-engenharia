@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#26333A" />
+<title>Obra em Dia — prévia visual (Painel)</title>
+<style>
+/* ── Paleta do dono + cores de situação derivadas ─────────────────────────── */
+:root{
+  --ardosia:#4A5A63;   /* texto secundário, ícones */
+  --grafite:#26333A;   /* cabeçalho, menu, texto principal */
+  --nevoa:#F2F4F5;     /* fundo */
+  --ciano:#00A3B4;     /* destaque, ação principal */
+  --coral:#E2574C;     /* atrasado / crítico */
+
+  --tinta:#10191E;     /* texto sobre ciano (contraste 5,6:1) */
+  --branco:#FFFFFF;
+  --linha:#D5DBDE;
+
+  --ok:#1E9E6A;   --ok-fundo:#E3F4EC;   --ok-texto:#13704A;
+  --aten:#E3A21A; --aten-fundo:#FDF3DC; --aten-texto:#8A5D00;
+  --crit:#E2574C; --crit-fundo:#FCE9E7; --crit-texto:#A9322A;
+  --info-fundo:#DFF3F5; --info-texto:#006C77;
+
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,"Roboto Mono",monospace;
+  --sans:"Segoe UI",Roboto,"Helvetica Neue",Arial,system-ui,sans-serif;
+  --raio:6px;
+  --menu-largura:232px;
+  --barra-altura:68px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--sans);background:var(--nevoa);color:var(--grafite);font-size:16px;line-height:1.4;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--ciano);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* rótulo técnico, o "jeito painel" da referência 3 */
+.rotulo{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ardosia)}
+
+/* ── Estrutura ─────────────────────────────────────────────────────────────── */
+.app{min-height:100vh}
+.menu-lateral{display:none}
+.conteudo{padding-bottom:calc(var(--barra-altura) + 24px + env(safe-area-inset-bottom))}
+.miolo{padding:14px 14px 0;max-width:1180px;margin:0 auto}
+
+/* barra inferior (celular) */
+.barra{position:fixed;left:0;right:0;bottom:0;height:calc(var(--barra-altura) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--branco);border-top:1px solid var(--linha);display:flex;z-index:20}
+.barra button{flex:1;min-height:44px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--ardosia);border-top:3px solid transparent}
+.barra button svg{width:24px;height:24px}
+.barra button[aria-current="page"]{color:var(--grafite);border-top-color:var(--ciano);font-weight:700}
+.barra button[aria-current="page"] svg{color:var(--ciano)}
+
+/* menu lateral (tela larga) */
+@media (min-width:900px){
+  .menu-lateral{display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;width:var(--menu-largura);background:var(--grafite);color:var(--nevoa);padding:20px 14px;z-index:20}
+  .conteudo{margin-left:var(--menu-largura);padding-bottom:40px}
+  .barra{display:none}
+  .miolo{padding:24px 28px 0}
+}
+.marca{display:flex;align-items:center;gap:10px;padding:4px 8px 22px}
+.marca i{width:26px;height:26px;border-radius:5px;background:var(--ciano);display:block}
+.marca b{font-size:18px;letter-spacing:.01em}
+.menu-lateral nav{display:flex;flex-direction:column;gap:4px}
+.menu-lateral nav button{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px;border:0;border-radius:var(--raio);background:none;color:#C9D2D6;font-size:16px;text-align:left}
+.menu-lateral nav button svg{width:22px;height:22px;flex:none}
+.menu-lateral nav button:hover{background:#30404A;color:var(--branco)}
+.menu-lateral nav button[aria-current="page"]{background:#30404A;color:var(--branco);box-shadow:inset 4px 0 0 var(--ciano);font-weight:600}
+.menu-rodape{margin-top:auto;padding:12px 8px 0;border-top:1px solid #3A4A52}
+.menu-rodape .rotulo{color:#9FB0B8}
+.menu-rodape p{margin:4px 0 0;font-size:15px}
+
+/* controle da prévia (não faz parte do app) */
+.previa{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 auto;max-width:1180px;padding:8px 14px;font-size:13px;color:var(--ardosia);border-bottom:1px dashed var(--linha);background:#E8ECEE}
+@media (min-width:900px){.previa{padding:8px 28px}}
+.previa .seg{display:inline-flex;border:1px dashed var(--ardosia);border-radius:999px;overflow:hidden}
+.previa .seg button{border:0;background:none;min-height:36px;padding:0 14px;font-size:13px}
+.previa .seg button[aria-pressed="true"]{background:var(--grafite);color:var(--branco)}
+
+/* ── Cabeçalho escuro da referência 3 ─────────────────────────────────────── */
+.cabeca{background:var(--grafite);color:var(--nevoa)}
+.cabeca-topo{display:flex;align-items:center;gap:12px;padding:16px 14px 10px;max-width:1180px;margin:0 auto}
+@media (min-width:900px){.cabeca-topo{padding:22px 28px 12px}}
+.cabeca .selo{width:16px;height:16px;border-radius:3px;background:var(--ciano);flex:none}
+.cabeca h1{margin:0;font-size:21px;line-height:1.2;font-weight:700}
+.cabeca .sub{font-family:var(--mono);font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#AEBDC4;margin-top:3px}
+.cabeca .acao-topo{margin-left:auto;min-height:44px;padding:0 14px;border-radius:var(--raio);border:1px solid #5B6C75;background:#33434B;color:var(--branco);font-family:var(--mono);font-size:13px;letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.abas{display:flex;gap:4px;overflow-x:auto;padding:0 8px;max-width:1180px;margin:0 auto;scrollbar-width:none}
+@media (min-width:900px){.abas{padding:0 22px}}
+.abas::-webkit-scrollbar{display:none}
+.abas button{min-height:44px;padding:0 12px;border:0;background:none;color:#AEBDC4;font-family:var(--mono);font-size:13px;letter-spacing:.05em;text-transform:uppercase;border-bottom:3px solid transparent;white-space:nowrap}
+.abas button[aria-selected="true"]{color:var(--branco);border-bottom-color:var(--ciano);font-weight:700}
+
+/* ── Cartões de número (o que importa, maior que o resto) ─────────────────── */
+.numeros{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:640px){.numeros{grid-template-columns:repeat(4,1fr)}}
+.numero{background:var(--branco);border:1px solid var(--linha);border-top:4px solid var(--grafite);border-radius:var(--raio);padding:12px 14px 14px;text-align:left;min-height:44px;display:block;width:100%}
+button.numero:hover{border-color:var(--ardosia)}
+.numero .valor{display:block;font-size:40px;line-height:1.05;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+@media (min-width:900px){.numero .valor{font-size:46px}}
+.numero .extra{display:block;font-family:var(--mono);font-size:13px;margin-top:4px;color:var(--ardosia)}
+.numero.ok{border-top-color:var(--ok)} .numero.ok .valor{color:var(--ok-texto)}
+.numero.aten{border-top-color:var(--aten)} .numero.aten .valor{color:var(--aten-texto)}
+.numero.crit{border-top-color:var(--crit)} .numero.crit .valor{color:var(--crit-texto)}
+.numero.info{border-top-color:var(--ciano)}
+.numero.dinheiro .valor{font-size:30px;margin-top:14px}
+
+/* ── Blocos e listas ──────────────────────────────────────────────────────── */
+.bloco{background:var(--branco);border:1px solid var(--linha);border-radius:var(--raio);margin-top:12px}
+.bloco-cab{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--linha)}
+.bloco-cab .rotulo{font-weight:700;color:var(--grafite)}
+.bloco-cab .dir{margin-left:auto}
+.linha-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--linha);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;min-height:64px}
+.linha-item:last-child{border-bottom:0}
+button.linha-item:hover{background:#F7F9FA}
+.linha-item.critica{background:var(--crit-fundo)}
+.linha-item.critica:hover{background:#F9DEDA}
+.linha-item .corpo{flex:1;min-width:0}
+.linha-item .titulo{font-size:17px;font-weight:600;line-height:1.25}
+.linha-item .meta{font-family:var(--mono);font-size:13px;color:var(--ardosia);margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.linha-item .num-dir{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;line-height:1}
+.linha-item .num-dir small{display:block;font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.05em;text-transform:uppercase;color:var(--ardosia);margin-top:4px}
+
+.etiqueta{display:inline-flex;align-items:center;min-height:24px;padding:2px 8px;border-radius:4px;font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.etiqueta.ok{background:var(--ok-fundo);color:var(--ok-texto)}
+.etiqueta.aten{background:var(--aten-fundo);color:var(--aten-texto)}
+.etiqueta.crit{background:var(--crit);color:var(--branco)}
+.etiqueta.info{background:var(--info-fundo);color:var(--info-texto)}
+.etiqueta.neutra{background:#E6EAEC;color:var(--ardosia)}
+.etiquetas{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+.barra-avanco{height:8px;background:#E3E8EA;border-radius:99px;overflow:hidden;margin-top:8px}
+.barra-avanco i{display:block;height:100%;background:var(--ciano);border-radius:99px}
+
+/* ── Botões ───────────────────────────────────────────────────────────────── */
+.btn{min-height:48px;padding:0 18px;border-radius:var(--raio);border:1px solid var(--ardosia);background:var(--branco);font-size:16px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn svg{width:20px;height:20px}
+.btn.principal{background:var(--ciano);border-color:var(--ciano);color:var(--tinta)}
+.btn.principal:hover{background:#00B6C9}
+.btn.escuro{background:var(--grafite);border-color:var(--grafite);color:var(--branco)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.cheio{width:100%}
+.acoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+
+/* ── Painel do dia: tabela em tela larga ──────────────────────────────────── */
+.quadro-obras .cab-tabela{display:none}
+@media (min-width:1000px){
+  .quadro-obras .cab-tabela{display:grid}
+  .quadro-obras .linha-obra{display:grid}
+  .cab-tabela,.linha-obra{grid-template-columns:minmax(240px,2.2fr) 110px 110px 120px 140px minmax(160px,1.3fr);gap:14px;align-items:center}
+  .cab-tabela{padding:10px 14px;border-bottom:1px solid var(--linha)}
+  .linha-obra .so-celular{display:none}
+  .linha-obra .celula-num{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+}
+@media (max-width:999px){.linha-obra .so-larga{display:none}}
+.linha-obra .celula-num small{font-size:13px;font-weight:400;color:var(--ardosia);margin-left:3px}
+
+/* ── Conciliação ──────────────────────────────────────────────────────────── */
+.colunas{display:grid;gap:12px;margin-top:12px}
+@media (min-width:1000px){.colunas{grid-template-columns:1fr 1fr}}
+@media (max-width:999px){.colunas .coluna.escondida{display:none}}
+.coluna .bloco{margin-top:0}
+.abas-claras{display:flex;margin-top:12px;border:1px solid var(--linha);border-radius:var(--raio);overflow:hidden;background:var(--branco)}
+.abas-claras button{flex:1;min-height:48px;border:0;background:none;font-size:15px;font-weight:600;color:var(--ardosia)}
+.abas-claras button[aria-selected="true"]{background:var(--grafite);color:var(--branco)}
+@media (min-width:1000px){.abas-claras{display:none}}
+.cartao-conc{display:flex;gap:12px;align-items:flex-start;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--linha);background:none;text-align:left;min-height:72px}
+.cartao-conc:last-child{border-bottom:0}
+.cartao-conc:hover{background:#F7F9FA}
+.cartao-conc .marca-sel{width:22px;height:22px;border-radius:50%;border:2px solid var(--ardosia);flex:none;margin-top:2px}
+.cartao-conc[aria-pressed="true"]{background:var(--info-fundo);box-shadow:inset 4px 0 0 var(--ciano)}
+.cartao-conc[aria-pressed="true"] .marca-sel{border-color:var(--ciano);background:var(--ciano);box-shadow:inset 0 0 0 4px var(--branco)}
+.cartao-conc.sugerida{box-shadow:inset 4px 0 0 var(--aten)}
+.cartao-conc .corpo{flex:1;min-width:0}
+.cartao-conc .titulo{display:block;font-size:17px;font-weight:600}
+.cartao-conc .meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-family:var(--mono);font-size:13px;color:var(--ardosia);margin-top:4px}
+.cartao-conc .valor-grande{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;margin-left:auto;text-align:right;white-space:nowrap}
+.cartao-conc .valor-grande small{display:block;font-family:var(--mono);font-size:12px;font-weight:400;color:var(--ardosia)}
+@media (max-width:599px){
+  .cartao-conc{flex-wrap:wrap}
+  .cartao-conc .corpo{flex-basis:calc(100% - 34px)}
+  .cartao-conc .valor-grande{order:-1;width:calc(100% - 34px);margin-left:0;text-align:left;display:flex;align-items:baseline;gap:8px}
+  .numero.dinheiro .valor{font-size:24px}
+  .previa .dica{display:none}
+}
+.barra-vincular{position:sticky;bottom:calc(var(--barra-altura) + 10px);margin-top:12px;background:var(--grafite);color:var(--nevoa);border-radius:var(--raio);padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;z-index:10}
+@media (min-width:900px){.barra-vincular{bottom:16px}}
+.barra-vincular p{margin:0;flex:1;min-width:200px;font-size:15px}
+.barra-vincular .btn.fantasma{background:none;color:var(--branco);border-color:#5B6C75}
+
+/* ── Diário de hoje ───────────────────────────────────────────────────────── */
+.campo{margin-top:16px}
+.campo > .rotulo{display:block;margin-bottom:8px;font-weight:700;color:var(--grafite)}
+.botoes-escolha{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.botoes-escolha button{min-height:56px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--branco);font-size:15px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 2px}
+.botoes-escolha button svg{width:22px;height:22px}
+.botoes-escolha button[aria-pressed="true"]{background:var(--grafite);color:var(--branco);border-color:var(--grafite)}
+.contadores{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.contador{background:var(--branco);border:1px solid var(--linha);border-radius:var(--raio);padding:10px 12px}
+.contador .controle{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.contador .controle button{width:52px;height:52px;border-radius:var(--raio);border:1px solid var(--ardosia);background:var(--nevoa);font-size:26px;font-weight:700;line-height:1}
+.contador .controle output{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;min-width:56px;text-align:center}
+@media (max-width:420px){
+  .botoes-escolha button{font-size:13px}
+  .contador .controle button{width:44px;height:48px;font-size:24px}
+  .contador .controle output{font-size:34px;min-width:36px}
+}
+textarea{width:100%;min-height:96px;border:1px solid var(--ardosia);border-radius:var(--raio);padding:12px;font:inherit;font-size:17px;color:var(--grafite);background:var(--branco);resize:vertical}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.foto{aspect-ratio:1;border-radius:var(--raio);position:relative;overflow:hidden;border:1px solid var(--linha)}
+.foto span{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;font-size:12px;background:rgba(16,25,30,.72);color:var(--branco)}
+.add-foto{aspect-ratio:1;border:2px dashed var(--ciano);border-radius:var(--raio);background:var(--info-fundo);color:var(--info-texto);font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.add-foto svg{width:28px;height:28px}
+.ativ{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--linha);flex-wrap:wrap}
+.ativ:last-child{border-bottom:0}
+.ativ .corpo{flex:1;min-width:180px}
+.ativ .titulo{font-size:16px;font-weight:600}
+.ativ .meta{font-family:var(--mono);font-size:13px;color:var(--ardosia);margin-top:3px}
+.ativ .botoes{display:flex;gap:6px}
+.ativ .botoes button{min-height:44px;padding:0 12px;border-radius:var(--raio);border:1px solid var(--linha);background:var(--branco);font-size:14px;font-weight:600}
+.ativ .botoes button.feita[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:var(--branco)}
+.ativ .botoes button.naofeita[aria-pressed="true"]{background:var(--crit);border-color:var(--crit);color:var(--branco)}
+.dois{display:grid;gap:12px}
+.dois > *{min-width:0}
+@media (min-width:1000px){.dois{grid-template-columns:1.25fr 1fr;align-items:start}}
+
+/* ── Estado vazio ─────────────────────────────────────────────────────────── */
+.vazio{background:var(--branco);border:1px solid var(--linha);border-radius:var(--raio);padding:36px 20px;text-align:center;margin-top:12px}
+.vazio .icone{width:72px;height:72px;margin:0 auto 14px;border-radius:50%;background:var(--info-fundo);color:var(--info-texto);display:flex;align-items:center;justify-content:center}
+.vazio .icone svg{width:36px;height:36px}
+.vazio h2{margin:0 0 6px;font-size:21px}
+.vazio p{margin:0 auto 18px;max-width:420px;color:var(--ardosia);font-size:16px}
+.vazio .acoes{justify-content:center}
+
+/* aviso flutuante */
+.aviso{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--barra-altura) + 18px);background:var(--grafite);color:var(--branco);padding:12px 18px;border-radius:var(--raio);font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:40;max-width:calc(100% - 28px);display:none}
+@media (min-width:900px){.aviso{bottom:24px;margin-left:calc(var(--menu-largura) / 2)}}
+.aviso.mostra{display:block}
+.nota-rodape{font-family:var(--mono);font-size:12px;color:var(--ardosia);margin:10px 2px 0}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="menu-lateral" aria-label="Menu principal">
+    <div class="marca"><i></i><b>Obra em Dia</b></div>
+    <nav id="menuLateral"></nav>
+    <div class="menu-rodape">
+      <span class="rotulo">Conectado como</span>
+      <p id="quemLateral"></p>
+    </div>
+  </aside>
+
+  <div class="conteudo">
+    <div class="previa" role="region" aria-label="Controle da prévia">
+      <span>Prévia — ver como:</span>
+      <span class="seg">
+        <button type="button" data-perfil="gestor" aria-pressed="true">Gestor</button>
+        <button type="button" data-perfil="campo" aria-pressed="false">Engenheiro de Campo</button>
+      </span>
+      <span class="dica">· redimensione a janela para testar celular e computador</span>
+    </div>
+    <main id="tela"></main>
+  </div>
+
+  <nav class="barra" id="barraInferior" aria-label="Menu principal"></nav>
+  <div class="aviso" id="aviso" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+/* ── Ícones (traço simples) ─────────────────────────────────────────────── */
+const I = {
+  painel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
+  concilia:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h12l-3-3M20 17H8l3 3"/></svg>',
+  obras:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6"/></svg>',
+  campo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18M5 18a7 7 0 0 1 14 0M12 5v6M9 8h6"/></svg>',
+  mais:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
+  hoje:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>',
+  semana:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  equip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
+  trocar:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
+  sol:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  nuvem:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 18z"/></svg>',
+  chuva:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 14z"/><path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3"/></svg>',
+  forte:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13h10a4 4 0 0 0 0-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 13z"/><path d="M13 13l-3 5h4l-3 5"/></svg>',
+  camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  mais1:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  copiar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
+  calendarioVazio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15h6"/></svg>',
+  ferramenta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg>'
+};
+
+/* ── Dados de exemplo (fictícios) ───────────────────────────────────────── */
+const HOJE = 'Sábado, 6 de dezembro';
+const obras = [
+  {id:1, nome:'Reforma Apto 302 — Ed. Jacarandá', tipo:'Apartamento', diario:true,  proprio:4, terc:2, equip:2, locacao:null, feitas:3, total:5, atrasadas:0, avanco:42},
+  {id:2, nome:'Reforma da Praça das Mangueiras',  tipo:'Praça',       diario:true,  proprio:6, terc:0, equip:3, locacao:{nivel:'crit', txt:'Martelete venceu 01/12'}, feitas:2, total:6, atrasadas:1, avanco:18},
+  {id:3, nome:'Reforma EM Profª Lúcia Ramos',     tipo:'Escola',      diario:true,  proprio:8, terc:5, equip:2, locacao:null, feitas:1, total:4, atrasadas:1, avanco:65},
+  {id:6, nome:'Reforma Apto 1104 — Res. dos Ipês',tipo:'Apartamento', diario:false, proprio:0, terc:0, equip:1, locacao:null, feitas:0, total:3, atrasadas:0, avanco:12},
+  {id:7, nome:'Quadra da EM Vila Esperança',      tipo:'Quadra',      diario:true,  proprio:5, terc:0, equip:2, locacao:{nivel:'aten', txt:'Andaime vence 08/12'}, feitas:4, total:4, atrasadas:0, avanco:77},
+  {id:8, nome:'Praça do Coreto — Centro',         tipo:'Praça',       diario:true,  proprio:6, terc:3, equip:4, locacao:null, feitas:3, total:7, atrasadas:2, avanco:33},
+  {id:9, nome:'Campo Society do Bairro Alto',     tipo:'Campo',       diario:false, proprio:0, terc:0, equip:1, locacao:null, feitas:1, total:2, atrasadas:0, avanco:54},
+  {id:10,nome:'Reforma EE Dom Pedro II',          tipo:'Escola',      diario:true,  proprio:7, terc:3, equip:3, locacao:null, feitas:5, total:6, atrasadas:0, avanco:88}
+];
+let pagamentos = [
+  {id:'p1', data:'04/12', obra:'Apto 302 — Ed. Jacarandá', forn:'Tintas Arco-Íris',      valor:2340, falta:2340, situ:'Sem nota', dias:2},
+  {id:'p2', data:'02/12', obra:'Praça das Mangueiras',     forn:'Locadora Sobe e Desce', valor:1500, falta:500,  situ:'Parcial',  dias:4},
+  {id:'p3', data:'27/11', obra:'Praça das Mangueiras',     forn:'Depósito Pedra Branca', valor:3150, falta:3150, situ:'Sem nota', dias:9},
+  {id:'p4', data:'22/11', obra:'Quadra Jardim do Sol',     forn:'Depósito Pedra Branca', valor:1980, falta:1980, situ:'Sem nota', dias:14},
+  {id:'p5', data:'10/11', obra:'Apto 302 — Ed. Jacarandá', forn:'Gesso Fino Acabamentos',valor:2800, falta:2800, situ:'Sem nota', dias:26}
+];
+let notas = [
+  {id:'n1', num:'2231',  data:'01/12', obra:'Apto 302 — Ed. Jacarandá', forn:'Tintas Arco-Íris',      valor:2340, falta:2340, situ:'Sem pagamento'},
+  {id:'n2', num:'10398', data:'26/11', obra:'Praça das Mangueiras',     forn:'Depósito Pedra Branca', valor:3150, falta:3150, situ:'Sem pagamento'},
+  {id:'n3', num:'10501', data:'05/12', obra:'Quadra Jardim do Sol',     forn:'Depósito Pedra Branca', valor:2400, falta:2400, situ:'Sem pagamento'}
+];
+let conciliadoMes = 9900;
+
+const obrasCampo = [
+  {id:1, nome:'Reforma Apto 302 — Ed. Jacarandá', sub:'Apartamento · 42% concluída', equip:2,
+   atividades:[
+     {t:'Massa corrida na sala e cozinha', s:'Pintura interna', d:'Seg 01/12', situ:'Concluída'},
+     {t:'Gesso no teto da sala',            s:'Forro de gesso',  d:'Qui 04/12', situ:'Concluída'},
+     {t:'Assentar porcelanato do banheiro social', s:'Revestimentos', d:'Sex 05/12', situ:'Concluída'},
+     {t:'Instalar tomadas da cozinha',     s:'Instalações elétricas', d:'Sáb 06/12', situ:'Planejada'},
+     {t:'Primeira demão na suíte',         s:'Pintura interna', d:'Sáb 06/12', situ:'Planejada'}
+   ]},
+  {id:2, nome:'Reforma da Praça das Mangueiras', sub:'Praça · 18% concluída', equip:3,
+   atividades:[
+     {t:'Demolir piso antigo da área central', s:'Demolição', d:'Seg 01/12', situ:'Concluída'},
+     {t:'Retirar entulho (2 caçambas)',        s:'Demolição', d:'Ter 02/12', situ:'Concluída'},
+     {t:'Abrir valas da drenagem',             s:'Drenagem',  d:'Qua 03/12', situ:'Não feita'},
+     {t:'Base do piso intertravado — trecho A',s:'Pavimentação', d:'Sex 05/12', situ:'Planejada'},
+     {t:'Fundação dos bancos de concreto',     s:'Mobiliário', d:'Sáb 06/12', situ:'Planejada'},
+     {t:'Poda das mangueiras com a Prefeitura',s:'Paisagismo', d:'Sáb 06/12', situ:'Planejada'}
+   ]}
+];
+
+/* ── Estado ─────────────────────────────────────────────────────────────── */
+const est = {
+  perfil:'gestor', tela:'painel', filtroTipo:'Todas',
+  pagSel:null, notaSel:null, abaConc:'pag',
+  obraCampo:0, clima:'Sol', proprio:4, terc:2, diarioSalvo:false,
+  fotos:[{cor:'#8FA5AE', txt:'Massa corrida — sala'},{cor:'#B7A58F', txt:'Gesso do teto'},{cor:'#7E9AA0', txt:'Porcelanato do banheiro'}],
+  semanaAba:'proxima'
+};
+const menus = {
+  gestor:[{id:'painel',rot:'Painel',ic:'painel'},{id:'conciliacao',rot:'Conciliação',ic:'concilia'},{id:'obras',rot:'Obras',ic:'obras'},{id:'semana',rot:'Campo',ic:'campo'},{id:'mais',rot:'Mais',ic:'mais'}],
+  campo:[{id:'hoje',rot:'Hoje',ic:'hoje'},{id:'semana',rot:'Semana',ic:'semana'},{id:'equip',rot:'Equipamentos',ic:'equip'},{id:'mais',rot:'Mais',ic:'mais'}]
+};
+const quem = {gestor:'Ricardo Alves · Gestor', campo:'Josué Pereira · Engenheiro de Campo'};
+
+/* ── Utilidades ─────────────────────────────────────────────────────────── */
+const $ = s => document.querySelector(s);
+const reais = v => 'R$ ' + v.toLocaleString('pt-BR',{minimumFractionDigits:2, maximumFractionDigits:2});
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tAviso;
+function aviso(txt){ const a=$('#aviso'); a.textContent=txt; a.classList.add('mostra'); clearTimeout(tAviso); tAviso=setTimeout(()=>a.classList.remove('mostra'),2600); }
+
+function desenharMenus(){
+  const html = menus[est.perfil].map(m =>
+    `<button type="button" data-ir="${m.id}" ${est.tela===m.id?'aria-current="page"':''}>${I[m.ic]}<span>${m.rot}</span></button>`).join('');
+  $('#menuLateral').innerHTML = html; $('#barraInferior').innerHTML = html;
+  $('#quemLateral').textContent = quem[est.perfil];
+}
+function ir(t){ est.tela=t; desenhar(); window.scrollTo({top:0}); }
+
+/* ── Tela: Painel do dia (gestor) ───────────────────────────────────────── */
+function gravidade(o){
+  if(!o.diario || o.atrasadas>0 || (o.locacao && o.locacao.nivel==='crit')) return 2;
+  if(o.locacao && o.locacao.nivel==='aten') return 1;
+  return 0;
+}
+function telaPainel(){
+  const tipos=['Todas','Apartamento','Praça','Escola','Campo','Quadra'];
+  const lista = obras.filter(o=>est.filtroTipo==='Todas'||o.tipo===est.filtroTipo)
+                     .sort((a,b)=>gravidade(b)-gravidade(a)||a.nome.localeCompare(b.nome));
+  const efetivo = lista.reduce((s,o)=>s+(o.diario?o.proprio+o.terc:0),0);
+  const semDiario = lista.filter(o=>!o.diario).length;
+  const equipEmUso = lista.reduce((s,o)=>s+o.equip,0);
+  const atrasadas = lista.reduce((s,o)=>s+o.atrasadas,0);
+  const pagFalta = pagamentos.reduce((s,p)=>s+p.falta,0);
+
+  const linhas = lista.map(o=>{
+    const g=gravidade(o);
+    const tags=[];
+    if(!o.diario) tags.push('<span class="etiqueta crit">Sem diário hoje</span>');
+    if(o.locacao) tags.push(`<span class="etiqueta ${o.locacao.nivel}">${esc(o.locacao.txt)}</span>`);
+    if(o.atrasadas) tags.push(`<span class="etiqueta crit">${o.atrasadas} atrasada${o.atrasadas>1?'s':''}</span>`);
+    if(!tags.length) tags.push('<span class="etiqueta ok">Em dia</span>');
+    const ef = o.diario ? `${o.proprio+o.terc}` : '—';
+    return `
+    <button type="button" class="linha-item linha-obra ${g===2?'critica':''}" data-obra="${o.id}">
+      <div class="corpo">
+        <div class="titulo">${esc(o.nome)}</div>
+        <div class="meta"><span>${o.tipo}</span>
+          <span class="so-celular">Efetivo ${ef}</span>
+          <span class="so-celular">Semana ${o.feitas}/${o.total}</span>
+          <span class="so-celular">${o.equip} equip.</span></div>
+        <div class="etiquetas so-celular">${tags.join('')}</div>
+      </div>
+      <div class="so-larga celula-num">${ef}<small>${o.diario?`${o.proprio}+${o.terc}`:''}</small></div>
+      <div class="so-larga celula-num">${o.equip}</div>
+      <div class="so-larga celula-num">${o.feitas}/${o.total}</div>
+      <div class="so-larga"><span class="celula-num">${o.avanco}%</span><div class="barra-avanco"><i style="width:${o.avanco}%"></i></div></div>
+      <div class="so-larga etiquetas" style="margin:0">${tags.join('')}</div>
+      <div class="num-dir so-celular">${o.avanco}%<small>avanço</small></div>
+    </button>`;
+  }).join('');
+
+  return `
+  <header class="cabeca">
+    <div class="cabeca-topo">
+      <span class="selo"></span>
+      <div><h1>Painel do dia</h1><div class="sub">${HOJE} · ${obras.length} obras em andamento</div></div>
+    </div>
+    <div class="abas" role="tablist" aria-label="Filtrar por tipo de obra">
+      ${tipos.map(t=>`<button type="button" role="tab" data-tipo="${t}" aria-selected="${est.filtroTipo===t}">${t}</button>`).join('')}
+    </div>
+  </header>
+  <div class="miolo">
+    <div class="numeros">
+      <div class="numero info"><span class="rotulo">Efetivo hoje</span><span class="valor">${efetivo}</span><span class="extra">pessoas no canteiro</span></div>
+      <div class="numero ${semDiario?'crit':'ok'}"><span class="rotulo">Diário faltando</span><span class="valor">${semDiario}</span><span class="extra">${semDiario?'obras sem diário hoje':'todos lançados'}</span></div>
+      <button type="button" class="numero aten" data-ir="conciliacao"><span class="rotulo">Pagamentos sem nota</span><span class="valor">${pagamentos.length}</span><span class="extra">${reais(pagFalta)} · conciliar →</span></button>
+      <div class="numero ${atrasadas?'crit':'ok'}"><span class="rotulo">Atividades atrasadas</span><span class="valor">${atrasadas}</span><span class="extra">${equipEmUso} equipamentos em uso</span></div>
+    </div>
+    <section class="bloco quadro-obras" aria-label="Obras hoje">
+      <div class="bloco-cab"><span class="rotulo">Obras hoje · ${lista.length}</span><span class="dir rotulo">Problemas primeiro</span></div>
+      <div class="cab-tabela rotulo"><span>Obra</span><span>Efetivo</span><span>Equip.</span><span>Semana</span><span>Avanço</span><span>Situação</span></div>
+      ${linhas || '<p style="padding:14px;margin:0">Nenhuma obra deste tipo em andamento.</p>'}
+    </section>
+    <p class="nota-rodape">1 obra paralisada e 1 concluída não aparecem no painel.</p>
+  </div>`;
+}
+
+/* ── Tela: Conciliação (gestor) ─────────────────────────────────────────── */
+function sugestoes(){
+  if(!est.pagSel) return [];
+  const p = pagamentos.find(x=>x.id===est.pagSel);
+  return notas.filter(n=>n.forn===p.forn).sort((a,b)=>Math.abs(a.falta-p.falta)-Math.abs(b.falta-p.falta)).map(n=>n.id);
+}
+function telaConciliacao(){
+  const sug = sugestoes();
+  const notasOrd = [...notas].sort((a,b)=>{const ia=sug.indexOf(a.id),ib=sug.indexOf(b.id);return (ia===-1?99:ia)-(ib===-1?99:ib);});
+  const somaPag = pagamentos.reduce((s,p)=>s+p.falta,0), somaNota = notas.reduce((s,n)=>s+n.falta,0);
+
+  const cartPag = pagamentos.map(p=>`
+    <button type="button" class="cartao-conc" data-pag="${p.id}" aria-pressed="${est.pagSel===p.id}">
+      <span class="marca-sel" aria-hidden="true"></span>
+      <span class="corpo"><span class="titulo">${esc(p.forn)}</span>
+        <span class="meta"><span>${p.data}</span><span>${esc(p.obra)}</span></span>
+        <span class="etiquetas"><span class="etiqueta ${p.situ==='Parcial'?'aten':'crit'}">${p.situ}</span>
+          <span class="etiqueta ${p.dias>7?'crit':p.dias>3?'aten':'neutra'}">${p.dias} dias sem nota</span></span></span>
+      <span class="valor-grande">${reais(p.falta)}<small>${p.falta!==p.valor?'de '+reais(p.valor):'a vincular'}</small></span>
+    </button>`).join('') || '<p style="padding:14px;margin:0">Nenhum pagamento pendente.</p>';
+  const cartNota = notasOrd.map(n=>`
+    <button type="button" class="cartao-conc ${sug.includes(n.id)?'sugerida':''}" data-nota="${n.id}" aria-pressed="${est.notaSel===n.id}">
+      <span class="marca-sel" aria-hidden="true"></span>
+      <span class="corpo"><span class="titulo">NF ${n.num} · ${esc(n.forn)}</span>
+        <span class="meta"><span>Emitida ${n.data}</span><span>${esc(n.obra)}</span></span>
+        <span class="etiquetas"><span class="etiqueta ${n.situ==='Parcial'?'aten':'crit'}">${n.situ}</span>
+          ${sug[0]===n.id?'<span class="etiqueta aten">Sugestão</span>':(sug.includes(n.id)?'<span class="etiqueta neutra">Mesmo fornecedor</span>':'')}</span></span>
+      <span class="valor-grande">${reais(n.falta)}<small>${n.falta!==n.valor?'de '+reais(n.valor):'a vincular'}</small></span>
+    </button>`).join('') || '<p style="padding:14px;margin:0">Nenhuma nota pendente.</p>';
+
+  let barra='';
+  if(est.pagSel||est.notaSel){
+    const p=pagamentos.find(x=>x.id===est.pagSel), n=notas.find(x=>x.id===est.notaSel), ok=p&&n;
+    barra = `<div class="barra-vincular" role="region" aria-label="Vincular">
+      <p>${ok?`Vincular <b>${reais(Math.min(p.falta,n.falta))}</b>: pagamento a ${esc(p.forn)} com a NF ${n.num}.`:(p?'Agora escolha a nota. As do mesmo fornecedor estão no topo.':'Agora escolha o pagamento desta nota.')}</p>
+      <button type="button" class="btn fantasma" data-acao="limpar">Cancelar</button>
+      <button type="button" class="btn principal" data-acao="vincular" ${ok?'':'disabled'}>Vincular</button></div>`;
+  }
+  return `
+  <header class="cabeca">
+    <div class="cabeca-topo">
+      <span class="selo"></span>
+      <div><h1>Conciliação</h1><div class="sub">Todas as obras · dezembro/2026</div></div>
+      <button type="button" class="acao-topo" data-acao="breve">Obra: todas ${I.trocar}</button>
+    </div>
+  </header>
+  <div class="miolo">
+    <div class="numeros">
+      <div class="numero crit"><span class="rotulo">Pagamentos sem nota</span><span class="valor">${pagamentos.length}</span><span class="extra">${reais(somaPag)}</span></div>
+      <div class="numero aten"><span class="rotulo">Notas sem pagamento</span><span class="valor">${notas.length}</span><span class="extra">${reais(somaNota)}</span></div>
+      <div class="numero ok dinheiro"><span class="rotulo">Conciliado no mês</span><span class="valor">${reais(conciliadoMes)}</span><span class="extra">dezembro</span></div>
+      <div class="numero" style="display:flex;flex-direction:column;gap:8px;justify-content:center">
+        <button type="button" class="btn principal cheio" data-acao="breve">${I.mais1} Pagamento</button>
+        <button type="button" class="btn cheio" data-acao="breve">${I.mais1} Nota fiscal</button></div>
+    </div>
+    <div class="abas-claras" role="tablist" aria-label="Pagamentos ou notas">
+      <button type="button" role="tab" data-aba="pag" aria-selected="${est.abaConc==='pag'}">Pagamentos (${pagamentos.length})</button>
+      <button type="button" role="tab" data-aba="nota" aria-selected="${est.abaConc==='nota'}">Notas (${notas.length})</button>
+    </div>
+    <div class="colunas">
+      <section class="coluna ${est.abaConc==='pag'?'':'escondida'}"><div class="bloco">
+        <div class="bloco-cab"><span class="rotulo">Pagamentos pendentes</span><span class="dir rotulo">Mais antigos ↓</span></div>${cartPag}</div></section>
+      <section class="coluna ${est.abaConc==='nota'?'':'escondida'}"><div class="bloco">
+        <div class="bloco-cab"><span class="rotulo">Notas pendentes</span><span class="dir rotulo">${sug.length?'Sugestões no topo':'Mais antigas ↓'}</span></div>${cartNota}</div></section>
+    </div>
+    ${barra}
+  </div>`;
+}
+function vincular(){
+  const p=pagamentos.find(x=>x.id===est.pagSel), n=notas.find(x=>x.id===est.notaSel); if(!p||!n) return;
+  const v=Math.min(p.falta,n.falta); p.falta-=v; n.falta-=v; conciliadoMes+=v;
+  p.situ=p.falta?'Parcial':'Conciliado'; n.situ=n.falta?'Parcial':'Paga';
+  pagamentos=pagamentos.filter(x=>x.falta>0); notas=notas.filter(x=>x.falta>0);
+  est.pagSel=est.notaSel=null; aviso(`Vinculado ${reais(v)}. ${p.falta?'O pagamento ficou Parcial.':'Pagamento conciliado.'}`); desenhar();
+}
+
+/* ── Tela: Diário de hoje (engenheiro de campo) ─────────────────────────── */
+function telaHoje(){
+  const o=obrasCampo[est.obraCampo];
+  const feitas=o.atividades.filter(a=>a.situ==='Concluída').length;
+  const climas=[['Sol','sol'],['Nublado','nuvem'],['Chuva','chuva'],['Chuva forte','forte']];
+  const ativ=o.atividades.map((a,i)=>`
+    <div class="ativ">
+      <div class="corpo"><div class="titulo">${esc(a.t)}</div><div class="meta">${a.d} · ${esc(a.s)}</div></div>
+      <div class="botoes">
+        <button type="button" class="feita" data-ativ="${i}" data-situ="Concluída" aria-pressed="${a.situ==='Concluída'}">Feita</button>
+        <button type="button" class="naofeita" data-ativ="${i}" data-situ="Não feita" aria-pressed="${a.situ==='Não feita'}">Não feita</button>
+      </div></div>`).join('');
+  return `
+  <header class="cabeca">
+    <div class="cabeca-topo">
+      <span class="selo"></span>
+      <div><h1>${esc(o.nome)}</h1><div class="sub">${o.sub}</div></div>
+      <button type="button" class="acao-topo" data-acao="trocarObra">Trocar ${I.trocar}</button>
+    </div>
+    <div class="abas" role="tablist">
+      <button type="button" role="tab" aria-selected="true">Diário de hoje</button>
+      <button type="button" role="tab" aria-selected="false" data-ir="semana">Semana</button>
+      <button type="button" role="tab" aria-selected="false" data-ir="equip">Equipamentos</button>
+    </div>
+  </header>
+  <div class="miolo">
+    <div class="numeros">
+      <div class="numero info"><span class="rotulo">Efetivo hoje</span><span class="valor">${est.proprio+est.terc}</span><span class="extra">${est.proprio} próprios + ${est.terc} terceiros</span></div>
+      <div class="numero ${feitas===o.atividades.length?'ok':'aten'}"><span class="rotulo">Semana</span><span class="valor">${feitas}/${o.atividades.length}</span><span class="extra">atividades feitas</span></div>
+      <div class="numero"><span class="rotulo">Equipamentos</span><span class="valor">${o.equip}</span><span class="extra">nesta obra</span></div>
+      <div class="numero ${est.diarioSalvo?'ok':'crit'}"><span class="rotulo">Diário</span><span class="valor" style="font-size:26px;margin-top:12px">${est.diarioSalvo?'Lançado':'Pendente'}</span><span class="extra">6 de dezembro</span></div>
+    </div>
+    <div class="dois">
+      <section class="bloco" style="padding:0 14px 16px" aria-label="Diário de hoje">
+        <div class="campo"><span class="rotulo">Clima</span>
+          <div class="botoes-escolha">${climas.map(([c,ic])=>`<button type="button" data-clima="${c}" aria-pressed="${est.clima===c}">${I[ic]}${c}</button>`).join('')}</div></div>
+        <div class="campo"><span class="rotulo">Efetivo</span>
+          <div class="contadores">
+            <div class="contador"><span class="rotulo">Próprio</span><div class="controle"><button type="button" data-conta="proprio" data-delta="-1" aria-label="Menos um próprio">−</button><output>${est.proprio}</output><button type="button" data-conta="proprio" data-delta="1" aria-label="Mais um próprio">+</button></div></div>
+            <div class="contador"><span class="rotulo">Terceiros</span><div class="controle"><button type="button" data-conta="terc" data-delta="-1" aria-label="Menos um terceiro">−</button><output>${est.terc}</output><button type="button" data-conta="terc" data-delta="1" aria-label="Mais um terceiro">+</button></div></div>
+          </div></div>
+        <div class="campo"><label class="rotulo" for="tAtiv">Atividades do dia</label>
+          <textarea id="tAtiv">Instalação das tomadas da cozinha (6 pontos). Primeira demão de tinta na suíte.</textarea></div>
+        <div class="campo"><label class="rotulo" for="tOco">Ocorrências</label>
+          <textarea id="tOco" placeholder="Ex.: faltou material, chuva parou o serviço">Faltou 1 lata de massa corrida; pedida ao depósito.</textarea></div>
+        <div class="campo"><span class="rotulo">Fotos (${est.fotos.length})</span>
+          <div class="fotos"><button type="button" class="add-foto" data-acao="foto">${I.camera}Tirar foto</button>
+            ${est.fotos.map(f=>`<div class="foto" style="background:linear-gradient(135deg,${f.cor},#4A5A63)"><span>${esc(f.txt)}</span></div>`).join('')}</div></div>
+        <div class="campo"><button type="button" class="btn principal cheio" data-acao="salvarDiario" style="min-height:56px;font-size:18px">Salvar diário de hoje</button></div>
+      </section>
+      <section class="bloco" aria-label="Atividades desta semana">
+        <div class="bloco-cab"><span class="rotulo">Atividades desta semana</span><span class="dir rotulo">30/11 a 06/12</span></div>
+        ${ativ}
+      </section>
+    </div>
+  </div>`;
+}
+
+/* ── Tela: Semana (com o estado vazio) ──────────────────────────────────── */
+function telaSemana(){
+  const o=obrasCampo[est.obraCampo], g=est.perfil==='gestor';
+  let corpo;
+  if(est.semanaAba==='proxima'){
+    corpo = `<div class="vazio">
+      <div class="icone">${I.calendarioVazio}</div>
+      <h2>A próxima semana ainda está em branco</h2>
+      <p>Planeje o que a equipe vai fazer de 07/12 a 13/12. Comece pela primeira atividade ou traga o que ficou pendente desta semana.</p>
+      <div class="acoes"><button type="button" class="btn principal" data-acao="breve">${I.mais1} Planejar primeira atividade</button>
+        <button type="button" class="btn" data-acao="breve">${I.copiar} Copiar as 2 não concluídas</button></div></div>`;
+  } else {
+    corpo = `<section class="bloco"><div class="bloco-cab"><span class="rotulo">Planejamento · ${o.atividades.length} atividades</span></div>
+      ${o.atividades.map(a=>{
+        const c=a.situ==='Concluída'?'ok':a.situ==='Não feita'?'crit':'aten';
+        return `<div class="linha-item ${a.situ==='Não feita'?'critica':''}"><div class="corpo"><div class="titulo">${esc(a.t)}</div>
+          <div class="meta"><span>${a.d}</span><span>${esc(a.s)}</span></div></div><span class="etiqueta ${c}">${a.situ}</span></div>`;}).join('')}</section>`;
+  }
+  return `
+  <header class="cabeca">
+    <div class="cabeca-topo">
+      <span class="selo"></span>
+      <div><h1>${esc(o.nome)}</h1><div class="sub">${g?'Campo · planejamento semanal':o.sub}</div></div>
+      <button type="button" class="acao-topo" data-acao="trocarObra">Trocar ${I.trocar}</button>
+    </div>
+    <div class="abas" role="tablist" aria-label="Semana">
+      <button type="button" role="tab" data-semana="atual" aria-selected="${est.semanaAba==='atual'}">Esta semana · 30/11–06/12</button>
+      <button type="button" role="tab" data-semana="proxima" aria-selected="${est.semanaAba==='proxima'}">Próxima · 07/12–13/12</button>
+    </div>
+  </header>
+  <div class="miolo">${corpo}</div>`;
+}
+
+function telaFora(nome){
+  return `
+  <header class="cabeca"><div class="cabeca-topo"><span class="selo"></span><div><h1>${nome}</h1><div class="sub">Fora desta prévia</div></div></div></header>
+  <div class="miolo"><div class="vazio">
+    <div class="icone">${I.ferramenta}</div>
+    <h2>Esta tela entra numa próxima rodada</h2>
+    <p>A prévia mostra só a tela inicial, a Conciliação, o Diário de hoje e a Semana. O resto segue o mesmo estilo.</p>
+    <div class="acoes"><button type="button" class="btn escuro" data-ir="${est.perfil==='gestor'?'painel':'hoje'}">Voltar ao início</button></div>
+  </div></div>`;
+}
+
+function desenhar(){
+  desenharMenus();
+  const t=est.tela;
+  $('#tela').innerHTML =
+    t==='painel'?telaPainel(): t==='conciliacao'?telaConciliacao(): t==='hoje'?telaHoje(): t==='semana'?telaSemana():
+    t==='obras'?telaFora('Obras'): t==='equip'?telaFora('Equipamentos'): telaFora('Mais');
+}
+
+document.addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
+  if(d.perfil){ est.perfil=d.perfil; document.querySelectorAll('[data-perfil]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.perfil===d.perfil)); est.tela=d.perfil==='gestor'?'painel':'hoje'; desenhar(); return; }
+  if(d.ir){ ir(d.ir); return; }
+  if(d.tipo){ est.filtroTipo=d.tipo; desenhar(); return; }
+  if(d.obra){ aviso('Abriria a obra com as abas Resumo, Diário, Cronograma…'); return; }
+  if(d.pag){ est.pagSel=est.pagSel===d.pag?null:d.pag; if(est.pagSel&&window.innerWidth<1000) est.abaConc='nota'; desenhar(); return; }
+  if(d.nota){ est.notaSel=est.notaSel===d.nota?null:d.nota; desenhar(); return; }
+  if(d.aba){ est.abaConc=d.aba; desenhar(); return; }
+  if(d.clima){ est.clima=d.clima; desenhar(); return; }
+  if(d.conta){ est[d.conta]=Math.max(0,est[d.conta]+Number(d.delta)); desenhar(); return; }
+  if(d.ativ!==undefined){ const a=obrasCampo[est.obraCampo].atividades[d.ativ]; a.situ=a.situ===d.situ?'Planejada':d.situ; desenhar(); return; }
+  if(d.semana){ est.semanaAba=d.semana; desenhar(); return; }
+  switch(d.acao){
+    case 'vincular': vincular(); break;
+    case 'limpar': est.pagSel=est.notaSel=null; desenhar(); break;
+    case 'trocarObra': est.obraCampo=(est.obraCampo+1)%obrasCampo.length; aviso('Obra trocada: '+obrasCampo[est.obraCampo].nome); desenhar(); break;
+    case 'foto': est.fotos.push({cor:['#9DB3A8','#A99C8C','#8EA0B5'][est.fotos.length%3],txt:'Foto '+(est.fotos.length+1)}); desenhar(); aviso('Foto adicionada (na prévia, uma foto de mentira).'); break;
+    case 'salvarDiario': est.diarioSalvo=true; desenhar(); aviso('Diário de hoje salvo.'); break;
+    case 'breve': aviso('Na prévia, este botão ainda não abre nada.'); break;
+  }
+});
+desenhar();
+</script>
+</body>
+</html>

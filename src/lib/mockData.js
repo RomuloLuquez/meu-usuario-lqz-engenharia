@@ -1,0 +1,175 @@
+// ============================================================
+// DADOS DE EXEMPLO (de mentira), para ver o app sem banco.
+// Tudo fictício: nenhum nome, CNPJ ou endereço real.
+// Os campos têm os MESMOS nomes das tabelas do PRD-BACKEND, para a
+// virada para o Supabase ser só trocar o miolo de dados.js.
+//
+// DUAS OBRAS, e DIFERENTES de propósito: a Escola tem cronograma,
+// medições e locação vencida; o Apartamento não tem cronograma nem
+// medição e lançou o diário de hoje. Tela testada só numa quebra na
+// outra, e é aqui que isso tem que aparecer.
+//
+// As datas são contadas a partir de hoje, para o exemplo não "envelhecer".
+// ============================================================
+import { hojeIso, somarDias, segundaDaSemana } from './formato.js'
+
+// Vire para false na Etapa 7 (ler do Supabase).
+export const USAR_MOCK = true
+
+const HOJE = hojeIso()
+const dia = (n) => somarDias(HOJE, n)
+const SEGUNDA = segundaDaSemana(HOJE)
+const naSemana = (n) => somarDias(SEGUNDA, n)
+const mesAtras = (n) => {
+  const [a, m] = HOJE.split('-').map(Number)
+  const d = new Date(a, m - 1 - n, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+}
+
+export const mockProfiles = [
+  { id: 'u-ricardo', nome: 'Ricardo Alves', email: 'ricardo@exemplo.com', role: 'Gestor', ativo: true },
+  { id: 'u-josue', nome: 'Josué Pereira', email: 'josue@exemplo.com', role: 'Engenheiro de Campo', ativo: true },
+  { id: 'u-camila', nome: 'Camila Duarte', email: 'camila@exemplo.com', role: 'Engenheiro de Campo', ativo: true },
+  { id: 'u-marta', nome: 'Marta Lins', email: 'marta@exemplo.com', role: 'Cliente', ativo: true },
+  { id: 'u-secretaria', nome: 'Secretaria de Obras de Vila Serena', email: 'obras@vilaserena.exemplo', role: 'Cliente', ativo: true },
+  { id: 'u-paulo', nome: 'Paulo Nery', email: 'paulo@exemplo.com', role: 'Pendente', ativo: true },
+]
+
+export const mockObras = [
+  {
+    id: 'o-apto302', codigo: 'APTO302', nome: 'Reforma Apto 302 — Ed. Jacarandá', tipo: 'Apartamento',
+    situacao: 'Em andamento', contratante: 'Marta Lins (síndica)',
+    endereco: 'Rua das Acácias, 120, ap. 302 — Vila Serena',
+    data_inicio: '2026-09-15', data_prevista_termino: '2027-01-30', percentual_avanco: 42,
+  },
+  {
+    id: 'o-emlr', codigo: 'EMLR', nome: 'Reforma EM Profª Lúcia Ramos', tipo: 'Escola',
+    situacao: 'Em andamento', contratante: 'Secretaria de Obras de Vila Serena',
+    endereco: 'Av. Central, 455 — Vila Serena',
+    data_inicio: '2026-09-01', data_prevista_termino: '2027-02-28', percentual_avanco: 65,
+  },
+]
+
+// Só o gestor lê (tabela separada no banco, para a RLS esconder o valor).
+export const mockContratos = [
+  { id: 'c1', obra_id: 'o-apto302', valor_contrato: 86000, observacao: null },
+  { id: 'c2', obra_id: 'o-emlr', valor_contrato: 540000, observacao: 'aditivo de prazo em 10/2026' },
+]
+
+export const mockMembros = [
+  { id: 'm1', obra_id: 'o-apto302', profile_id: 'u-josue', papel: 'Engenheiro de Campo' },
+  { id: 'm2', obra_id: 'o-emlr', profile_id: 'u-josue', papel: 'Engenheiro de Campo' },
+  { id: 'm3', obra_id: 'o-emlr', profile_id: 'u-camila', papel: 'Engenheiro de Campo' },
+  { id: 'm4', obra_id: 'o-apto302', profile_id: 'u-marta', papel: 'Cliente' },
+  { id: 'm5', obra_id: 'o-emlr', profile_id: 'u-secretaria', papel: 'Cliente' },
+]
+
+// Cadastro COMPARTILHADO entre as obras: não tem obra_id (decisão de 06/12/2026).
+export const mockFornecedores = [
+  { id: 'f-pedra', nome: 'Depósito Pedra Branca', documento: '11.222.333/0001-01', telefone: '(00) 3333-0101', email: 'vendas@pedrabranca.exemplo' },
+  { id: 'f-tintas', nome: 'Tintas Arco-Íris', documento: '44.555.666/0001-02', telefone: '(00) 3333-0202', email: null },
+  { id: 'f-locadora', nome: 'Locadora Sobe e Desce', documento: '77.888.999/0001-03', telefone: '(00) 3333-0303', email: 'contato@sobeedesce.exemplo' },
+  { id: 'f-gesso', nome: 'Gesso Fino Acabamentos', documento: '22.333.444/0001-04', telefone: null, email: null },
+  { id: 'f-eletrica', nome: 'Elétrica Faísca', documento: '55.666.777/0001-05', telefone: '(00) 3333-0505', email: null },
+]
+
+// `situacao` e `valor_vinculado` são calculados (no banco, por gatilho).
+// No mock, dados.js recalcula a partir de mockVinculos.
+export const mockPagamentos = [
+  // Apartamento
+  { id: 'p1', obra_id: 'o-apto302', fornecedor_id: 'f-tintas', data_pagamento: dia(-2), valor: 2340, forma: 'PIX', categoria: 'Material', descricao: 'Tinta acrílica e massa corrida', comprovante_caminho: 'o-apto302/p1.jpg', dispensa_motivo: null },
+  { id: 'p2', obra_id: 'o-apto302', fornecedor_id: 'f-eletrica', data_pagamento: dia(-11), valor: 760, forma: 'PIX', categoria: 'Material', descricao: 'Tomadas e disjuntores', comprovante_caminho: 'o-apto302/p2.jpg', dispensa_motivo: null },
+  { id: 'p3', obra_id: 'o-apto302', fornecedor_id: 'f-gesso', data_pagamento: dia(-26), valor: 2800, forma: 'PIX', categoria: 'Serviço terceirizado', descricao: 'Forro de gesso da sala', comprovante_caminho: 'o-apto302/p3.jpg', dispensa_motivo: null },
+  // Escola
+  { id: 'p4', obra_id: 'o-emlr', fornecedor_id: 'f-pedra', data_pagamento: dia(-3), valor: 8900, forma: 'Boleto', categoria: 'Material', descricao: 'Telhas e madeiramento', comprovante_caminho: 'o-emlr/p4.pdf', dispensa_motivo: null },
+  { id: 'p5', obra_id: 'o-emlr', fornecedor_id: 'f-locadora', data_pagamento: dia(-4), valor: 1500, forma: 'PIX', categoria: 'Equipamento', descricao: 'Locação de andaime', comprovante_caminho: 'o-emlr/p5.jpg', dispensa_motivo: null },
+  { id: 'p6', obra_id: 'o-emlr', fornecedor_id: 'f-gesso', data_pagamento: dia(-8), valor: 4200, forma: 'Transferência', categoria: 'Serviço terceirizado', descricao: 'Forro das salas 1 a 4', comprovante_caminho: 'o-emlr/p6.pdf', dispensa_motivo: null },
+  { id: 'p7', obra_id: 'o-emlr', fornecedor_id: 'f-pedra', data_pagamento: dia(-9), valor: 3150, forma: 'Boleto', categoria: 'Material', descricao: 'Cimento e areia', comprovante_caminho: 'o-emlr/p7.pdf', dispensa_motivo: null },
+  { id: 'p8', obra_id: 'o-emlr', fornecedor_id: null, data_pagamento: dia(-16), valor: 1200, forma: 'Dinheiro', categoria: 'Mão de obra', descricao: 'Diárias de servente', comprovante_caminho: 'o-emlr/p8.jpg', dispensa_motivo: 'diárias de servente pagas com recibo' },
+]
+
+export const mockNotas = [
+  // Apartamento
+  { id: 'n1', obra_id: 'o-apto302', fornecedor_id: 'f-tintas', numero: '2231', data_emissao: dia(-5), valor: 2340, recebida_por: 'WhatsApp', arquivo_caminho: 'o-apto302/n1.pdf' },
+  { id: 'n2', obra_id: 'o-apto302', fornecedor_id: 'f-eletrica', numero: '3120', data_emissao: dia(-11), valor: 760, recebida_por: 'E-mail', arquivo_caminho: 'o-apto302/n2.pdf' },
+  // Escola
+  { id: 'n3', obra_id: 'o-emlr', fornecedor_id: 'f-pedra', numero: '10452', data_emissao: dia(-3), valor: 8900, recebida_por: 'E-mail', arquivo_caminho: 'o-emlr/n3.pdf' },
+  { id: 'n4', obra_id: 'o-emlr', fornecedor_id: 'f-locadora', numero: '887', data_emissao: dia(-5), valor: 1000, recebida_por: 'E-mail', arquivo_caminho: 'o-emlr/n4.pdf' },
+  { id: 'n5', obra_id: 'o-emlr', fornecedor_id: 'f-gesso', numero: '559', data_emissao: dia(-8), valor: 4200, recebida_por: 'Em mãos', arquivo_caminho: 'o-emlr/n5.pdf' },
+  { id: 'n6', obra_id: 'o-emlr', fornecedor_id: 'f-pedra', numero: '10398', data_emissao: dia(-10), valor: 3150, recebida_por: 'E-mail', arquivo_caminho: 'o-emlr/n6.pdf' },
+]
+
+export const mockVinculos = [
+  { id: 'v1', obra_id: 'o-apto302', pagamento_id: 'p2', nota_id: 'n2', valor: 760, created_at: dia(-10) },
+  { id: 'v2', obra_id: 'o-emlr', pagamento_id: 'p4', nota_id: 'n3', valor: 8900, created_at: dia(-3) },
+  { id: 'v3', obra_id: 'o-emlr', pagamento_id: 'p5', nota_id: 'n4', valor: 1000, created_at: dia(-4) },
+  { id: 'v4', obra_id: 'o-emlr', pagamento_id: 'p6', nota_id: 'n5', valor: 4200, created_at: dia(-7) },
+]
+
+export const mockDiarios = [
+  // Apartamento: lançou o de hoje.
+  { id: 'd1', obra_id: 'o-apto302', data: HOJE, autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 4, efetivo_terceiros: 2, atividades: 'Massa corrida na sala e cozinha', ocorrencias: null },
+  { id: 'd2', obra_id: 'o-apto302', data: dia(-1), autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 4, efetivo_terceiros: 0, atividades: 'Gesso no teto da sala', ocorrencias: null },
+  // Escola: NÃO lançou o de hoje (o painel tem que mostrar "Falta").
+  { id: 'd3', obra_id: 'o-emlr', data: dia(-1), autor_id: 'u-camila', clima: 'Nublado', efetivo_proprio: 8, efetivo_terceiros: 5, atividades: 'Troca do telhado do bloco B', ocorrencias: null },
+  { id: 'd4', obra_id: 'o-emlr', data: dia(-2), autor_id: 'u-camila', clima: 'Chuva forte', efetivo_proprio: 0, efetivo_terceiros: 0, atividades: 'Sem serviço', ocorrencias: 'Sem trabalho por causa da chuva' },
+]
+
+// Sem imagem de verdade ainda: `cor` só desenha o quadradinho no mock.
+export const mockFotos = [
+  { id: 'ft1', obra_id: 'o-apto302', diario_id: 'd1', autor_id: 'u-josue', caminho: 'o-apto302/ft1.jpg', legenda: 'Massa corrida — sala', visivel_cliente: true, data: HOJE, cor: '#8FA5AE' },
+  { id: 'ft2', obra_id: 'o-apto302', diario_id: 'd1', autor_id: 'u-josue', caminho: 'o-apto302/ft2.jpg', legenda: 'Cozinha', visivel_cliente: true, data: HOJE, cor: '#A3B4A0' },
+  { id: 'ft3', obra_id: 'o-apto302', diario_id: 'd2', autor_id: 'u-josue', caminho: 'o-apto302/ft3.jpg', legenda: 'Gesso do teto', visivel_cliente: true, data: dia(-1), cor: '#B7A58F' },
+  { id: 'ft4', obra_id: 'o-emlr', diario_id: 'd3', autor_id: 'u-camila', caminho: 'o-emlr/ft4.jpg', legenda: 'Telhado bloco B', visivel_cliente: true, data: dia(-1), cor: '#7E9AA0' },
+  { id: 'ft5', obra_id: 'o-emlr', diario_id: 'd3', autor_id: 'u-camila', caminho: 'o-emlr/ft5.jpg', legenda: 'Madeiramento', visivel_cliente: true, data: dia(-1), cor: '#9C8F7E' },
+  { id: 'ft6', obra_id: 'o-emlr', diario_id: 'd3', autor_id: 'u-camila', caminho: 'o-emlr/ft6.jpg', legenda: 'Entulho no pátio', visivel_cliente: false, data: dia(-1), cor: '#8A8F93' },
+]
+
+export const mockEquipamentos = [
+  { id: 'e1', obra_id: 'o-apto302', nome: 'Escada extensível 7 m', codigo: 'ESC-02', origem: 'Próprio', fornecedor_id: null, situacao: 'Em uso', data_chegada: dia(-40), devolver_ate: null, observacao: null },
+  { id: 'e2', obra_id: 'o-emlr', nome: 'Betoneira 400 L', codigo: 'BET-01', origem: 'Próprio', fornecedor_id: null, situacao: 'Em uso', data_chegada: dia(-57), devolver_ate: null, observacao: null },
+  { id: 'e3', obra_id: 'o-emlr', nome: 'Andaime tubular (20 peças)', codigo: null, origem: 'Locado', fornecedor_id: 'f-locadora', situacao: 'Em uso', data_chegada: dia(-12), devolver_ate: dia(2), observacao: null },
+  { id: 'e4', obra_id: 'o-emlr', nome: 'Martelete rompedor', codigo: 'MR-7', origem: 'Locado', fornecedor_id: 'f-locadora', situacao: 'Parado', data_chegada: dia(-20), devolver_ate: dia(-5), observacao: 'Devolver na próxima ida à locadora' },
+  { id: 'e5', obra_id: 'o-emlr', nome: 'Caçamba 5 m³', codigo: null, origem: 'Locado', fornecedor_id: 'f-locadora', situacao: 'Devolvido', data_chegada: dia(-30), devolver_ate: dia(-23), observacao: null },
+]
+
+// Cronograma: só a Escola tem. O Apartamento mostra o estado vazio.
+export const mockServicos = [
+  { id: 's1', obra_id: 'o-emlr', item: '1.1', descricao: 'Demolição de piso', unidade: 'm²', quantidade: 800, inicio_previsto: '2026-09-01', fim_previsto: '2026-09-30', percentual_realizado: 100 },
+  { id: 's2', obra_id: 'o-emlr', item: '2.1', descricao: 'Troca de telhado', unidade: 'm²', quantidade: 1200, inicio_previsto: '2026-09-15', fim_previsto: '2026-12-15', percentual_realizado: 70 },
+  { id: 's3', obra_id: 'o-emlr', item: '3.1', descricao: 'Pintura acrílica', unidade: 'm²', quantidade: 4500, inicio_previsto: '2026-11-01', fim_previsto: '2027-01-31', percentual_realizado: 20 },
+  { id: 's4', obra_id: 'o-emlr', item: '4.1', descricao: 'Instalações elétricas', unidade: 'vb', quantidade: 1, inicio_previsto: '2026-10-01', fim_previsto: '2026-12-20', percentual_realizado: 80 },
+  { id: 's5', obra_id: 'o-emlr', item: '5.1', descricao: 'Esquadrias de alumínio', unidade: 'un', quantidade: 60, inicio_previsto: '2026-12-01', fim_previsto: '2027-01-31', percentual_realizado: 0 },
+  { id: 's6', obra_id: 'o-emlr', item: '6.1', descricao: 'Serviços gerais e limpeza', unidade: 'vb', quantidade: 1, inicio_previsto: '2026-09-01', fim_previsto: '2027-01-31', percentual_realizado: 50 },
+]
+
+// Preço: tabela separada, só o gestor lê.
+export const mockServicosPrecos = [
+  { id: 'sp1', obra_id: 'o-emlr', servico_id: 's1', preco_unitario: 18 },
+  { id: 'sp2', obra_id: 'o-emlr', servico_id: 's2', preco_unitario: 145 },
+  { id: 'sp3', obra_id: 'o-emlr', servico_id: 's3', preco_unitario: 22 },
+  { id: 'sp4', obra_id: 'o-emlr', servico_id: 's4', preco_unitario: 98000 },
+  { id: 'sp5', obra_id: 'o-emlr', servico_id: 's5', preco_unitario: 1650 },
+  { id: 'sp6', obra_id: 'o-emlr', servico_id: 's6', preco_unitario: 59600 },
+]
+
+export const mockAtividades = [
+  // Apartamento (sem serviço ligado: não tem cronograma)
+  { id: 'a1', obra_id: 'o-apto302', semana_inicio: SEGUNDA, servico_id: null, descricao: 'Massa corrida na sala e cozinha', responsavel: 'Equipe do Zé', dia_previsto: naSemana(0), situacao: 'Concluída', motivo: null },
+  { id: 'a2', obra_id: 'o-apto302', semana_inicio: SEGUNDA, servico_id: null, descricao: 'Gesso no teto da sala', responsavel: 'Gesso Fino', dia_previsto: naSemana(3), situacao: 'Concluída', motivo: null },
+  { id: 'a3', obra_id: 'o-apto302', semana_inicio: SEGUNDA, servico_id: null, descricao: 'Instalar tomadas da cozinha', responsavel: 'Elétrica', dia_previsto: naSemana(5), situacao: 'Planejada', motivo: null },
+  { id: 'a4', obra_id: 'o-apto302', semana_inicio: SEGUNDA, servico_id: null, descricao: 'Primeira demão na suíte', responsavel: 'Equipe do Zé', dia_previsto: naSemana(5), situacao: 'Planejada', motivo: null },
+  // Escola
+  { id: 'a5', obra_id: 'o-emlr', semana_inicio: SEGUNDA, servico_id: 's2', descricao: 'Telhado bloco B — terminar madeiramento', responsavel: 'Equipe do telhado', dia_previsto: naSemana(1), situacao: 'Concluída', motivo: null },
+  { id: 'a6', obra_id: 'o-emlr', semana_inicio: SEGUNDA, servico_id: 's3', descricao: 'Pintura salas 1 a 4', responsavel: 'Pintores', dia_previsto: naSemana(3), situacao: 'Em andamento', motivo: null },
+  { id: 'a7', obra_id: 'o-emlr', semana_inicio: SEGUNDA, servico_id: 's4', descricao: 'Fiação do bloco A', responsavel: 'Elétrica', dia_previsto: naSemana(2), situacao: 'Não feita', motivo: 'material não chegou' },
+  { id: 'a8', obra_id: 'o-emlr', semana_inicio: SEGUNDA, servico_id: 's6', descricao: 'Limpeza do pátio', responsavel: 'Serventes', dia_previsto: naSemana(4), situacao: 'Planejada', motivo: null },
+]
+
+// Medições: só a Escola tem.
+export const mockMedicoes = [
+  { id: 'md1', obra_id: 'o-emlr', mes_referencia: mesAtras(3), situacao: 'Aprovada' },
+  { id: 'md2', obra_id: 'o-emlr', mes_referencia: mesAtras(2), situacao: 'Aprovada' },
+  { id: 'md3', obra_id: 'o-emlr', mes_referencia: mesAtras(1), situacao: 'Enviada' },
+  { id: 'md4', obra_id: 'o-emlr', mes_referencia: mesAtras(0), situacao: 'Rascunho' },
+]

@@ -1,0 +1,301 @@
+// ============================================================
+// CAMADA DE DADOS — a única porta do banco.
+// Nenhuma tela lê o mock nem chama o Supabase direto: tudo passa por aqui.
+//
+// MULTI-OBRA: a obra escolhida fica guardada aqui dentro (definirObraAtual).
+// Toda função de lançamento filtra por ela sozinha; as telas NÃO passam
+// obra_id. Assim nenhuma tela consegue esquecer o filtro.
+// Exceções, todas com o nome dizendo o que são:
+//   - listarObrasPermitidas: a lista de obras do seletor;
+//   - listarFornecedores: cadastro compartilhado, sem obra_id;
+//   - listarUsuarios: cadastro de pessoas;
+//   - comparativoDasObras: a ÚNICA tela que mostra obras lado a lado.
+//
+// Toda função devolve { data, erro }. A tela nunca vê erro cru.
+// Na Etapa 7 o miolo vira Supabase (USAR_MOCK = false) e nenhuma tela muda.
+// ============================================================
+import * as mock from './mockData.js'
+import { hojeIso, arredondar, centavos } from './formato.js'
+import { falta, situacaoDoPagamento, situacaoDaNota, pagamentoPendente, notaPendente, motivoParaNaoVincular } from './conciliacao.js'
+import { alertaDeDevolucao } from './obras.js'
+
+// Cópia mexível do mock, para salvar durante a sessão (some ao recarregar).
+const banco = structuredClone({
+  profiles: mock.mockProfiles, obras: mock.mockObras, contratos: mock.mockContratos,
+  membros: mock.mockMembros, fornecedores: mock.mockFornecedores,
+  pagamentos: mock.mockPagamentos, notas: mock.mockNotas, vinculos: mock.mockVinculos,
+  diarios: mock.mockDiarios, fotos: mock.mockFotos, equipamentos: mock.mockEquipamentos,
+  servicos: mock.mockServicos, precos: mock.mockServicosPrecos,
+  atividades: mock.mockAtividades, medicoes: mock.mockMedicoes,
+})
+
+const ok = (data) => Promise.resolve({ data: structuredClone(data), erro: null })
+const falha = (erro) => Promise.resolve({ data: null, erro })
+const novoId = (prefixo) => `${prefixo}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+
+// ── Obra escolhida ────────────────────────────────────────────
+let obraAtualId = null
+export function definirObraAtual(id) { obraAtualId = id }
+
+const SEM_OBRA = 'Nenhuma obra escolhida.'
+const daObra = (lista) => lista.filter((x) => x.obra_id === obraAtualId)
+
+// ── Pessoas e acesso ──────────────────────────────────────────
+export const listarPerfisDeExemplo = () => ok(banco.profiles)
+
+export function buscarPerfil(id) {
+  const p = banco.profiles.find((x) => x.id === id)
+  return p ? ok(p) : falha('Pessoa não encontrada.')
+}
+
+// Gestor vê todas as obras; os outros, só as que estão em `membros`.
+export function listarObrasPermitidas(perfil) {
+  if (!perfil || perfil.role === 'Pendente') return ok([])
+  const lista = perfil.role === 'Gestor'
+    ? banco.obras
+    : banco.obras.filter((o) => banco.membros.some((m) => m.obra_id === o.id && m.profile_id === perfil.id))
+  return ok([...lista].sort((a, b) => a.nome.localeCompare(b.nome)))
+}
+
+export function listarUsuarios() {
+  const nomeObra = (id) => banco.obras.find((o) => o.id === id)?.codigo
+  return ok(banco.profiles.map((p) => ({
+    ...p,
+    obras: banco.membros.filter((m) => m.profile_id === p.id).map((m) => nomeObra(m.obra_id)),
+  })))
+}
+
+export function listarEquipeDaObra() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(daObra(banco.membros).map((m) => ({
+    ...m, nome: banco.profiles.find((p) => p.id === m.profile_id)?.nome ?? '—',
+  })))
+}
+
+// ── Obra ──────────────────────────────────────────────────────
+export function buscarObraAtual() {
+  const o = banco.obras.find((x) => x.id === obraAtualId)
+  return o ? ok(o) : falha(SEM_OBRA)
+}
+
+// Só o gestor chama (no banco, a RLS de obras_contratos garante).
+export function buscarContratoDaObra() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(banco.contratos.find((c) => c.obra_id === obraAtualId) ?? null)
+}
+
+// ── Financeiro ────────────────────────────────────────────────
+const nomeFornecedor = (id) => banco.fornecedores.find((f) => f.id === id)?.nome ?? 'Sem fornecedor'
+const somaVinculos = (campo, id) => arredondar(
+  banco.vinculos.filter((v) => v[campo] === id).reduce((s, v) => s + v.valor, 0))
+
+function montarPagamento(p) {
+  const vinculado = somaVinculos('pagamento_id', p.id)
+  return {
+    ...p, fornecedor_nome: nomeFornecedor(p.fornecedor_id), valor_vinculado: vinculado,
+    falta: falta(p.valor, vinculado),
+    situacao: situacaoDoPagamento({ valor: p.valor, vinculado, dispensa: Boolean(p.dispensa_motivo) }),
+  }
+}
+
+function montarNota(n) {
+  const vinculado = somaVinculos('nota_id', n.id)
+  return {
+    ...n, fornecedor_nome: nomeFornecedor(n.fornecedor_id), valor_vinculado: vinculado,
+    falta: falta(n.valor, vinculado), situacao: situacaoDaNota({ valor: n.valor, vinculado }),
+  }
+}
+
+export function listarPagamentos({ situacao, soPendentes } = {}) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  let lista = daObra(banco.pagamentos).map(montarPagamento)
+  if (soPendentes) lista = lista.filter(pagamentoPendente)
+  if (situacao) lista = lista.filter((p) => p.situacao === situacao)
+  const ordem = soPendentes ? 1 : -1 // pendentes: mais antigos primeiro
+  return ok(lista.sort((a, b) => ordem * a.data_pagamento.localeCompare(b.data_pagamento)))
+}
+
+export function listarNotas({ situacao, soPendentes } = {}) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  let lista = daObra(banco.notas).map(montarNota)
+  if (soPendentes) lista = lista.filter(notaPendente)
+  if (situacao) lista = lista.filter((n) => n.situacao === situacao)
+  const ordem = soPendentes ? 1 : -1
+  return ok(lista.sort((a, b) => ordem * a.data_emissao.localeCompare(b.data_emissao)))
+}
+
+export function buscarPagamento(id) {
+  const p = daObra(banco.pagamentos).find((x) => x.id === id)
+  if (!p) return falha('Pagamento não encontrado nesta obra.')
+  const vinculos = banco.vinculos.filter((v) => v.pagamento_id === id).map((v) => {
+    const n = banco.notas.find((x) => x.id === v.nota_id)
+    return { ...v, rotulo: `Nota ${n?.numero}`, data: n?.data_emissao }
+  })
+  return ok({ ...montarPagamento(p), vinculos })
+}
+
+export function buscarNota(id) {
+  const n = daObra(banco.notas).find((x) => x.id === id)
+  if (!n) return falha('Nota não encontrada nesta obra.')
+  const vinculos = banco.vinculos.filter((v) => v.nota_id === id).map((v) => {
+    const p = banco.pagamentos.find((x) => x.id === v.pagamento_id)
+    return { ...v, rotulo: `Pagamento — ${p?.descricao ?? nomeFornecedor(p?.fornecedor_id)}`, data: p?.data_pagamento }
+  })
+  return ok({ ...montarNota(n), vinculos })
+}
+
+export function resumoDaConciliacao() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const pags = daObra(banco.pagamentos).map(montarPagamento).filter(pagamentoPendente)
+  const notas = daObra(banco.notas).map(montarNota).filter(notaPendente)
+  const inicioMes = hojeIso().slice(0, 8) + '01'
+  const conciliadoNoMes = daObra(banco.vinculos)
+    .filter((v) => v.created_at >= inicioMes).reduce((s, v) => s + v.valor, 0)
+  return ok({
+    pagamentosSemNota: pags.length, valorPagamentosSemNota: arredondar(pags.reduce((s, p) => s + p.falta, 0)),
+    notasSemPagamento: notas.length, valorNotasSemPagamento: arredondar(notas.reduce((s, n) => s + n.falta, 0)),
+    conciliadoNoMes: arredondar(conciliadoNoMes),
+  })
+}
+
+export function vincular(pagamentoId, notaId, valor) {
+  const p = daObra(banco.pagamentos).find((x) => x.id === pagamentoId)
+  const n = daObra(banco.notas).find((x) => x.id === notaId)
+  const motivo = motivoParaNaoVincular(p && montarPagamento(p), n && montarNota(n), valor)
+  if (motivo) return falha(motivo)
+  banco.vinculos.push({ id: novoId('v'), obra_id: obraAtualId, pagamento_id: pagamentoId, nota_id: notaId, valor: centavos(valor) / 100, created_at: hojeIso() })
+  return ok(true)
+}
+
+export function dispensarNota(pagamentoId, motivo) {
+  const p = daObra(banco.pagamentos).find((x) => x.id === pagamentoId)
+  if (!p) return falha('Pagamento não encontrado nesta obra.')
+  if (!motivo?.trim()) return falha('Escreva o motivo da dispensa.')
+  p.dispensa_motivo = motivo.trim()
+  return ok(true)
+}
+
+// ── Campo ─────────────────────────────────────────────────────
+export function listarDiarios() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const autor = (id) => banco.profiles.find((p) => p.id === id)?.nome ?? '—'
+  return ok(daObra(banco.diarios)
+    .map((d) => ({ ...d, autor_nome: autor(d.autor_id), fotos: banco.fotos.filter((f) => f.diario_id === d.id).length }))
+    .sort((a, b) => b.data.localeCompare(a.data)))
+}
+
+export function buscarDiarioDoDia(data) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const d = daObra(banco.diarios).find((x) => x.data === data)
+  if (!d) return ok(null)
+  return ok({ ...d, fotos: banco.fotos.filter((f) => f.diario_id === d.id) })
+}
+
+export function salvarDiario(dados, autorId) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  if (!dados.atividades?.trim()) return falha('Escreva as atividades do dia.')
+  const existente = daObra(banco.diarios).find((x) => x.data === dados.data)
+  const campos = {
+    clima: dados.clima, efetivo_proprio: dados.efetivo_proprio, efetivo_terceiros: dados.efetivo_terceiros,
+    atividades: dados.atividades.trim(), ocorrencias: dados.ocorrencias?.trim() || null,
+  }
+  if (existente) Object.assign(existente, campos)
+  else banco.diarios.push({ id: novoId('d'), obra_id: obraAtualId, data: dados.data, autor_id: autorId, ...campos })
+  return ok(true)
+}
+
+export function listarFotos({ soVisiveisAoCliente } = {}) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  let lista = daObra(banco.fotos)
+  if (soVisiveisAoCliente) lista = lista.filter((f) => f.visivel_cliente)
+  return ok([...lista].sort((a, b) => b.data.localeCompare(a.data)))
+}
+
+export function listarEquipamentos({ incluirDevolvidos = false } = {}) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const hoje = hojeIso()
+  let lista = daObra(banco.equipamentos)
+  if (!incluirDevolvidos) lista = lista.filter((e) => e.situacao !== 'Devolvido')
+  return ok(lista.map((e) => ({
+    ...e, locadora_nome: e.fornecedor_id ? nomeFornecedor(e.fornecedor_id) : null,
+    alerta: alertaDeDevolucao(e, hoje),
+  })).sort((a, b) => a.nome.localeCompare(b.nome)))
+}
+
+export function listarAtividadesDaSemana(semanaInicio) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const servico = (id) => banco.servicos.find((s) => s.id === id)
+  return ok(daObra(banco.atividades)
+    .filter((a) => a.semana_inicio === semanaInicio)
+    .map((a) => ({ ...a, servico_item: servico(a.servico_id)?.item ?? null }))
+    .sort((a, b) => (a.dia_previsto ?? '').localeCompare(b.dia_previsto ?? '')))
+}
+
+export function mudarSituacaoDaAtividade(id, situacao, motivo = null) {
+  const a = daObra(banco.atividades).find((x) => x.id === id)
+  if (!a) return falha('Atividade não encontrada nesta obra.')
+  if (situacao === 'Não feita' && !motivo?.trim()) return falha('Diga o motivo de não ter sido feita.')
+  a.situacao = situacao
+  a.motivo = situacao === 'Não feita' ? motivo.trim() : null
+  return ok(true)
+}
+
+// Sem preço: o engenheiro de campo também lê o cronograma.
+export function listarServicos() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(daObra(banco.servicos).sort((a, b) => a.item.localeCompare(b.item, 'pt-BR', { numeric: true })))
+}
+
+export function listarMedicoes() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(daObra(banco.medicoes).sort((a, b) => b.mes_referencia.localeCompare(a.mes_referencia)))
+}
+
+// ── Painel do dia (uma obra) ──────────────────────────────────
+export async function resumoDoPainel(semanaInicio) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const hoje = hojeIso()
+  const diario = daObra(banco.diarios).find((d) => d.data === hoje) ?? null
+  const equipamentos = (await listarEquipamentos()).data
+  const atividades = daObra(banco.atividades).filter((a) => a.semana_inicio === semanaInicio)
+  const conciliacao = (await resumoDaConciliacao()).data
+  const obra = banco.obras.find((o) => o.id === obraAtualId)
+  return ok({
+    diario,
+    efetivo: diario ? diario.efetivo_proprio + diario.efetivo_terceiros : null,
+    equipamentosEmUso: equipamentos.filter((e) => e.situacao === 'Em uso').length,
+    equipamentosNaObra: equipamentos.length,
+    alertasLocacao: equipamentos.filter((e) => e.alerta),
+    semanaFeitas: atividades.filter((a) => a.situacao === 'Concluída').length,
+    semanaTotal: atividades.length,
+    naoFeitas: atividades.filter((a) => a.situacao === 'Não feita'),
+    avanco: obra.percentual_avanco,
+    conciliacao,
+  })
+}
+
+// ── Cadastros compartilhados ──────────────────────────────────
+export const listarFornecedores = () => ok([...banco.fornecedores].sort((a, b) => a.nome.localeCompare(b.nome)))
+
+// ── Comparativo: a ÚNICA consulta que junta obras ──────────────
+// Uma consulta agregada, uma linha por obra (no Supabase vira uma view/rpc,
+// nunca um laço chamando o banco obra por obra). Só o gestor.
+export function comparativoDasObras() {
+  const hoje = hojeIso()
+  return ok(banco.obras.map((o) => {
+    const doObra = (lista) => lista.filter((x) => x.obra_id === o.id)
+    const diario = doObra(banco.diarios).find((d) => d.data === hoje)
+    const pags = doObra(banco.pagamentos).map(montarPagamento).filter(pagamentoPendente)
+    const notas = doObra(banco.notas).map(montarNota).filter(notaPendente)
+    const equip = doObra(banco.equipamentos).filter((e) => e.situacao !== 'Devolvido')
+    return {
+      id: o.id, codigo: o.codigo, nome: o.nome, tipo: o.tipo, situacao: o.situacao,
+      avanco: o.percentual_avanco,
+      valor_contrato: banco.contratos.find((c) => c.obra_id === o.id)?.valor_contrato ?? 0,
+      diario_hoje: Boolean(diario),
+      efetivo_hoje: diario ? diario.efetivo_proprio + diario.efetivo_terceiros : null,
+      pagamentos_sem_nota: pags.length, notas_sem_pagamento: notas.length,
+      alertas_locacao: equip.filter((e) => alertaDeDevolucao(e, hoje)).length,
+    }
+  }))
+}

@@ -1,0 +1,8 @@
+minha oficina está pronta
+
+
+Próximo passo: feche esta conversa e abra uma nova nesta mesma pasta (C:\Projetos\Minhaobra). Cole a frase abaixo e envie:
+
+Use a skill criar-app-v4. O plano do meu sistema já está pronto nesta pasta: PLANO-DO-PROJETO.md, PRD-FRONTEND.md e PRD-BACKEND.md. As etapas 1 e 2 já estão cobertas por esses arquivos: leia os três, me diga em três linhas o que entendeu e comece pela etapa 3.
+
+É lá que o app começa a ser construído, a partir da Fase 1, o financeiro.
