@@ -110,6 +110,10 @@ export const mockDiarios = [
   // Apartamento: lançou o de hoje.
   { id: 'd1', obra_id: 'o-apto302', data: HOJE, autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 4, efetivo_terceiros: 2, atividades: 'Massa corrida na sala e cozinha', ocorrencias: null },
   { id: 'd2', obra_id: 'o-apto302', data: dia(-1), autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 4, efetivo_terceiros: 0, atividades: 'Gesso no teto da sala', ocorrencias: null },
+  { id: 'd5', obra_id: 'o-apto302', data: dia(-2), autor_id: 'u-josue', clima: 'Nublado', efetivo_proprio: 3, efetivo_terceiros: 2, atividades: 'Fiação nova da cozinha e caixas de tomada', ocorrencias: null },
+  { id: 'd6', obra_id: 'o-apto302', data: dia(-3), autor_id: 'u-josue', clima: 'Chuva', efetivo_proprio: 2, efetivo_terceiros: 0, atividades: 'Lixamento das paredes da suíte', ocorrencias: 'Infiltração na janela da sala com a chuva; vedação pedida ao condomínio' },
+  { id: 'd7', obra_id: 'o-apto302', data: dia(-4), autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 4, efetivo_terceiros: 1, atividades: 'Regularização do contrapiso da área de serviço', ocorrencias: null },
+  { id: 'd8', obra_id: 'o-apto302', data: dia(-5), autor_id: 'u-josue', clima: 'Nublado', efetivo_proprio: 3, efetivo_terceiros: 3, atividades: 'Retirada do revestimento antigo do banheiro social', ocorrencias: 'Entrega do porcelanato atrasou um dia' },
   // Escola: NÃO lançou o de hoje (o painel tem que mostrar "Falta").
   { id: 'd3', obra_id: 'o-emlr', data: dia(-1), autor_id: 'u-camila', clima: 'Nublado', efetivo_proprio: 8, efetivo_terceiros: 5, atividades: 'Troca do telhado do bloco B', ocorrencias: null },
   { id: 'd4', obra_id: 'o-emlr', data: dia(-2), autor_id: 'u-camila', clima: 'Chuva forte', efetivo_proprio: 0, efetivo_terceiros: 0, atividades: 'Sem serviço', ocorrencias: 'Sem trabalho por causa da chuva' },
