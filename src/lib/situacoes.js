@@ -17,6 +17,8 @@ export const SITUACOES_MEDICAO = ['Rascunho', 'Enviada', 'Aprovada']
 export const SITUACOES_PEDIDO = ['Solicitar', 'Em cotação', 'Comprado', 'No almoxarifado', 'Entregue na frente']
 export const PRIORIDADES_PEDIDO = ['Normal', 'Crítico']
 export const CATEGORIAS_MATERIAL = ['Grosso', 'Acabamento', 'Instalações']
+export const TIPOS_MOVIMENTO = ['Entrada', 'Saída']
+export const ORIGENS_MOVIMENTO = ['Pedido', 'Manual']
 export const PERFIS =['Gestor', 'Engenheiro de Campo', 'Cliente', 'Pendente']
 export const PAPEIS_NA_OBRA = ['Engenheiro de Campo', 'Cliente']
 

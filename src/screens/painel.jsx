@@ -28,7 +28,7 @@ export function Painel({ goto }) {
     texto: `${e.nome}: ${e.alerta === 'vencida' ? 'devolução venceu' : 'devolver até'} ${dataCurta(e.devolver_ate)}`,
     cor: e.alerta === 'vencida' ? 'crit' : 'aten',
   }))
-  r.naoFeitas.forEach((a) => pendencias.push({ chave: a.id, texto: `Não feita: ${a.descricao}${a.motivo ? ` (${a.motivo})` : ''}`, cor: 'crit', tela: 'semana' }))
+  r.naoFeitas.forEach((a) => pendencias.push({ chave: a.id, texto: `Não feita: ${a.descricao}${a.motivo ? ` (${a.motivo})` : ''}`, cor: 'crit', tela: 'planejamento', params: { aba: 'Curto prazo' } }))
   const temConciliacao = c.pagamentosSemNota + c.notasSemPagamento > 0
 
   return (
@@ -58,7 +58,7 @@ export function Painel({ goto }) {
             extra={r.alertasLocacao.length ? `${r.alertasLocacao.length} ${r.alertasLocacao.length > 1 ? "locações" : "locação"} com alerta` : `${r.equipamentosEmUso} em uso`}
             onClick={() => goto('equipamentos')} />
           <Numero rotulo="Semana" valor={`${r.semanaFeitas}/${r.semanaTotal}`} cor={r.naoFeitas.length ? 'crit' : 'ok'}
-            extra={r.naoFeitas.length ? `${r.naoFeitas.length} não feita` : 'atividades concluídas'} onClick={() => goto('semana')} />
+            extra={r.naoFeitas.length ? `${r.naoFeitas.length} não feita` : 'atividades concluídas'} onClick={() => goto('planejamento', { aba: 'Curto prazo' })} />
         </div>
 
         <div className="dois">
@@ -66,7 +66,7 @@ export function Painel({ goto }) {
             {pendencias.length === 0
               ? <div className="bloco-corpo">Nada pendente nesta obra hoje.</div>
               : pendencias.map((p) => (
-                <button key={p.chave} type="button" className={`linha-item ${p.cor === 'crit' ? 'critica' : ''}`} onClick={() => goto(p.tela)}>
+                <button key={p.chave} type="button" className={`linha-item ${p.cor === 'crit' ? 'critica' : ''}`} onClick={() => goto(p.tela, p.params)}>
                   <div className="corpo"><div className="titulo">{p.texto}</div></div>
                   <Etiqueta cor={p.cor}>{p.cor === 'crit' ? 'Resolver' : 'Atenção'}</Etiqueta>
                 </button>

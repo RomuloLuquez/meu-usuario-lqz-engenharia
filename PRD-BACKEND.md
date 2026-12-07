@@ -291,6 +291,8 @@ Só o Gestor lê e grava (o Engenheiro de Campo não vê: o pedido mostra fornec
 | qtd_bate_nf | boolean | não | conferência do recebimento |
 | estado_ok | boolean | não | conferência do recebimento |
 | avarias | text | não | |
+| qtd_recebida | numeric | não | > 0; o que chegou de fato (é o que entra no estoque) |
+| observacao_recebimento | text | não | observação livre da conferência |
 | foto_nf_caminho | text | não | Storage, pasta da obra (entra com o banco) |
 | created_at | timestamptz | sim | automático |
 
@@ -298,7 +300,21 @@ Só o Gestor lê e grava (o Engenheiro de Campo não vê: o pedido mostra fornec
 `situacao` (mesmo CHECK), `data` (date, sim). Daqui saem os dias na coluna e o prazo até o almoxarifado.
 
 **Regra:** o pedido só anda para a próxima coluna (`src/lib/materiais.js`, `motivoParaNaoMover`).
-**Índices úteis:** `pedidos(obra_id, situacao)`, `pedido_historico(pedido_id)`.
+**`insumos`** — o material no estoque de uma obra: `id`, `obra_id` (sim), `material_id` (sim, → `materiais`),
+`saldo_minimo` (numeric, sim, ≥ 0, padrão 0). Único por `(obra_id, material_id)`. **O saldo não é coluna:**
+é a soma dos movimentos (Entrada soma, Saída subtrai), para nunca desencontrar.
+
+**`movimentos`** — cada entrada ou saída: `id`, `obra_id` (sim), `insumo_id` (sim, → `insumos`),
+`tipo` (CHECK: `Entrada`, `Saída`), `quantidade` (numeric, sim, > 0), `data` (date, sim),
+`frente` (text), `origem` (CHECK: `Pedido`, `Manual`), `pedido_id` (→ `pedidos`, quando a origem é Pedido),
+`observacao` (text), `created_at`.
+
+**Regras do estoque** (`src/lib/estoque.js`): a baixa nunca deixa o saldo negativo (`motivoParaNaoBaixar`);
+a saída da entrega é o menor entre o lote recebido e o saldo (`saidaNaEntrega`); crítico é saldo ≤ mínimo.
+No banco, a trava do saldo negativo precisa existir também (função ou gatilho na gravação), porque duas
+baixas ao mesmo tempo passariam pela checagem da tela.
+
+**Índices úteis:** `pedidos(obra_id, situacao)`, `pedido_historico(pedido_id)`, `movimentos(insumo_id, data)`.
 
 ---
 
@@ -361,6 +377,39 @@ Para que serve: o planejamento da semana de cada obra.
 | created_at | timestamptz | sim | automático |
 
 **Índices úteis:** (`obra_id`, `semana_inicio`).
+
+---
+
+## Tabela `eap_atividades` (Planejamento, 07/12/2026)
+
+Para que serve: a EAP de cada obra, a lista única que as quatro abas do Planejamento leem.
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| id | uuid | sim | chave |
+| obra_id | uuid | sim | |
+| pai_id | uuid | não | outra atividade **da mesma obra**; vazio = primeiro nível; sem laço |
+| ordem | int | sim | posição entre as irmãs; o código (1.2.1) sai daqui, não é guardado |
+| titulo | text | sim | até 120 letras |
+| inicio | date | sim | |
+| fim | date | sim | não pode ser antes de `inicio` |
+| percentual | numeric(5,2) | sim | padrão 0; de 0 a 100 |
+| situacao | text | sim | CHECK: os mesmos de `atividades`. Padrão `Planejada` |
+| motivo | text | não | obrigatório quando `situacao` = `Não feita` (causa raiz) |
+| responsavel | text | não | |
+| servico_id | uuid | não | serviço do contrato ligado (cronograma e medição) |
+| arquivada | boolean | sim | padrão false; arquivar não apaga |
+| created_at | timestamptz | sim | automático |
+
+**Quem mexe:** Gestor e Engenheiro de Campo das obras dele (RLS por obra, como `atividades`).
+**Índices úteis:** (`obra_id`, `pai_id`, `ordem`).
+
+## Tabela `restricoes` (Planejamento, Médio prazo — ainda não construída)
+
+Os impedimentos do Lookahead: `obra_id`, `atividade_id` (da EAP, mesma obra), `descricao`, `tipo`
+(CHECK: Material, Mão de Obra, Método, Equipamento, Projeto, Segurança, Logística), `prazo` (date),
+`responsavel`, `semana_inicio` (segunda-feira da coluna), `resolvida` (boolean). Detalhar quando a aba
+for construída.
 
 ---
 

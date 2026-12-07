@@ -171,6 +171,46 @@ export const mockAtividades = [
   { id: 'a8', obra_id: 'o-emlr', semana_inicio: SEGUNDA, servico_id: 's6', descricao: 'Limpeza do pátio', responsavel: 'Serventes', dia_previsto: naSemana(4), situacao: 'Planejada', motivo: null },
 ]
 
+// ------------------------------------------------------------
+// PLANEJAMENTO (Last Planner): a EAP. Uma lista só, lida pelas 4 abas
+// (EAP, Longo, Médio e Curto prazo). pai_id null = grupo; com pai_id =
+// subatividade. O código (1, 1.1...) NÃO é guardado: sai da ordem.
+// Situação: as mesmas do plano (SITUACOES_ATIVIDADE). "Impedida" não é
+// situação: é ter restrição aberta (mockRestricoes).
+// Semana atual no Apartamento: 6 atividades (4.2 entra acumulada, por
+// estar atrasada), 2 concluídas → PPC de 33%.
+// ------------------------------------------------------------
+export const mockEap = [
+  // Apartamento: a reforma completa
+  { id: 'p1', obra_id: 'o-apto302', pai_id: null, ordem: 1, titulo: 'Demolição', inicio: naSemana(-14), fim: naSemana(-10), percentual: 100, situacao: 'Concluída', responsavel: null, servico_id: null, motivo: null, arquivada: false },
+  { id: 'p1a', obra_id: 'o-apto302', pai_id: 'p1', ordem: 1, titulo: 'Retirar revestimento e piso da cozinha', inicio: naSemana(-14), fim: naSemana(-10), percentual: 100, situacao: 'Concluída', responsavel: 'Equipe do Zé', servico_id: null, motivo: null, arquivada: false },
+  { id: 'p2', obra_id: 'o-apto302', pai_id: null, ordem: 2, titulo: 'Hidráulica', inicio: naSemana(-3), fim: naSemana(2), percentual: 60, situacao: 'Em andamento', responsavel: null, servico_id: null, motivo: null, arquivada: false },
+  { id: 'p2a', obra_id: 'o-apto302', pai_id: 'p2', ordem: 1, titulo: 'Pontos de água da cozinha', inicio: naSemana(-3), fim: naSemana(1), percentual: 100, situacao: 'Concluída', responsavel: 'Hidráulica Silva', servico_id: null, motivo: null, arquivada: false },
+  { id: 'p2b', obra_id: 'o-apto302', pai_id: 'p2', ordem: 2, titulo: 'Teste de estanqueidade', inicio: naSemana(2), fim: naSemana(2), percentual: 0, situacao: 'Planejada', responsavel: 'Hidráulica Silva', servico_id: null, motivo: null, arquivada: false },
+  { id: 'p3', obra_id: 'o-apto302', pai_id: null, ordem: 3, titulo: 'Elétrica', inicio: naSemana(-3), fim: naSemana(4), percentual: 40, situacao: 'Em andamento', responsavel: null, servico_id: null, motivo: null, arquivada: false },
+  { id: 'p3a', obra_id: 'o-apto302', pai_id: 'p3', ordem: 1, titulo: 'Passar fiação nova', inicio: naSemana(-3), fim: naSemana(4), percentual: 60, situacao: 'Em andamento', responsavel: 'Elétrica', servico_id: null, motivo: null, arquivada: false },
+  { id: 'p3b', obra_id: 'o-apto302', pai_id: 'p3', ordem: 2, titulo: 'Instalar tomadas da cozinha', inicio: naSemana(3), fim: naSemana(4), percentual: 0, situacao: 'Planejada', responsavel: 'Elétrica', servico_id: null, motivo: null, arquivada: false },
+  { id: 'p4', obra_id: 'o-apto302', pai_id: null, ordem: 4, titulo: 'Reboco', inicio: naSemana(-7), fim: naSemana(0), percentual: 85, situacao: 'Em andamento', responsavel: null, servico_id: null, motivo: null, arquivada: false },
+  { id: 'p4a', obra_id: 'o-apto302', pai_id: 'p4', ordem: 1, titulo: 'Regularizar contrapiso da sala', inicio: naSemana(-7), fim: naSemana(-3), percentual: 70, situacao: 'Em andamento', responsavel: 'Equipe do Zé', servico_id: null, motivo: null, arquivada: false },
+  { id: 'p4b', obra_id: 'o-apto302', pai_id: 'p4', ordem: 2, titulo: 'Reboco das paredes da cozinha', inicio: naSemana(-4), fim: naSemana(0), percentual: 100, situacao: 'Concluída', responsavel: 'Equipe do Zé', servico_id: null, motivo: null, arquivada: false },
+  { id: 'p5', obra_id: 'o-apto302', pai_id: null, ordem: 5, titulo: 'Acabamento', inicio: naSemana(7), fim: naSemana(16), percentual: 0, situacao: 'Planejada', responsavel: null, servico_id: null, motivo: null, arquivada: false },
+  { id: 'p5a', obra_id: 'o-apto302', pai_id: 'p5', ordem: 1, titulo: 'Assentar porcelanato da cozinha', inicio: naSemana(7), fim: naSemana(11), percentual: 0, situacao: 'Planejada', responsavel: 'Equipe do Zé', servico_id: null, motivo: null, arquivada: false },
+  // Escola: poucos registros, ligados aos serviços do cronograma
+  { id: 'p6', obra_id: 'o-emlr', pai_id: null, ordem: 1, titulo: 'Cobertura', inicio: naSemana(-4), fim: naSemana(9), percentual: 70, situacao: 'Em andamento', responsavel: null, servico_id: 's2', motivo: null, arquivada: false },
+  { id: 'p6a', obra_id: 'o-emlr', pai_id: 'p6', ordem: 1, titulo: 'Telhas do bloco B', inicio: naSemana(0), fim: naSemana(4), percentual: 30, situacao: 'Em andamento', responsavel: 'Equipe do telhado', servico_id: 's2', motivo: null, arquivada: false },
+  { id: 'p7', obra_id: 'o-emlr', pai_id: null, ordem: 2, titulo: 'Quadro elétrico do bloco A', inicio: naSemana(1), fim: naSemana(3), percentual: 0, situacao: 'Planejada', responsavel: 'Elétrica', servico_id: 's4', motivo: null, arquivada: false },
+]
+
+// Restrições (impedimentos) do Lookahead. semana_inicio = a coluna
+// (segunda-feira) em que ela aparece no quadro.
+export const mockRestricoes = [
+  { id: 'r1', obra_id: 'o-apto302', atividade_id: 'p2b', descricao: 'Alugar bomba de teste de pressão', tipo: 'Equipamento', prazo: naSemana(1), responsavel: 'Ricardo Alves', semana_inicio: SEGUNDA, resolvida: false },
+  { id: 'r2', obra_id: 'o-apto302', atividade_id: 'p3b', descricao: 'Tomadas 20 A não chegaram', tipo: 'Material', prazo: naSemana(2), responsavel: 'Josué Pereira', semana_inicio: SEGUNDA, resolvida: false },
+  { id: 'r3', obra_id: 'o-apto302', atividade_id: 'p5a', descricao: 'Cliente escolher o porcelanato', tipo: 'Projeto', prazo: naSemana(4), responsavel: 'Ricardo Alves', semana_inicio: naSemana(7), resolvida: false },
+  { id: 'r4', obra_id: 'o-apto302', atividade_id: 'p4b', descricao: 'Liberar elevador de carga com o síndico', tipo: 'Logística', prazo: naSemana(-5), responsavel: 'Josué Pereira', semana_inicio: naSemana(-7), resolvida: true },
+  { id: 'r5', obra_id: 'o-emlr', atividade_id: 'p7', descricao: 'Projeto do quadro sem aprovação da prefeitura', tipo: 'Projeto', prazo: naSemana(1), responsavel: 'Camila Duarte', semana_inicio: SEGUNDA, resolvida: false },
+]
+
 // Medições: só a Escola tem.
 export const mockMedicoes = [
   { id: 'md1', obra_id: 'o-emlr', mes_referencia: mesAtras(3), situacao: 'Aprovada' },
@@ -197,9 +237,10 @@ export const mockMateriais = [
 ]
 
 // Pedidos: Apartamento com 9, espalhados pelas 5 colunas (1 atrasado, 2 críticos,
-// 1 recebido com problema); Escola com 2.
-const semRecebimento = { qtd_bate_nf: null, estado_ok: null, avarias: null }
-const recebidoOk = { qtd_bate_nf: true, estado_ok: true, avarias: null }
+// 1 recebido com problema); Escola com 3.
+const semRecebimento = { qtd_recebida: null, qtd_bate_nf: null, estado_ok: null, avarias: null, observacao_recebimento: null }
+const recebidoOk = (qtd_recebida, observacao_recebimento = null) => (
+  { qtd_recebida, qtd_bate_nf: true, estado_ok: true, avarias: null, observacao_recebimento })
 export const mockPedidos = [
   { id: 'pd1', obra_id: 'o-apto302', material_id: 'mat-porcelanato', quantidade: 42, frente: 'Banheiro social', prioridade: 'Crítico', situacao: 'Solicitar', fornecedor_id: null, previsao_entrega: null, ...semRecebimento },
   { id: 'pd2', obra_id: 'o-apto302', material_id: 'mat-rejunte', quantidade: 8, frente: 'Banheiro social', prioridade: 'Normal', situacao: 'Solicitar', fornecedor_id: null, previsao_entrega: null, ...semRecebimento },
@@ -207,11 +248,12 @@ export const mockPedidos = [
   { id: 'pd4', obra_id: 'o-apto302', material_id: 'mat-tinta', quantidade: 6, frente: 'Sala e quartos', prioridade: 'Normal', situacao: 'Em cotação', fornecedor_id: null, previsao_entrega: null, ...semRecebimento },
   { id: 'pd5', obra_id: 'o-apto302', material_id: 'mat-cabo', quantidade: 3, frente: 'Cozinha', prioridade: 'Crítico', situacao: 'Comprado', fornecedor_id: 'f-eletrica', previsao_entrega: dia(-2), ...semRecebimento },
   { id: 'pd6', obra_id: 'o-apto302', material_id: 'mat-massa', quantidade: 10, frente: 'Sala e quartos', prioridade: 'Normal', situacao: 'Comprado', fornecedor_id: 'f-tintas', previsao_entrega: dia(1), ...semRecebimento },
-  { id: 'pd7', obra_id: 'o-apto302', material_id: 'mat-gesso', quantidade: 30, frente: 'Teto da sala', prioridade: 'Normal', situacao: 'No almoxarifado', fornecedor_id: 'f-gesso', previsao_entrega: dia(-8), ...recebidoOk },
-  { id: 'pd8', obra_id: 'o-apto302', material_id: 'mat-tubo', quantidade: 12, frente: 'Banheiro social', prioridade: 'Normal', situacao: 'No almoxarifado', fornecedor_id: 'f-pedra', previsao_entrega: dia(-3), qtd_bate_nf: false, estado_ok: true, avarias: 'Vieram 10 barras; a nota diz 12' },
-  { id: 'pd9', obra_id: 'o-apto302', material_id: 'mat-cimento', quantidade: 15, frente: 'Área de serviço', prioridade: 'Normal', situacao: 'Entregue na frente', fornecedor_id: 'f-pedra', previsao_entrega: dia(-16), ...recebidoOk },
+  { id: 'pd7', obra_id: 'o-apto302', material_id: 'mat-gesso', quantidade: 30, frente: 'Teto da sala', prioridade: 'Normal', situacao: 'No almoxarifado', fornecedor_id: 'f-gesso', previsao_entrega: dia(-8), ...recebidoOk(30, 'Guardadas no quarto dos fundos') },
+  { id: 'pd8', obra_id: 'o-apto302', material_id: 'mat-tubo', quantidade: 12, frente: 'Banheiro social', prioridade: 'Normal', situacao: 'No almoxarifado', fornecedor_id: 'f-pedra', previsao_entrega: dia(-3), qtd_recebida: 10, qtd_bate_nf: false, estado_ok: true, avarias: 'Vieram 10 barras; a nota diz 12', observacao_recebimento: 'Fornecedor promete as 2 barras na próxima entrega' },
+  { id: 'pd9', obra_id: 'o-apto302', material_id: 'mat-cimento', quantidade: 15, frente: 'Área de serviço', prioridade: 'Normal', situacao: 'Entregue na frente', fornecedor_id: 'f-pedra', previsao_entrega: dia(-16), ...recebidoOk(15) },
   { id: 'pd10', obra_id: 'o-emlr', material_id: 'mat-bloco', quantidade: 2, frente: 'Muro do pátio', prioridade: 'Crítico', situacao: 'Comprado', fornecedor_id: 'f-pedra', previsao_entrega: dia(3), ...semRecebimento },
   { id: 'pd11', obra_id: 'o-emlr', material_id: 'mat-tinta', quantidade: 40, frente: 'Salas 1 a 4', prioridade: 'Normal', situacao: 'Em cotação', fornecedor_id: null, previsao_entrega: null, ...semRecebimento },
+  { id: 'pd12', obra_id: 'o-emlr', material_id: 'mat-areia', quantidade: 6, frente: 'Muro do pátio', prioridade: 'Normal', situacao: 'No almoxarifado', fornecedor_id: 'f-pedra', previsao_entrega: dia(-4), ...recebidoOk(6) },
 ]
 
 // Cada mudança de coluna: { situacao, data }. Daqui saem os dias na coluna e o prazo.
@@ -229,4 +271,30 @@ export const mockPedidoHistorico = [
   ...passos('pd9', 'o-apto302', -20, -19, -18, -16, -14),
   ...passos('pd10', 'o-emlr', -6, -5, -2),
   ...passos('pd11', 'o-emlr', -5, -2),
+  ...passos('pd12', 'o-emlr', -9, -8, -6, -4),
+]
+
+// ── Estoque (Fase 4) ───────────────────────────────────────────
+// Um insumo por material em cada obra, com o saldo mínimo. O saldo não é
+// guardado: sai dos movimentos (entradas menos saídas).
+// Apartamento: gesso ok (18, mín. 10); tubo CRÍTICO (6, mín. 8); cimento
+// CRÍTICO (0, mín. 10). Escola: areia ok (3,5, mín. 2).
+export const mockInsumos = [
+  { id: 'in1', obra_id: 'o-apto302', material_id: 'mat-gesso', saldo_minimo: 10 },
+  { id: 'in2', obra_id: 'o-apto302', material_id: 'mat-tubo', saldo_minimo: 8 },
+  { id: 'in3', obra_id: 'o-apto302', material_id: 'mat-cimento', saldo_minimo: 10 },
+  { id: 'in4', obra_id: 'o-emlr', material_id: 'mat-areia', saldo_minimo: 2 },
+]
+
+const mov = (id, obra_id, insumo_id, tipo, quantidade, n, frente, origem, pedido_id = null, observacao = null) => (
+  { id, obra_id, insumo_id, tipo, quantidade, data: dia(n), frente, origem, pedido_id, observacao })
+export const mockMovimentos = [
+  mov('mv1', 'o-apto302', 'in3', 'Entrada', 15, -16, 'Área de serviço', 'Pedido', 'pd9'),
+  mov('mv2', 'o-apto302', 'in3', 'Saída', 15, -14, 'Área de serviço', 'Pedido', 'pd9'),
+  mov('mv3', 'o-apto302', 'in1', 'Entrada', 30, -8, 'Teto da sala', 'Pedido', 'pd7', 'Guardadas no quarto dos fundos'),
+  mov('mv4', 'o-apto302', 'in1', 'Saída', 12, -5, 'Teto da sala', 'Manual'),
+  mov('mv5', 'o-apto302', 'in2', 'Entrada', 10, -3, 'Banheiro social', 'Pedido', 'pd8', 'Fornecedor promete as 2 barras na próxima entrega'),
+  mov('mv6', 'o-apto302', 'in2', 'Saída', 4, -1, 'Banheiro social', 'Manual', null, 'Ramal da pia'),
+  mov('mv7', 'o-emlr', 'in4', 'Entrada', 6, -4, 'Muro do pátio', 'Pedido', 'pd12'),
+  mov('mv8', 'o-emlr', 'in4', 'Saída', 2.5, -2, 'Muro do pátio', 'Manual'),
 ]

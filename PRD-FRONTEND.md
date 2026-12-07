@@ -67,6 +67,8 @@ Login
 | Situação do pedido de material (Fase 4) | Solicitar, Em cotação, Comprado, No almoxarifado, Entregue na frente |
 | Prioridade do pedido (Fase 4) | Normal, Crítico |
 | Categoria do material (Fase 4) | Grosso, Acabamento, Instalações |
+| Tipo do movimento de estoque (Fase 4) | Entrada, Saída |
+| Origem do movimento de estoque (Fase 4) | Pedido, Manual |
 
 Etiquetas coloridas: **verde** = Conciliado, Paga, Aprovada, Em andamento (obra), Concluída (atividade),
 Em uso · **amarelo** = Parcial, Enviada, Paralisada, Parado, Em andamento (atividade), Planejada ·
@@ -353,7 +355,35 @@ Filtro de obra e de situação (padrão: tudo menos Devolvido). Lista agrupada p
 
 ---
 
-## Tela: Semana e cronograma
+## Tela: Planejamento (Last Planner) — substitui "Semana e cronograma" (07/12/2026)
+
+**Quem acessa:** Gestor (Campo → Planejamento) e Engenheiro de Campo (Planejamento), na obra escolhida.
+Sem nenhum valor em reais. O Cliente não vê.
+
+Quatro abas, que leem **a mesma lista de atividades** (a EAP da obra): **EAP → Longo prazo → Médio
+prazo → Curto prazo**. O que muda numa aba aparece nas outras.
+
+**Aba EAP (pronta):** árvore das atividades com código automático (1, 1.1, 1.1.1, pela ordem; a
+arquivada não tem código e não fura a numeração), datas, dias úteis, % e situação.
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| Atividade | texto | sim | até 120 letras |
+| Início | data | sim | nasce com hoje |
+| Término | data | sim | não pode ser antes do início; mostra os dias úteis |
+| Fica dentro de | escolha | não | vazio = grupo do primeiro nível; não pode ser ela mesma nem uma filha |
+
+- Tocar numa atividade abre: **Editar**, **+ Subatividade**, **Arquivar** (pede confirmação; as
+  filhas saem junto) ou **Desarquivar** (marcando "Mostrar arquivadas").
+- Dias úteis: segunda a sexta, sem feriados nacionais (Carnaval incluído). Configurar dias e
+  feriados por obra entra com a aba Longo prazo.
+- Vazio: "Esta obra ainda não tem EAP" com o botão **Primeira atividade**.
+
+**Abas Longo, Médio e Curto prazo:** nas próximas etapas (cronograma em barras; Lookahead com
+restrições por tipo; Kanban da semana com PPC e causa do não realizado). Até lá, Longo prazo mostra
+os serviços do contrato e Curto prazo, a lista da semana abaixo.
+
+### Como era (vale até as abas Longo e Curto prazo ficarem prontas)
 
 **Quem acessa:** Gestor (Campo → Semana, todas as obras); Engenheiro de Campo (Semana, obras dele).
 

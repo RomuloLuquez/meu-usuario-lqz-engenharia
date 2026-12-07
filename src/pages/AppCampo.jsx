@@ -5,19 +5,19 @@ import { Casca, Carregando, Vazio, Atalhos, Cabecalho, EmConstrucao, useAviso } 
 import { useRota } from './useRota'
 import { DiarioDeHoje } from '../screens/diario-hoje'
 import { Diarios, Dia } from '../screens/diarios'
-import { Semana } from '../screens/semana'
+import { Planejamento } from '../screens/planejamento'
 import { Equipamentos } from '../screens/equipamentos'
 import { MeuPerfil } from '../screens/perfil'
 
 const MENU_INFERIOR = [
   { tela: 'diario-hoje', rotulo: 'Hoje', icone: 'hoje' },
-  { tela: 'semana', rotulo: 'Semana', icone: 'semana' },
+  { tela: 'planejamento', rotulo: 'Planejam.', icone: 'semana' },
   { tela: 'equipamentos', rotulo: 'Equipam.', icone: 'equip' },
   { tela: 'mais', rotulo: 'Mais', icone: 'mais' },
 ]
 const MENU_LATERAL = [{ itens: [
   { tela: 'diario-hoje', rotulo: 'Diário de hoje', icone: 'hoje' },
-  { tela: 'semana', rotulo: 'Semana', icone: 'semana' },
+  { tela: 'planejamento', rotulo: 'Planejamento', icone: 'semana' },
   { tela: 'equipamentos', rotulo: 'Equipamentos', icone: 'equip' },
   { tela: 'diarios', rotulo: 'Diários anteriores', icone: 'diario' },
   { tela: 'perfil', rotulo: 'Meu perfil', icone: 'perfil' },
@@ -28,7 +28,7 @@ const ATALHOS_MAIS = [
 ]
 const PAIS = { dia: 'diarios' }
 const ACENDE = {
-  'diario-hoje': ['diario-hoje', 'diario-hoje'], semana: ['semana', 'semana'],
+  'diario-hoje': ['diario-hoje', 'diario-hoje'], planejamento: ['planejamento', 'planejamento'],
   equipamentos: ['equipamentos', 'equipamentos'], diarios: ['diarios', 'mais'], dia: ['diarios', 'mais'],
   perfil: ['perfil', 'mais'], mais: ['', 'mais'],
 }
@@ -51,7 +51,7 @@ function Shell({ perfil, onSair }) {
   } else {
     switch (screen) {
       case 'diario-hoje': corpo = <DiarioDeHoje {...p} />; break
-      case 'semana': corpo = <Semana {...p} />; break
+      case 'planejamento': corpo = <Planejamento {...p} params={params} />; break
       case 'equipamentos': corpo = <Equipamentos {...p} />; break
       case 'diarios': corpo = <Diarios {...p} />; break
       case 'dia': corpo = <Dia {...p} params={params} />; break

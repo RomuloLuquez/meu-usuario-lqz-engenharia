@@ -1,8 +1,14 @@
-// Materiais: quadro de pedidos da obra escolhida (só o Gestor).
+// Materiais: quadro de pedidos e estoque da obra escolhida (só o Gestor).
 // Cada cartão é um pedido que anda pelas colunas por botão, sem arrastar.
 // A tela muda na hora (otimista) e desfaz se a camada de dados recusar.
 import { useEffect, useRef, useState } from 'react'
-import { listarPedidos, criarPedido, moverPedido, listarCatalogoDeMateriais, listarFornecedores } from '../lib/dados'
+import {
+  listarPedidos, criarPedido, moverPedido, listarCatalogoDeMateriais, listarFornecedores,
+  listarInsumos, listarMovimentos, darBaixa,
+} from '../lib/dados'
+import {
+  contarCriticos, filtrarInsumos, errosDaBaixa, insumoCritico, saldoDepoisDaBaixa, insumosComSaldo,
+} from '../lib/estoque'
 import { SITUACOES_PEDIDO, PRIORIDADES_PEDIDO } from '../lib/situacoes'
 import {
   proximaSituacao, diasNaColuna, prazoAteAlmoxarifado, pedidoAtrasado, recebimentoComProblema,
@@ -19,6 +25,7 @@ let provisorios = 0 // id do cartão que aparece antes da camada de dados respon
 export function Materiais({ avisar }) {
   const { data, erro, carregando, recarregar } = useCarga(() => juntar({
     pedidos: listarPedidos(), catalogo: listarCatalogoDeMateriais(), fornecedores: listarFornecedores(),
+    insumos: listarInsumos(),
   }))
   if (carregando) return <><Cabecalho titulo="Materiais" /><Carregando /></>
   if (erro) {
@@ -40,9 +47,40 @@ export function Materiais({ avisar }) {
 function Quadro({ inicial, avisar }) {
   const hoje = hojeIso()
   const [pedidos, setPedidos] = useState(inicial.pedidos)
+  const [insumos, setInsumos] = useState(inicial.insumos)
   const [aba, setAba] = useState('Quadro')
-  const [folha, setFolha] = useState(null) // { tipo: 'novo' } | { tipo: 'mover', pedido, para }
+  // { tipo: 'novo' } | { tipo: 'mover', pedido, para } | { tipo: 'baixa' } | { tipo: 'historico', insumo }
+  const [folha, setFolha] = useState(null)
   const fechar = () => setFolha(null)
+
+  // Entrada e saída automáticas mudam o saldo: busca o estoque de novo.
+  // Devolve se conseguiu, para a tela não dizer "lançado no estoque" sem ter o saldo novo.
+  async function atualizarEstoque() {
+    const { data, erro } = await listarInsumos()
+    if (erro) return false
+    setInsumos(data)
+    return true
+  }
+
+  async function baixar(dados) {
+    // Guarda só a linha mexida: desfazer a lista toda apagaria o que outra ação mudou nesse meio-tempo.
+    const linhaAntes = insumos.find((i) => i.id === dados.insumo_id)
+    const q = lerQuantidade(dados.quantidade)
+    setInsumos((is) => is.map((i) => {
+      if (i.id !== dados.insumo_id) return i
+      const saldo = saldoDepoisDaBaixa(i.saldo, q)
+      return { ...i, saldo, critico: insumoCritico(saldo, i.saldo_minimo), salvando: true }
+    }))
+    fechar()
+    const { data: salvo, erro } = await darBaixa(dados)
+    if (erro) {
+      setInsumos((is) => is.map((i) => (i.id === dados.insumo_id ? linhaAntes : i)))
+      avisar(`Baixa não feita: ${erro}`)
+      return
+    }
+    setInsumos((is) => is.map((i) => (i.id === salvo.id ? salvo : i)))
+    avisar('Baixa de estoque registrada')
+  }
 
   const trocar = (id, novo) => setPedidos((ps) => ps.map((p) => (p.id === id ? novo : p)))
 
@@ -69,6 +107,9 @@ function Quadro({ inicial, avisar }) {
     const previsto = {
       ...pedido, ...dados, situacao: para,
       ...(fornecedor ? { fornecedor_nome: fornecedor.nome } : {}),
+      ...(para === 'No almoxarifado'
+        ? { qtd_recebida: lerQuantidade(dados.qtd_recebida), observacao_recebimento: dados.observacao?.trim() || null }
+        : {}),
       historico: [...pedido.historico, { situacao: para, data: hoje }],
       salvando: true,
     }
@@ -77,7 +118,11 @@ function Quadro({ inicial, avisar }) {
     const { data: salvo, erro } = await moverPedido(pedido.id, para, dados)
     if (erro) { trocar(pedido.id, pedido); avisar(`Não foi possível mover: ${erro}`); return }
     trocar(pedido.id, salvo)
-    avisar(`Movido para "${para}"`)
+    if (para === 'No almoxarifado' || para === ENTREGUE) {
+      if (await atualizarEstoque()) {
+        avisar(para === ENTREGUE ? `Movido para "${para}" e baixado do estoque` : `Movido para "${para}" e lançado no estoque`)
+      } else avisar(`Movido para "${para}", mas o estoque não atualizou na tela. Abra Materiais de novo para ver o saldo.`)
+    } else avisar(`Movido para "${para}"`)
   }
 
   // Coluna que pede algo abre a folha com o que falta; as outras vão com um clique.
@@ -86,15 +131,23 @@ function Quadro({ inicial, avisar }) {
   const ativos = pedidos.filter((p) => p.situacao !== ENTREGUE)
   const entregues = pedidos.filter((p) => p.situacao === ENTREGUE)
   const conta = contadoresDosPedidos(pedidos, hoje)
+  const criticos = contarCriticos(insumos)
 
   return (
     <>
-      <Cabecalho titulo="Materiais" sub="Pedidos de material desta obra"
-        acao={<button type="button" className="acao-topo" onClick={() => setFolha({ tipo: 'novo' })}><Icon nome="mais1" />Novo pedido</button>}>
-        <Abas abas={['Quadro', 'Entregues']} atual={aba} onTrocar={setAba} rotulo="Ver" />
+      <Cabecalho titulo="Materiais" sub="Pedidos e estoque desta obra"
+        acao={(
+          <div className="acoes-topo">
+            <button type="button" className="acao-topo secundaria" onClick={() => setFolha({ tipo: 'baixa' })}>Baixa de estoque</button>
+            <button type="button" className="acao-topo" onClick={() => setFolha({ tipo: 'novo' })}><Icon nome="mais1" />Novo pedido</button>
+          </div>
+        )}>
+        <Abas abas={['Quadro', 'Entregues', 'Estoque']} atual={aba} onTrocar={setAba} rotulo="Ver" />
       </Cabecalho>
       <div className="miolo">
-        {pedidos.length === 0 ? (
+        {aba === 'Estoque' ? (
+          <Estoque insumos={insumos} onAbrir={(insumo) => setFolha({ tipo: 'historico', insumo })} />
+        ) : pedidos.length === 0 ? (
           <Vazio icone="material" titulo="Nenhum pedido de material nesta obra"
             texto="Cada pedido é um lote (ex.: 50 sacos de cimento) que anda da solicitação até a frente de serviço.">
             <button type="button" className="btn principal" onClick={() => setFolha({ tipo: 'novo' })}>Fazer o primeiro pedido</button>
@@ -106,6 +159,8 @@ function Quadro({ inicial, avisar }) {
               <Numero rotulo="Chegando esta semana" valor={conta.chegandoEstaSemana} />
               <Numero rotulo="Atrasados" valor={conta.atrasados} cor={conta.atrasados ? 'crit' : 'ok'}
                 extra={conta.atrasados ? 'previsão vencida' : 'nenhum'} />
+              <Numero rotulo="Insumos críticos" valor={criticos} cor={criticos ? 'crit' : 'ok'}
+                extra={criticos ? 'no mínimo ou abaixo' : 'nenhum'} onClick={() => setAba('Estoque')} />
             </div>
             <div className="quadro" role="list" aria-label="Quadro de pedidos">
               {SITUACOES_PEDIDO.map((coluna) => {
@@ -140,6 +195,8 @@ function Quadro({ inicial, avisar }) {
         <FolhaMover pedido={folha.pedido} para={folha.para} fornecedores={inicial.fornecedores} hoje={hoje}
           onConfirmar={(dados) => mover(folha.pedido, folha.para, dados)} onFechar={fechar} />
       )}
+      {folha?.tipo === 'baixa' && <BaixaDeEstoque insumos={insumos} hoje={hoje} onBaixar={baixar} onFechar={fechar} />}
+      {folha?.tipo === 'historico' && <Historico insumo={folha.insumo} onFechar={fechar} />}
     </>
   )
 }
@@ -168,6 +225,10 @@ function CartaoPedido({ p, hoje, onMover }) {
         </div>
       )}
       {problema && p.avarias && <div className="avarias">{p.avarias}</div>}
+      {p.qtd_recebida != null && p.qtd_recebida !== p.quantidade && (
+        <div className="avarias">chegaram {quantidadeComUnidade(p.qtd_recebida, p.unidade)} de {quantidadeComUnidade(p.quantidade, p.unidade)}</div>
+      )}
+      {p.observacao_recebimento && <div className="meta"><span>Obs.: {p.observacao_recebimento}</span></div>}
       <div className="meta">
         {dias !== null && <span>{dias === 0 ? 'entrou hoje nesta coluna' : `há ${dias} dia${dias > 1 ? 's' : ''} nesta coluna`}</span>}
         {prazo !== null && <span>do pedido ao almoxarifado: {prazo} dia{prazo === 1 ? '' : 's'}</span>}
@@ -200,6 +261,7 @@ function Entregues({ pedidos }) {
                 {prazo !== null && <span>do pedido ao almoxarifado: {prazo} dia{prazo === 1 ? '' : 's'}</span>}
               </div>
               {recebimentoComProblema(p) && <div className="etiquetas"><Etiqueta cor="aten">Recebido com problema{p.avarias ? `: ${p.avarias}` : ''}</Etiqueta></div>}
+              {p.observacao_recebimento && <div className="meta"><span>Obs.: {p.observacao_recebimento}</span></div>}
             </div>
             <div className="num-dir">{quantidadeComUnidade(p.quantidade, p.unidade)}</div>
           </div>
@@ -215,7 +277,8 @@ function Entregues({ pedidos }) {
 // Enquanto aberta, o Tab fica dentro dela; ao fechar, o foco volta para onde estava.
 const FOCAVEIS = 'button:not([disabled]), input, select, textarea, [href], [tabindex]:not([tabindex="-1"])'
 
-function Folha({ titulo, onFechar, children }) {
+// Exportada: o Planejamento usa a mesma folha (o lugar certo dela é components/).
+export function Folha({ titulo, onFechar, children }) {
   const folha = useRef(null)
   const comecouNoFundo = useRef(false)
   const fecharAtual = useRef(onFechar)
@@ -333,7 +396,7 @@ function FolhaMover({ pedido, para, fornecedores, hoje, onConfirmar, onFechar })
     <Folha titulo={titulo} onFechar={onFechar}>
       {resumo}
       {para === 'Comprado' && <FormComprado fornecedores={fornecedores} hoje={hoje} onConfirmar={confirmar} aviso={aviso} />}
-      {para === 'No almoxarifado' && <FormRecebimento onConfirmar={confirmar} aviso={aviso} />}
+      {para === 'No almoxarifado' && <FormRecebimento pedido={pedido} onConfirmar={confirmar} aviso={aviso} />}
       {para === ENTREGUE && <FormEntrega frenteAtual={pedido.frente} onConfirmar={confirmar} aviso={aviso} />}
     </Folha>
   )
@@ -373,20 +436,38 @@ function SimNao({ rotulo, valor, onMudar }) {
   )
 }
 
-function FormRecebimento({ onConfirmar, aviso }) {
+function FormRecebimento({ pedido, onConfirmar, aviso }) {
+  // Já nasce com a quantidade pedida; a pessoa corrige se chegou diferente.
+  const [qtdRecebida, setQtdRecebida] = useState(String(pedido.quantidade).replace('.', ','))
   const [qtdBate, setQtdBate] = useState(null)
   const [estadoOk, setEstadoOk] = useState(null)
   const [avarias, setAvarias] = useState('')
+  const [observacao, setObservacao] = useState('')
   const [foto, setFoto] = useState(null)
   useEffect(() => () => { if (foto) URL.revokeObjectURL(foto) }, [foto])
   const temProblema = qtdBate === false || estadoOk === false
+  const qtdInvalida = lerQuantidade(qtdRecebida) === null
   return (
-    <form noValidate onSubmit={(e) => { e.preventDefault(); onConfirmar({ qtd_bate_nf: qtdBate, estado_ok: estadoOk, avarias }) }}>
+    <form noValidate onSubmit={(e) => {
+      e.preventDefault()
+      onConfirmar({ qtd_recebida: qtdRecebida, qtd_bate_nf: qtdBate, estado_ok: estadoOk, avarias, observacao })
+    }}>
+      <div className="campo">
+        <label className="rotulo" htmlFor="ped-qtd-recebida">Quantidade recebida ({pedido.unidade})</label>
+        <input id="ped-qtd-recebida" className="campo-claro" inputMode="decimal" autoComplete="off" autoFocus
+          value={qtdRecebida} aria-invalid={qtdInvalida} onChange={(e) => setQtdRecebida(soNumero(e.target.value))} />
+        {qtdInvalida && <span className="erro-campo">A quantidade recebida precisa ser um número maior que zero.</span>}
+        <span className="nota-rodape" style={{ display: 'block' }}>É o que entra no estoque.</span>
+      </div>
       <SimNao rotulo="A quantidade bate com a nota fiscal?" valor={qtdBate} onMudar={setQtdBate} />
       <SimNao rotulo="O material chegou em perfeito estado?" valor={estadoOk} onMudar={setEstadoOk} />
       <div className="campo">
         <label className="rotulo" htmlFor="ped-avarias">Avarias ou diferença {temProblema ? '(descreva)' : '(se houver)'}</label>
         <textarea id="ped-avarias" value={avarias} onChange={(e) => setAvarias(e.target.value)} placeholder="ex.: vieram 10 barras, a nota diz 12" style={{ minHeight: 64 }} />
+      </div>
+      <div className="campo">
+        <label className="rotulo" htmlFor="ped-observacao">Observação (se houver)</label>
+        <textarea id="ped-observacao" value={observacao} onChange={(e) => setObservacao(e.target.value)} placeholder="ex.: guardado no quarto dos fundos" style={{ minHeight: 64 }} />
       </div>
       <div className="campo">
         <label className="rotulo" htmlFor="ped-foto">Foto da nota fiscal</label>
@@ -413,5 +494,154 @@ function FormEntrega({ frenteAtual, onConfirmar, aviso }) {
       {aviso}
       <div className="acoes"><button type="submit" className="btn principal cheio">Confirmar entrega</button></div>
     </form>
+  )
+}
+
+// ── Estoque ──────────────────────────────────────────────────
+function Estoque({ insumos, onAbrir }) {
+  const [busca, setBusca] = useState('')
+  const [soCriticos, setSoCriticos] = useState(false)
+  if (insumos.length === 0) {
+    return (
+      <Vazio icone="material" titulo="Nenhum material no estoque desta obra"
+        texto='O estoque se forma sozinho: quando um pedido chega em "No almoxarifado", a quantidade recebida entra aqui.' />
+    )
+  }
+  const lista = filtrarInsumos(insumos, { busca, soCriticos })
+  return (
+    <>
+      <div className="estoque-filtros">
+        <input className="campo-claro" type="search" aria-label="Buscar material" placeholder="Buscar material"
+          value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <button type="button" className="btn pequeno" aria-pressed={soCriticos} onClick={() => setSoCriticos((v) => !v)}>
+          Só críticos
+        </button>
+      </div>
+      <Bloco titulo={`${lista.length} de ${insumos.length} insumo${insumos.length > 1 ? 's' : ''}`}>
+        {lista.length === 0 ? (
+          <div className="bloco-corpo">{soCriticos && !busca ? 'Nenhum insumo crítico. Tudo acima do mínimo.' : 'Nenhum material com esse nome.'}</div>
+        ) : (
+          <div className="tabela-rola">
+            <table className="tabela">
+              <thead>
+                <tr><th>Insumo</th><th className="num">Saldo</th><th className="num">Mínimo</th><th>Situação</th></tr>
+              </thead>
+              <tbody>
+                {lista.map((i) => (
+                  <tr key={i.id} className={i.critico ? 'critica' : ''}>
+                    <td>
+                      <button type="button" className="link-insumo" onClick={() => onAbrir(i)} disabled={i.salvando}>
+                        {i.material_nome}
+                      </button>
+                    </td>
+                    <td className="num">{quantidadeComUnidade(i.saldo, i.unidade)}</td>
+                    <td className="num">{quantidadeComUnidade(i.saldo_minimo, i.unidade)}</td>
+                    <td>{i.critico ? <Etiqueta cor="crit">Crítico</Etiqueta> : <Etiqueta cor="ok">Ok</Etiqueta>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Bloco>
+      <p className="nota-rodape">Toque no nome do material para ver as entradas e saídas.</p>
+    </>
+  )
+}
+
+function Historico({ insumo, onFechar }) {
+  const { data, erro, carregando, recarregar } = useCarga(() => listarMovimentos(insumo.id))
+  return (
+    <Folha titulo={insumo.material_nome} onFechar={onFechar}>
+      <p className="folha-resumo">
+        Saldo: <b>{quantidadeComUnidade(insumo.saldo, insumo.unidade)}</b> · mínimo {quantidadeComUnidade(insumo.saldo_minimo, insumo.unidade)}
+      </p>
+      {carregando && <p className="nota-rodape">Carregando…</p>}
+      {erro && (
+        <div className="faixa crit" role="alert">
+          <span>Não foi possível carregar o histórico. {erro}</span>
+          <button type="button" className="btn pequeno" onClick={recarregar}>Tentar de novo</button>
+        </div>
+      )}
+      {data && data.length === 0 && <p className="nota-rodape">Nenhuma entrada ou saída ainda.</p>}
+      {data && data.length > 0 && (
+        <div className="movimentos">
+          {data.map((m) => (
+            <div key={m.id} className="movimento">
+              <div className="corpo">
+                <div className="etiquetas">
+                  <Etiqueta cor={m.tipo === 'Entrada' ? 'ok' : 'neutra'}>{m.tipo}</Etiqueta>
+                  <span className="meta">{dataBR(m.data)} · {m.origem === 'Pedido' ? 'pelo pedido' : 'baixa manual'}</span>
+                </div>
+                <div className="meta">{m.frente}{m.observacao ? ` · ${m.observacao}` : ''}</div>
+              </div>
+              <div className="num-dir">{m.tipo === 'Entrada' ? '+' : '−'}{quantidadeComUnidade(m.quantidade, insumo.unidade)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Folha>
+  )
+}
+
+function BaixaDeEstoque({ insumos, hoje, onBaixar, onFechar }) {
+  const comSaldo = insumosComSaldo(insumos)
+  const [dados, setDados] = useState({ insumo_id: '', quantidade: '', frente: '', data: hoje, observacao: '' })
+  const [tocados, setTocados] = useState({})
+  const insumo = insumos.find((i) => i.id === dados.insumo_id)
+  const erros = errosDaBaixa(dados, insumo?.saldo, hoje)
+  const mudar = (campo, valor) => setDados((d) => ({ ...d, [campo]: valor }))
+  const tocar = (campo) => setTocados((t) => ({ ...t, [campo]: true }))
+  const mostrar = (campo) => tocados[campo] && erros[campo]
+
+  function enviar(e) {
+    e.preventDefault()
+    setTocados({ insumo_id: true, quantidade: true, frente: true, data: true })
+    if (Object.keys(erros).length === 0) onBaixar(dados)
+  }
+
+  return (
+    <Folha titulo="Baixa de estoque" onFechar={onFechar}>
+      {comSaldo.length === 0 ? (
+        <p className="folha-resumo">Não há material com saldo no estoque desta obra.</p>
+      ) : (
+        <form onSubmit={enviar} noValidate>
+          <div className="campo">
+            <label className="rotulo" htmlFor="bx-insumo">Insumo</label>
+            <select id="bx-insumo" className="campo-claro" value={dados.insumo_id} autoFocus
+              aria-invalid={Boolean(mostrar('insumo_id'))} onChange={(e) => { mudar('insumo_id', e.target.value); tocar('insumo_id') }}
+              onBlur={() => tocar('insumo_id')}>
+              <option value="">Escolha o material</option>
+              {comSaldo.map((i) => <option key={i.id} value={i.id}>{i.material_nome} (tem {quantidadeComUnidade(i.saldo, i.unidade)})</option>)}
+            </select>
+            {mostrar('insumo_id') && <span className="erro-campo">{erros.insumo_id}</span>}
+          </div>
+          <div className="campo">
+            <label className="rotulo" htmlFor="bx-qtd">Quantidade{insumo ? ` (${insumo.unidade})` : ''}</label>
+            <input id="bx-qtd" className="campo-claro" inputMode="decimal" autoComplete="off" placeholder="ex.: 4"
+              value={dados.quantidade} aria-invalid={Boolean(mostrar('quantidade'))}
+              onChange={(e) => { mudar('quantidade', soNumero(e.target.value)); tocar('quantidade') }} onBlur={() => tocar('quantidade')} />
+            {mostrar('quantidade') && <span className="erro-campo">{erros.quantidade}</span>}
+          </div>
+          <div className="campo">
+            <label className="rotulo" htmlFor="bx-frente">Frente de serviço</label>
+            <input id="bx-frente" className="campo-claro" placeholder="ex.: Banheiro suíte" value={dados.frente}
+              aria-invalid={Boolean(mostrar('frente'))} onChange={(e) => mudar('frente', e.target.value)} onBlur={() => tocar('frente')} />
+            {mostrar('frente') && <span className="erro-campo">{erros.frente}</span>}
+          </div>
+          <div className="campo">
+            <label className="rotulo" htmlFor="bx-data">Data</label>
+            <input id="bx-data" type="date" className="campo-claro" value={dados.data} max={hoje}
+              aria-invalid={Boolean(mostrar('data'))} onChange={(e) => mudar('data', e.target.value)} onBlur={() => tocar('data')} />
+            {mostrar('data') && <span className="erro-campo">{erros.data}</span>}
+          </div>
+          <div className="campo">
+            <label className="rotulo" htmlFor="bx-obs">Observação (se houver)</label>
+            <textarea id="bx-obs" value={dados.observacao} onChange={(e) => mudar('observacao', e.target.value)} placeholder="ex.: ramal da pia" style={{ minHeight: 64 }} />
+          </div>
+          <div className="acoes"><button type="submit" className="btn principal cheio">Dar baixa</button></div>
+        </form>
+      )}
+    </Folha>
   )
 }

@@ -1,0 +1,28 @@
+# Diário de testes aprovados
+
+Uma linha por item aprovado na página "Testes do LQZ Engenharia": data, o que mudou, o que passou.
+
+## Rodada 1 · Estoque de materiais · 07/12/2026
+
+- 07/12/2026 · Materiais · contador "Insumos críticos" mostra 2 na APTO302 e abre a aba Estoque.
+- 07/12/2026 · Materiais · aba Estoque: "Só críticos" e busca sem acento filtram certo.
+- 07/12/2026 · Materiais · histórico do material: saldo, mínimo, saídas e entradas do mais novo para o mais antigo.
+- 07/12/2026 · Materiais · baixa de estoque válida baixa o saldo e marca Crítico; o contador sobe.
+- 07/12/2026 · Materiais · baixa maior que o saldo é recusada com aviso de quanto tem.
+- 07/12/2026 · Materiais · baixa com data no futuro é recusada.
+- 07/12/2026 · Materiais · material com saldo 0 não aparece na lista da baixa.
+- 07/12/2026 · Materiais · conferência com quantidade recebida menor: entra só o que chegou, com observação no cartão.
+- 07/12/2026 · Materiais · quantidade recebida vazia impede o pedido de andar.
+- 07/12/2026 · Materiais · entrega na frente tira do estoque só o que sobrou do lote.
+- 07/12/2026 · Materiais · obra EMLR vê só o próprio estoque (areia 3,5 m³, 0 críticos).
+
+## Rodada 2 · Planejamento: aba EAP · 07/12/2026
+
+- 07/12/2026 · Planejamento · EAP em árvore com código automático (1, 1.1, 2.1...), datas, dias úteis, % e situação.
+- 07/12/2026 · Planejamento · + Subatividade cria a 2.3 dentro de Hidráulica, com a data de hoje já preenchida.
+- 07/12/2026 · Planejamento · formulário recusa nome vazio e término antes do início; duplo clique cria uma só.
+- 07/12/2026 · Planejamento · editar muda a atividade de lugar; a lista "Fica dentro de" não oferece a própria nem as filhas.
+- 07/12/2026 · Planejamento · arquivar pede confirmação, leva as filhas junto e renumera; desarquivar devolve tudo.
+- 07/12/2026 · Planejamento · trocar de obra troca a EAP inteira (EMLR só com as 3 dela).
+- 07/12/2026 · Planejamento · Engenheiro de Campo planeja na EAP e não vê valor em R$ em nenhuma aba.
+- 07/12/2026 · Planejamento · cartão Semana do Painel abre Curto prazo; botão da obra abre Longo prazo.

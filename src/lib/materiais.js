@@ -48,6 +48,10 @@ export function chegaEstaSemana(pedido, hoje) {
   return pedido.previsao_entrega >= hoje && pedido.previsao_entrega <= domingo
 }
 
+// O que entra no estoque e o que sai para a frente: o que chegou de fato.
+// Pedido antigo, sem a quantidade recebida anotada, vale a quantidade pedida.
+export const quantidadeNoAlmoxarifado = (pedido) => pedido.qtd_recebida ?? pedido.quantidade
+
 // Um "não" na conferência do recebimento marca o pedido com alerta.
 export function recebimentoComProblema(pedido) {
   return pedido.qtd_bate_nf === false || pedido.estado_ok === false
@@ -98,6 +102,7 @@ export function motivoParaNaoMover(pedido, para, dados = {}) {
     if (!dados.previsao_entrega) return 'Diga a previsão de entrega.'
   }
   if (para === 'No almoxarifado') {
+    if (lerQuantidade(dados.qtd_recebida) === null) return 'Diga a quantidade recebida (um número maior que zero).'
     if (typeof dados.qtd_bate_nf !== 'boolean') return 'Responda se a quantidade bate com a nota.'
     if (typeof dados.estado_ok !== 'boolean') return 'Responda se o material chegou em bom estado.'
   }

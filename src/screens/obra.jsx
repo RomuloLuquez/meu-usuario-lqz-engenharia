@@ -65,7 +65,7 @@ export function Obra({ goto, aba: abaInicial }) {
     )
   } else if (aba === 'Cronograma') {
     conteudo = (
-      <Bloco titulo="Serviços do cronograma" direita={<button type="button" className="btn pequeno" onClick={() => goto('semana')}>Semana e cronograma</button>}>
+      <Bloco titulo="Serviços do cronograma" direita={<button type="button" className="btn pequeno" onClick={() => goto('planejamento', { aba: 'Longo prazo' })}>Planejamento</button>}>
         {d.servicos.length === 0
           ? <div className="bloco-corpo">Esta obra ainda não tem cronograma. Cadastre os serviços em Medição → Serviços da obra.</div>
           : d.servicos.map((s) => (

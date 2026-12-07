@@ -382,3 +382,34 @@ textarea { width: 100%; min-height: 96px; border: 1px solid var(--cinza); border
 .botoes-escolha.dois-botoes { grid-template-columns: 1fr 1fr }
 .botoes-escolha.dois-botoes button { min-height: 48px; font-size: 16px }
 .foto-nf { display: block; margin-top: var(--e2); max-width: 160px; border-radius: var(--raio); border: 1px solid var(--linha) }
+
+/* Materiais: estoque */
+.acoes-topo { display: flex; flex-wrap: wrap; gap: var(--e2); margin-left: auto }
+.acoes-topo .acao-topo { margin-left: 0 }
+.cabeca .acao-topo.secundaria { background: var(--branco); color: var(--musgo-forte); border-color: var(--musgo) }
+.cabeca .acao-topo.secundaria:hover { background: var(--hover-claro) }
+.estoque-filtros { display: flex; gap: var(--e2); flex-wrap: wrap }
+.estoque-filtros .campo-claro { flex: 1 1 200px; border-color: var(--cinza) }
+.estoque-filtros .btn[aria-pressed="true"] { background: var(--texto); border-color: var(--texto); color: var(--branco) }
+.tabela tr.critica td { background: var(--crit-fundo) }
+.link-insumo { border: 0; background: none; padding: 6px 0; min-height: 44px; text-align: left; font-weight: 600; color: var(--texto); text-decoration: underline; text-underline-offset: 3px }
+.link-insumo:hover { color: var(--musgo-forte) }
+.movimentos { margin-top: var(--e3); border-top: 1px solid var(--linha) }
+.movimento { display: flex; align-items: center; gap: var(--e3); padding: 10px 0; border-bottom: 1px solid var(--linha) }
+.movimento .corpo { flex: 1; min-width: 0 }
+.movimento .etiquetas { margin-top: 0; align-items: center }
+.movimento .meta { font-size: 14px; color: var(--cinza); margin-top: 2px }
+.movimento .num-dir { font-family: var(--estreita); font-size: 22px; font-weight: 700; white-space: nowrap }
+
+/* ── Planejamento: EAP ─────────────────────────────────────── */
+.eap-codigo { flex: none; min-width: 46px; font-family: var(--estreita); font-size: 20px; font-weight: 700; color: var(--musgo) }
+.eap-linha.grupo .titulo { font-weight: 700 }
+.eap-linha.arquivada .titulo, .eap-linha.arquivada .eap-codigo { color: var(--cinza) }
+.eap-linha.arquivada { background: var(--nevoa) }
+.marcar-linha { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; font-weight: 600; cursor: pointer }
+.marcar-linha input { width: 22px; height: 22px; accent-color: var(--musgo) }
+.datas-lado { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--e3) }
+.dica-campo { margin: 6px 0 0; color: var(--cinza); font-size: 15px }
+.folha-texto { font-size: 16px; line-height: 1.45; margin: var(--e3) 0 0 }
+.folha-acoes { display: grid; gap: var(--e2); margin-top: var(--e4) }
+@media (max-width: 420px) { .eap-codigo { min-width: 38px; font-size: 18px } }

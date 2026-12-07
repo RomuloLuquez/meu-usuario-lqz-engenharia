@@ -2,7 +2,7 @@
 import {
   proximaSituacao, diasNaColuna, prazoAteAlmoxarifado, pedidoAtrasado, chegaEstaSemana,
   recebimentoComProblema, contadoresDosPedidos, lerQuantidade, motivoParaNaoCriar, motivoParaNaoMover,
-  errosDoNovoPedido, quantidadeComUnidade, SITUACAO_FINAL, pedeDadosAoMover, entrouEm,
+  errosDoNovoPedido, quantidadeComUnidade, SITUACAO_FINAL, pedeDadosAoMover, entrouEm, quantidadeNoAlmoxarifado,
 } from '../src/lib/materiais.js'
 
 let ok = 0
@@ -87,8 +87,12 @@ conferir('voltar coluna não pode', motivoParaNaoMover(ped('Comprado'), 'Em cota
 conferir('para cotação não pede nada', motivoParaNaoMover(ped('Solicitar'), 'Em cotação'), null)
 conferir('comprado sem fornecedor', motivoParaNaoMover(ped('Em cotação'), 'Comprado', { previsao_entrega: hoje }), 'Escolha o fornecedor.')
 conferir('comprado sem previsão', motivoParaNaoMover(ped('Em cotação'), 'Comprado', { fornecedor_id: 'f' }), 'Diga a previsão de entrega.')
-conferir('almoxarifado sem conferência', motivoParaNaoMover(ped('Comprado'), 'No almoxarifado', { qtd_bate_nf: true }), 'Responda se o material chegou em bom estado.')
-conferir('almoxarifado com "não" pode (vira alerta)', motivoParaNaoMover(ped('Comprado'), 'No almoxarifado', { qtd_bate_nf: false, estado_ok: false }), null)
+conferir('almoxarifado sem quantidade recebida', motivoParaNaoMover(ped('Comprado'), 'No almoxarifado', { qtd_bate_nf: true, estado_ok: true }), 'Diga a quantidade recebida (um número maior que zero).')
+conferir('almoxarifado com recebida zero', motivoParaNaoMover(ped('Comprado'), 'No almoxarifado', { qtd_recebida: '0', qtd_bate_nf: true, estado_ok: true }), 'Diga a quantidade recebida (um número maior que zero).')
+conferir('almoxarifado sem conferência', motivoParaNaoMover(ped('Comprado'), 'No almoxarifado', { qtd_recebida: '12', qtd_bate_nf: true }), 'Responda se o material chegou em bom estado.')
+conferir('almoxarifado com "não" pode (vira alerta)', motivoParaNaoMover(ped('Comprado'), 'No almoxarifado', { qtd_recebida: '10', qtd_bate_nf: false, estado_ok: false }), null)
+conferir('no almoxarifado conta o que chegou', quantidadeNoAlmoxarifado({ quantidade: 12, qtd_recebida: 10 }), 10)
+conferir('pedido antigo sem recebida: conta o pedido', quantidadeNoAlmoxarifado({ quantidade: 12, qtd_recebida: null }), 12)
 conferir('entregue sem frente', motivoParaNaoMover(ped('No almoxarifado'), 'Entregue na frente', { frente: '' }), 'Confirme a frente de aplicação.')
 conferir('pedido de outra obra (não achado)', motivoParaNaoMover(undefined, 'Em cotação'), 'Pedido não encontrado nesta obra.')
 

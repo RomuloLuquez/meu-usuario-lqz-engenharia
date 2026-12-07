@@ -19,7 +19,9 @@ import * as mock from './mockData.js'
 import { hojeIso, arredondar, centavos } from './formato.js'
 import { falta, situacaoDoPagamento, situacaoDaNota, pagamentoPendente, notaPendente, motivoParaNaoVincular } from './conciliacao.js'
 import { alertaDeDevolucao } from './obras.js'
-import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade } from './materiais.js'
+import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade, quantidadeNoAlmoxarifado } from './materiais.js'
+import { saldoDosMovimentos, insumoCritico, saidaNaEntrega, motivoParaNaoBaixar } from './estoque.js'
+import { motivoParaNaoSalvarAtividade, descendentes, proximaOrdem, montarArvore } from './planejamento.js'
 
 // Cópia mexível do mock, para salvar durante a sessão (some ao recarregar).
 const banco = structuredClone({
@@ -30,6 +32,8 @@ const banco = structuredClone({
   servicos: mock.mockServicos, precos: mock.mockServicosPrecos,
   atividades: mock.mockAtividades, medicoes: mock.mockMedicoes,
   materiais: mock.mockMateriais, pedidos: mock.mockPedidos, pedidoHistorico: mock.mockPedidoHistorico,
+  insumos: mock.mockInsumos, movimentos: mock.mockMovimentos,
+  eap: mock.mockEap,
 })
 
 const ok = (data) => Promise.resolve({ data: structuredClone(data), erro: null })
@@ -249,6 +253,53 @@ export function listarServicos() {
   return ok(daObra(banco.servicos).sort((a, b) => a.item.localeCompare(b.item, 'pt-BR', { numeric: true })))
 }
 
+// ── Planejamento: a EAP (Gestor e Engenheiro de Campo; sem preço) ──
+// Uma lista só por obra, lida pelas quatro abas. A árvore e o código
+// (1, 1.1...) são montados em src/lib/planejamento.js.
+export function listarEap() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(daObra(banco.eap))
+}
+
+// Cria (sem `id`) ou edita (com `id`) título, datas e onde a atividade fica.
+export function salvarAtividadeDaEap(dados) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const motivo = motivoParaNaoSalvarAtividade(dados)
+  if (motivo) return falha(motivo)
+  const lista = daObra(banco.eap)
+  const paiId = dados.pai_id || null
+  const atual = dados.id ? lista.find((x) => x.id === dados.id) : null
+  if (dados.id && !atual) return falha('Atividade não encontrada nesta obra.')
+  // A mãe nova tem que estar ativa: nem arquivada, nem dentro de uma arquivada.
+  if (paiId && paiId !== atual?.pai_id && !montarArvore(lista).some((x) => x.id === paiId)) {
+    return falha('A atividade escolhida para ficar dentro não está nesta obra.')
+  }
+  if (atual && paiId && (paiId === atual.id || descendentes(lista, atual.id).has(paiId))) {
+    return falha('Uma atividade não pode ficar dentro dela mesma.')
+  }
+  const campos = { titulo: dados.titulo.trim(), inicio: dados.inicio, fim: dados.fim, pai_id: paiId }
+  if (atual) {
+    if (paiId !== atual.pai_id) campos.ordem = proximaOrdem(lista, paiId)
+    Object.assign(atual, campos)
+    return ok(atual)
+  }
+  const nova = {
+    id: novoId('p'), obra_id: obraAtualId, ordem: proximaOrdem(lista, paiId), ...campos,
+    percentual: 0, situacao: 'Planejada', responsavel: null, servico_id: null, motivo: null, arquivada: false,
+  }
+  banco.eap.push(nova)
+  return ok(nova)
+}
+
+// Arquivar não apaga: a atividade e as filhas saem das listas e voltam ao desarquivar.
+export function arquivarAtividadeDaEap(id, arquivada) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const a = daObra(banco.eap).find((x) => x.id === id)
+  if (!a) return falha('Atividade não encontrada nesta obra.')
+  a.arquivada = Boolean(arquivada)
+  return ok(a)
+}
+
 export function listarMedicoes() {
   if (!obraAtualId) return falha(SEM_OBRA)
   return ok(daObra(banco.medicoes).sort((a, b) => b.mes_referencia.localeCompare(a.mes_referencia)))
@@ -280,7 +331,8 @@ export function criarPedido(dados) {
     id: novoId('pd'), obra_id: obraAtualId, material_id: dados.material_id,
     quantidade: lerQuantidade(dados.quantidade), frente: dados.frente.trim(),
     prioridade: dados.prioridade === 'Crítico' ? 'Crítico' : 'Normal', situacao: 'Solicitar',
-    fornecedor_id: null, previsao_entrega: null, qtd_bate_nf: null, estado_ok: null, avarias: null,
+    fornecedor_id: null, previsao_entrega: null,
+    qtd_recebida: null, qtd_bate_nf: null, estado_ok: null, avarias: null, observacao_recebimento: null,
   }
   banco.pedidos.push(pedido)
   banco.pedidoHistorico.push({ id: novoId('ph'), obra_id: obraAtualId, pedido_id: pedido.id, situacao: 'Solicitar', data: hojeIso() })
@@ -289,6 +341,9 @@ export function criarPedido(dados) {
 
 // Leva o pedido para a próxima coluna. `dados` traz o que a coluna pede
 // (fornecedor e previsão; conferência do recebimento; frente de aplicação).
+// Mexe no estoque junto (no Supabase, uma função só, numa transação):
+//   - chegou "No almoxarifado": ENTRADA do que chegou de fato;
+//   - foi "Entregue na frente": SAÍDA do que sobrou do lote (saidaNaEntrega).
 export function moverPedido(id, para, dados = {}) {
   if (!obraAtualId) return falha(SEM_OBRA)
   const p = daObra(banco.pedidos).find((x) => x.id === id)
@@ -297,14 +352,81 @@ export function moverPedido(id, para, dados = {}) {
   if (para === 'Comprado' && !banco.fornecedores.some((f) => f.id === dados.fornecedor_id)) {
     return falha('Fornecedor não está no cadastro.')
   }
+  const hoje = hojeIso()
   if (para === 'Comprado') Object.assign(p, { fornecedor_id: dados.fornecedor_id, previsao_entrega: dados.previsao_entrega })
   if (para === 'No almoxarifado') {
-    Object.assign(p, { qtd_bate_nf: dados.qtd_bate_nf, estado_ok: dados.estado_ok, avarias: dados.avarias?.trim() || null })
+    Object.assign(p, {
+      qtd_recebida: lerQuantidade(dados.qtd_recebida), qtd_bate_nf: dados.qtd_bate_nf, estado_ok: dados.estado_ok,
+      avarias: dados.avarias?.trim() || null, observacao_recebimento: dados.observacao?.trim() || null,
+    })
+    const insumo = insumoDoMaterial(p.material_id)
+    registrarMovimento(insumo.id, 'Entrada', p.qtd_recebida, hoje, p.frente, 'Pedido', p.id, p.observacao_recebimento)
   }
-  if (para === 'Entregue na frente') p.frente = dados.frente.trim()
+  if (para === 'Entregue na frente') {
+    p.frente = dados.frente.trim()
+    const insumo = insumoDoMaterial(p.material_id)
+    const sai = saidaNaEntrega(quantidadeNoAlmoxarifado(p), saldoDoInsumo(insumo.id))
+    if (sai > 0) registrarMovimento(insumo.id, 'Saída', sai, hoje, p.frente, 'Pedido', p.id, null)
+  }
   p.situacao = para
-  banco.pedidoHistorico.push({ id: novoId('ph'), obra_id: obraAtualId, pedido_id: p.id, situacao: para, data: hojeIso() })
+  banco.pedidoHistorico.push({ id: novoId('ph'), obra_id: obraAtualId, pedido_id: p.id, situacao: para, data: hoje })
   return ok(montarPedido(p))
+}
+
+// ── Materiais: estoque (só o gestor) ──────────────────────────
+// O saldo não é guardado: entradas menos saídas (src/lib/estoque.js).
+const movimentosDoInsumo = (insumoId) => daObra(banco.movimentos).filter((m) => m.insumo_id === insumoId)
+const saldoDoInsumo = (insumoId) => saldoDosMovimentos(movimentosDoInsumo(insumoId))
+
+// O insumo do material nesta obra; cria (mínimo 0) se ainda não existe.
+function insumoDoMaterial(materialId) {
+  let insumo = daObra(banco.insumos).find((i) => i.material_id === materialId)
+  if (!insumo) {
+    insumo = { id: novoId('in'), obra_id: obraAtualId, material_id: materialId, saldo_minimo: 0 }
+    banco.insumos.push(insumo)
+  }
+  return insumo
+}
+
+function registrarMovimento(insumoId, tipo, quantidade, data, frente, origem, pedidoId, observacao) {
+  banco.movimentos.push({
+    id: novoId('mv'), obra_id: obraAtualId, insumo_id: insumoId, tipo, quantidade, data, frente, origem,
+    pedido_id: pedidoId, observacao,
+  })
+}
+
+function montarInsumo(i) {
+  const m = banco.materiais.find((x) => x.id === i.material_id)
+  const saldo = saldoDoInsumo(i.id)
+  return {
+    ...i, material_nome: m?.nome ?? 'Material removido', unidade: m?.unidade ?? '', categoria: m?.categoria ?? null,
+    saldo, critico: insumoCritico(saldo, i.saldo_minimo),
+  }
+}
+
+export function listarInsumos() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(daObra(banco.insumos).map(montarInsumo).sort((a, b) => a.material_nome.localeCompare(b.material_nome)))
+}
+
+// Histórico de um insumo: do mais recente para o mais antigo.
+export function listarMovimentos(insumoId) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  if (!daObra(banco.insumos).some((i) => i.id === insumoId)) return falha('Insumo não encontrado nesta obra.')
+  // reverse + sort estável: no mesmo dia, o lançado por último vem primeiro.
+  return ok(movimentosDoInsumo(insumoId).reverse().sort((a, b) => b.data.localeCompare(a.data)))
+}
+
+// Baixa manual: saída do almoxarifado sem pedido. O saldo nunca fica negativo.
+export function darBaixa(dados) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const insumo = daObra(banco.insumos).find((i) => i.id === dados.insumo_id)
+  if (dados.insumo_id && !insumo) return falha('Insumo não encontrado nesta obra.')
+  const motivo = motivoParaNaoBaixar(dados, insumo ? saldoDoInsumo(insumo.id) : 0, hojeIso())
+  if (motivo) return falha(motivo)
+  registrarMovimento(insumo.id, 'Saída', lerQuantidade(dados.quantidade), dados.data, dados.frente.trim(), 'Manual', null,
+    dados.observacao?.trim() || null)
+  return ok(montarInsumo(insumo))
 }
 
 // ── Painel do dia (uma obra) ──────────────────────────────────

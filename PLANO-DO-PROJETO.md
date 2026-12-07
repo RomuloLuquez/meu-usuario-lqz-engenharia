@@ -139,6 +139,11 @@ Cronograma e Planejamento da semana, Painel do dia) · **Fase 3 — Medição** 
   cronograma a que se ligam, responsável, situação: Planejada, Em andamento, Concluída, Não feita).
   Você e o engenheiro de campo planejam; ele marca o que foi feito.
 - **Vazio:** "Nenhuma atividade planejada para esta semana."
+- **Mudou em 07/12/2026 (você):** a tela vira **Planejamento**, no método Last Planner, com quatro abas
+  que leem a mesma lista: **EAP** (árvore com código automático; pronta) → **Longo prazo** (cronograma
+  em barras, previsto x real) → **Médio prazo** (Lookahead de 3 a 6 semanas com restrições por tipo)
+  → **Curto prazo** (Kanban da semana, PPC e causa raiz do não realizado). Datas em dias úteis. Gestor e
+  engenheiro de campo; o cliente não vê. Detalhes em PRD-FRONTEND, tela Planejamento.
 
 ### Medição mensal (você)
 - **Abre em:** lista das medições da obra por mês.
@@ -163,8 +168,17 @@ Não é inventário item a item: cada cartão é **um pedido** de material (ex.:
   (filtro "ver entregues").
 - **Vazio:** "Nenhum pedido de material nesta obra."
 - **Nasce e morre:** você cria; termina em "Entregue na frente". Só você apaga.
-- **Depois do quadro, o estoque:** saldo por material da obra, entrada automática quando o pedido chega
-  ao almoxarifado conferido, baixa manual (nunca deixa saldo negativo), aviso de saldo crítico.
+- **Estoque (aba "Estoque"):** saldo por material da obra, calculado (entradas − saídas), nunca guardado.
+  - **Entrada automática** quando o pedido chega a "No almoxarifado": a conferência pergunta a
+    **quantidade recebida** (já vem com a do pedido) e uma **observação** opcional; entra no estoque o
+    que chegou de fato (decisão de 07/12/2026, você).
+  - **Saída automática** quando o pedido vai para "Entregue na frente": sai o que sobrou daquele lote
+    no estoque (o recebido, ou o saldo, se ele já estiver menor por baixas manuais); assim a entrega
+    nunca trava nem deixa saldo negativo (decisão de 07/12/2026, você).
+  - **Baixa manual** ("Baixa de estoque"): material, quantidade, frente, data (hoje) e observação;
+    recusa tirar mais do que o saldo.
+  - **Crítico** é saldo no mínimo ou abaixo; contador "Insumos críticos" no topo; filtro "Só críticos".
+    Tocar no material abre o histórico de entradas e saídas.
 
 ## Unidade principal
 
