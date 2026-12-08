@@ -485,3 +485,49 @@ button.crono-linha:hover .crono-nome { background: var(--hover-claro) }
 .botoes-escolha.tipos-restricao { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) }
 .botoes-escolha.tipos-restricao button { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--cor-tipo) }
 .botoes-escolha.tipos-restricao button[aria-pressed="true"] { background: var(--cor-tipo); border-color: var(--cor-tipo); color: var(--branco) }
+
+/* ── Empreiteiros: cartão do contrato e cadastro do valor ── */
+.contrato-emp .medido .meta { justify-content: space-between }
+.contrato-emp .mover { display: flex; gap: var(--e2); margin-top: var(--e1) }
+.contrato-emp .mover .btn { margin-top: 0 }
+.contrato-emp .mover .btn.principal { flex: 1 }
+.escopo { display: flex; flex-direction: column; gap: var(--e3) }
+.escopo-linha { border: 1px solid var(--linha); border-radius: var(--raio-g); padding: var(--e3); margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--e2) }
+.escopo-linha legend { padding: 0 4px }
+.escopo-linha .campo.descricao, .escopo-linha .escopo-pe, .escopo-linha .faixa { grid-column: 1 / -1 }
+.escopo-linha .campo { min-width: 0 }
+@media (min-width: 640px) {
+  .escopo-linha { grid-template-columns: 2.4fr .8fr 1fr 1.2fr }
+  .escopo-linha .campo.descricao { grid-column: auto }
+}
+.escopo-pe { display: flex; align-items: center; justify-content: space-between; gap: var(--e2); flex-wrap: wrap; font-size: 15px; color: var(--cinza) }
+.escopo-pe b { color: var(--texto) }
+.escopo-total { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e2); margin-top: var(--e3); padding: var(--e3) 0; border-top: 2px solid var(--texto) }
+.escopo-total b { font-family: var(--estreita); font-size: 30px }
+.escopo-linha .campo { margin-top: var(--e2) }
+.escopo > .erro-campo { color: var(--crit-texto); font-size: 15px; font-weight: 600 }
+
+/* ── Empreiteiros: ficha de medição ── */
+.medir-linha { border: 1px solid var(--linha); border-radius: var(--raio-g); padding: var(--e3); margin: var(--e3) 0 0 }
+.medir-linha legend { padding: 0 4px; font-weight: 700 }
+.medir-linha .nota-rodape { margin: 0 }
+.medir-linha > .erro-campo { display: block; margin-top: 6px; color: var(--crit-texto); font-size: 15px; font-weight: 600 }
+.medir-campos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e2) }
+.medir-campos.dois { grid-template-columns: 1fr 1fr }
+.medir-campos .campo { margin-top: var(--e2) }
+.medir-campos .campo > .rotulo { font-size: 14px }
+@media (max-width: 420px) { .medir-campos { grid-template-columns: 1fr 1fr } }
+.boletim-total { flex-wrap: wrap }
+.boletim-total > div { display: flex; flex-direction: column }
+.boletim-total > div:last-child { text-align: right }
+.boletim-total small { font-size: 14px; color: var(--cinza) }
+/* Tabela que vira cartões no celular: cada célula leva o nome da coluna. */
+@media (max-width: 639px) {
+  .tabela-cartoes thead { display: none }
+  .tabela-cartoes, .tabela-cartoes tbody, .tabela-cartoes tr, .tabela-cartoes td { display: block; width: 100% }
+  .tabela-cartoes tr { border-bottom: 1px solid var(--linha); padding: var(--e2) 0 }
+  .tabela-cartoes tr:last-child { border-bottom: 0 }
+  .tabela-cartoes td { border: 0; padding: 3px 14px; display: flex; justify-content: space-between; gap: var(--e2) }
+  .tabela-cartoes td::before { content: attr(data-rotulo); color: var(--cinza); font-size: 14px }
+  .tabela-cartoes td:first-child::before { content: none }
+}

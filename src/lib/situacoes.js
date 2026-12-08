@@ -15,6 +15,9 @@ export const SITUACOES_EQUIPAMENTO = ['Em uso', 'Parado', 'Em manutenção', 'De
 export const SITUACOES_ATIVIDADE = ['Planejada', 'Em andamento', 'Concluída', 'Não feita']
 export const TIPOS_RESTRICAO = ['Material', 'Mão de Obra', 'Método', 'Equipamento', 'Projeto', 'Segurança', 'Logística']
 export const SITUACOES_MEDICAO = ['Rascunho', 'Enviada', 'Aprovada']
+export const SITUACOES_CONTRATO_EMPREITEIRO = ['Em Elaboração', 'Enviado p/ Aprovação', 'Aprovado / Ativo', 'Concluído']
+export const TIPOS_VALOR_CONTRATO = ['Global', 'Por escopo']
+export const UNIDADES_ITEM_CONTRATO = ['m²', 'm', 'un', 'vb']
 export const SITUACOES_PEDIDO = ['Solicitar', 'Em cotação', 'Comprado', 'No almoxarifado', 'Entregue na frente']
 export const PRIORIDADES_PEDIDO = ['Normal', 'Crítico']
 export const CATEGORIAS_MATERIAL = ['Grosso', 'Acabamento', 'Instalações']
@@ -32,6 +35,7 @@ const CORES = {
   equipamento: { 'Em uso': 'ok', Parado: 'aten', 'Em manutenção': 'crit', Devolvido: 'neutra' },
   atividade: { Planejada: 'aten', 'Em andamento': 'aten', 'Concluída': 'ok', 'Não feita': 'crit' },
   medicao: { Rascunho: 'neutra', Enviada: 'aten', Aprovada: 'ok' },
+  contrato_empreiteiro: { 'Em Elaboração': 'neutra', 'Enviado p/ Aprovação': 'aten', 'Aprovado / Ativo': 'ok', 'Concluído': 'neutra' },
   // O app não tem azul: material grosso usa o musgo claro (info).
   categoria_material: { Grosso: 'info', Acabamento: 'ok', 'Instalações': 'ok' },
 }

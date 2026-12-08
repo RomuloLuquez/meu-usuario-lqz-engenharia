@@ -16,6 +16,7 @@ import { Diarios, Dia } from '../screens/diarios'
 import { Planejamento } from '../screens/planejamento'
 import { Equipamentos } from '../screens/equipamentos'
 import { Materiais } from '../screens/materiais'
+import { Empreiteiros, FichaEmpreiteiro } from '../screens/empreiteiros'
 import { Servicos } from '../screens/servicos'
 import { Medicao } from '../screens/medicao'
 import { Fornecedores } from '../screens/fornecedores'
@@ -38,6 +39,7 @@ const MENU_LATERAL = [
   { grupo: 'Financeiro', itens: [
     { tela: 'pagamentos', rotulo: 'Pagamentos', icone: 'pagamento' },
     { tela: 'notas', rotulo: 'Notas fiscais', icone: 'nota' },
+    { tela: 'empreiteiros', rotulo: 'Empreiteiros', icone: 'ferramenta' },
     { tela: 'fornecedores', rotulo: 'Fornecedores', icone: 'fornecedor' },
   ] },
   { grupo: 'Conta', itens: [
@@ -64,6 +66,7 @@ const ATALHOS_CAMPO = [
 const ATALHOS_MAIS = [
   { tela: 'pagamentos', rotulo: 'Pagamentos', texto: 'Comprovantes lançados', icone: 'pagamento' },
   { tela: 'notas', rotulo: 'Notas fiscais', texto: 'Notas recebidas', icone: 'nota' },
+  { tela: 'empreiteiros', rotulo: 'Empreiteiros', texto: 'Contratos e medições', icone: 'ferramenta' },
   { tela: 'fornecedores', rotulo: 'Fornecedores', texto: 'Cadastro de todas as obras', icone: 'fornecedor' },
   { tela: 'comparativo', rotulo: 'Comparativo das obras', texto: 'As obras lado a lado', icone: 'comparar' },
   { tela: 'usuarios', rotulo: 'Usuários', texto: 'Quem entra e em qual obra', icone: 'usuarios' },
@@ -71,7 +74,7 @@ const ATALHOS_MAIS = [
 ]
 
 // Trocou de obra numa tela de detalhe? Volta para a lista dela.
-const PAIS = { pagamento: 'pagamentos', nota: 'notas', dia: 'diarios', medicao: 'obra', servicos: 'obra' }
+const PAIS = { pagamento: 'pagamentos', nota: 'notas', dia: 'diarios', medicao: 'obra', servicos: 'obra', empreiteiro: 'empreiteiros' }
 
 // Qual item do menu acende em cada tela: [menu lateral, barra inferior].
 const ACENDE = {
@@ -81,7 +84,7 @@ const ACENDE = {
   campo: ['', 'campo'], 'diario-hoje': ['diarios', 'campo'], diarios: ['diarios', 'campo'], dia: ['diarios', 'campo'],
   planejamento: ['planejamento', 'campo'], equipamentos: ['equipamentos', 'campo'], materiais: ['materiais', 'campo'],
   pagamentos: ['pagamentos', 'mais'], pagamento: ['pagamentos', 'mais'], notas: ['notas', 'mais'], nota: ['notas', 'mais'],
-  fornecedores: ['fornecedores', 'mais'], comparativo: ['comparativo', 'mais'], usuarios: ['usuarios', 'mais'],
+  empreiteiros: ['empreiteiros', 'mais'], empreiteiro: ['empreiteiros', 'mais'], fornecedores: ['fornecedores', 'mais'], comparativo: ['comparativo', 'mais'], usuarios: ['usuarios', 'mais'],
   perfil: ['perfil', 'mais'], mais: ['', 'mais'],
 }
 
@@ -119,6 +122,8 @@ function Shell({ perfil, onSair }) {
       case 'planejamento': corpo = <Planejamento {...p} params={params} />; break
       case 'equipamentos': corpo = <Equipamentos {...p} />; break
       case 'materiais': corpo = <Materiais {...p} />; break
+      case 'empreiteiros': corpo = <Empreiteiros {...p} />; break
+      case 'empreiteiro': corpo = <FichaEmpreiteiro {...p} params={params} />; break
       case 'servicos': corpo = <Servicos {...p} />; break
       case 'medicao': corpo = <Medicao {...p} />; break
       case 'fornecedores': corpo = <Fornecedores {...p} />; break

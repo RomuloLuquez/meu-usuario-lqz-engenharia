@@ -40,3 +40,17 @@ Uma linha por item aprovado na página "Testes do LQZ Engenharia": data, o que m
 - 08/12/2026 · Planejamento · Médio prazo: editar e excluir com confirmação; Cancelar não apaga.
 - 08/12/2026 · Planejamento · Médio prazo: arquivar a atividade tira as restrições dela; desarquivar devolve.
 - 08/12/2026 · Planejamento · Médio prazo: EMLR só com a restrição dela; no celular as semanas empilham.
+- 08/12/2026 · Empreiteiros · Etapa 1: quadro com um contrato em cada coluna; Gesso 40% e Drywall 60,7% em Ativo, Elétrica 100% em Concluído.
+- 08/12/2026 · Empreiteiros · Etapa 1: Concluído bloqueado abaixo de 100% medido, com aviso.
+- 08/12/2026 · Empreiteiros · Etapa 1: + Novo contrato recusa campos vazios; duplo clique cria um só, em Em Elaboração.
+- 08/12/2026 · Empreiteiros · Etapa 1: ativar com valor Global (R$ 8.000,00) e Por escopo (total somado sozinho, "1.200" lido como mil e duzentos).
+- 08/12/2026 · Empreiteiros · Etapa 1: remover item preenchido pede confirmação; item vazio sai direto.
+- 08/12/2026 · Empreiteiros · Etapa 1: voltar (←) e reativar abre com o valor preenchido; contrato com medição não volta.
+- 08/12/2026 · Empreiteiros · Etapa 1: EMLR só com os contratos dela; no celular o quadro desliza e o escopo vira cartões.
+- 08/12/2026 · Empreiteiros · Etapa 1: Engenheiro de Campo e Cliente não veem Empreiteiros.
+- 08/12/2026 · Empreiteiros · Etapa 2: ficha do Drywall com resumo (60,7%), itens e histórico do mais recente ao mais antigo.
+- 08/12/2026 · Empreiteiros · Etapa 2: Por escopo calcula quantidade, % e R$ uns dos outros; a quantidade manda.
+- 08/12/2026 · Empreiteiros · Etapa 2: bloqueio acima de 100% no item e no global, avisado na hora.
+- 08/12/2026 · Empreiteiros · Etapa 2: boletim nº 3 salvo uma vez só, atualiza a ficha e o quadro; com 100% vai para Concluído.
+- 08/12/2026 · Empreiteiros · Etapa 2: Global por % ou R$; recusa boletim vazio e data no futuro.
+- 08/12/2026 · Empreiteiros · Etapa 2: trocar de obra na ficha volta ao quadro da outra; ficha vazia convida; no celular itens viram cartões.
