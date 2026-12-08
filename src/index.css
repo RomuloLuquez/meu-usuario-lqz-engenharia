@@ -449,3 +449,39 @@ button.crono-linha:hover .crono-nome { background: var(--hover-claro) }
 .feriado-linha span { flex: 1 }
 .feriado-novo { display: flex; gap: var(--e2); margin-top: var(--e2); flex-wrap: wrap }
 .feriado-novo .campo-claro { flex: 1 1 160px }
+
+/* ── Planejamento: Lookahead (Médio prazo) ─────────────────── */
+.tipo-material { --cor-tipo: #8A5A2B }
+.tipo-mao-de-obra { --cor-tipo: #6B4E8C }
+.tipo-metodo { --cor-tipo: #2F7A78 }
+.tipo-equipamento { --cor-tipo: #5B6B3A }
+.tipo-projeto { --cor-tipo: #3E6690 }
+.tipo-seguranca { --cor-tipo: #B05500 }
+.tipo-logistica { --cor-tipo: #6E6A5E }
+.icone-tipo { width: 18px; height: 18px; flex: none }
+.filtros-lookahead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--e2) var(--e3); margin-top: var(--e3) }
+.filtros-lookahead .campo { margin: 0; flex: 1 1 150px; max-width: 240px }
+.filtros-lookahead .marcar-linha { margin: 0; min-height: 48px }
+.lookahead { display: grid; gap: var(--e3); margin-top: var(--e3) }
+.lookahead.lado-a-lado { grid-template-columns: repeat(var(--semanas), minmax(220px, 1fr)); overflow-x: auto; align-items: start; padding-bottom: var(--e2) }
+.semana-col { background: var(--tenue); border-radius: var(--raio-g); padding: var(--e2); min-width: 0 }
+.semana-nome { white-space: nowrap }
+.semana-cab { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); margin: 0; padding: 6px 6px 10px; font-family: var(--estreita); font-size: 20px; font-weight: 700 }
+.semana-conta { margin-left: auto; font-size: 20px; color: var(--cinza) }
+.semana-vazia { margin: 0; padding: var(--e3) 6px; font-size: 15px; color: var(--cinza) }
+.restricao { display: flex; flex-direction: column; background: var(--branco); border: 1px solid var(--linha); border-left: 5px solid var(--cor-tipo); border-radius: var(--raio); margin-top: var(--e2) }
+.restricao:first-of-type { margin-top: 0 }
+.restricao.resolvida { opacity: .65 }
+.restricao.resolvida .restricao-desc { text-decoration: line-through }
+.restricao-corpo { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 12px; border: 0; background: none; text-align: left; color: inherit; font: inherit; border-radius: var(--raio) }
+.restricao-corpo:hover { background: var(--hover-claro) }
+.restricao-tipo { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--cor-tipo) }
+.restricao-desc { font-size: 16px; font-weight: 600; line-height: 1.25 }
+.restricao-ativ { font-size: 14px; color: var(--cinza) }
+.restricao-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; color: var(--cinza) }
+.restricao-meta .vencida { color: var(--crit-texto); font-weight: 700 }
+.restricao-setas { display: flex; gap: var(--e2); padding: 0 12px 10px }
+.restricao-setas .btn { flex: 1; min-height: 40px; font-size: 18px }
+.botoes-escolha.tipos-restricao { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) }
+.botoes-escolha.tipos-restricao button { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--cor-tipo) }
+.botoes-escolha.tipos-restricao button[aria-pressed="true"] { background: var(--cor-tipo); border-color: var(--cor-tipo); color: var(--branco) }

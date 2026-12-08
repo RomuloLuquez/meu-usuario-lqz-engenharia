@@ -215,6 +215,8 @@ export const mockRestricoes = [
   { id: 'r2', obra_id: 'o-apto302', atividade_id: 'p3b', descricao: 'Tomadas 20 A não chegaram', tipo: 'Material', prazo: naSemana(2), responsavel: 'Josué Pereira', semana_inicio: SEGUNDA, resolvida: false },
   { id: 'r3', obra_id: 'o-apto302', atividade_id: 'p5a', descricao: 'Cliente escolher o porcelanato', tipo: 'Projeto', prazo: naSemana(4), responsavel: 'Ricardo Alves', semana_inicio: naSemana(7), resolvida: false },
   { id: 'r4', obra_id: 'o-apto302', atividade_id: 'p4b', descricao: 'Liberar elevador de carga com o síndico', tipo: 'Logística', prazo: naSemana(-5), responsavel: 'Josué Pereira', semana_inicio: naSemana(-7), resolvida: true },
+  { id: 'r6', obra_id: 'o-apto302', atividade_id: 'p4a', descricao: 'Equipe do contrapiso só volta depois de outra obra', tipo: 'Mão de Obra', prazo: naSemana(-3), responsavel: 'Ricardo Alves', semana_inicio: naSemana(-7), resolvida: false },
+  { id: 'r7', obra_id: 'o-apto302', atividade_id: 'p3b', descricao: 'Desligar o disjuntor geral com o síndico avisado', tipo: 'Segurança', prazo: naSemana(9), responsavel: 'Josué Pereira', semana_inicio: naSemana(14), resolvida: false },
   { id: 'r5', obra_id: 'o-emlr', atividade_id: 'p7', descricao: 'Projeto do quadro sem aprovação da prefeitura', tipo: 'Projeto', prazo: naSemana(1), responsavel: 'Camila Duarte', semana_inicio: SEGUNDA, resolvida: false },
 ]
 

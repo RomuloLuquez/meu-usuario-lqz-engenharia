@@ -69,6 +69,7 @@ Login
 | Categoria do material (Fase 4) | Grosso, Acabamento, Instalações |
 | Tipo do movimento de estoque (Fase 4) | Entrada, Saída |
 | Origem do movimento de estoque (Fase 4) | Pedido, Manual |
+| Tipo da restrição (Planejamento) | Material, Mão de Obra, Método, Equipamento, Projeto, Segurança, Logística |
 
 Etiquetas coloridas: **verde** = Conciliado, Paga, Aprovada, Em andamento (obra), Concluída (atividade),
 Em uso · **amarelo** = Parcial, Enviada, Paralisada, Parado, Em andamento (atividade), Planejada ·
@@ -392,8 +393,24 @@ arquivada não tem código e não fura a numeração), datas, dias úteis, % e s
   obra (remover pede confirmação). Vale para todas as abas desta obra.
 - Linha de base (previsto congelado x replanejado) fica para depois.
 
-**Abas Médio e Curto prazo:** nas próximas etapas (Lookahead com restrições por tipo; Kanban da
-semana com PPC e causa do não realizado). Até lá, Curto prazo mostra a lista da semana abaixo.
+**Aba Médio prazo (pronta):** o Lookahead, um quadro com uma coluna por semana a partir desta.
+
+- Filtros: **Semanas à frente** (3 a 6, padrão 4), **Responsável** e **Mostrar resolvidas**.
+- Dois números: **Restrições abertas** e **Com prazo vencido** (vermelho quando houver).
+- Cartão: tipo (cor e ícone próprios), o que impede, a atividade (código e nome), quem resolve, prazo
+  ("vencida" em vermelho). Setas **←** e **→** mudam de semana; na semana atual a seta para trás fica apagada
+  (aparece, mas não funciona).
+- Aberta de semana passada aparece nesta semana ("veio de semana passada"); resolvida de semana passada
+  não aparece; depois da última coluna, só a contagem.
+- **+ Restrição**: atividade impedida, o que impede (até 160 letras), tipo, resolver até (nasce com
+  hoje) e quem resolve, todos obrigatórios. Entra na semana em que a atividade começa (ou nesta).
+- Tocar no cartão: **Marcar como resolvida** / **Reabrir**, **Editar**, **Excluir** (pede confirmação e
+  sugere resolver no lugar, para ficar o histórico).
+- Restrição de atividade arquivada sai do quadro junto com ela.
+- Vazio: sem EAP, "Ir para a EAP"; sem restrição, **Primeira restrição**.
+
+**Aba Curto prazo:** na próxima etapa (Kanban da semana com PPC e causa do não realizado). Até lá,
+mostra a lista da semana abaixo.
 
 ### Como era (vale até as abas Longo e Curto prazo ficarem prontas)
 

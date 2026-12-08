@@ -2,6 +2,7 @@
 // abas, cronograma, restrições e PPC. Regra pura: sem React, sem banco.
 // As quatro abas leem a MESMA lista de atividades (a EAP da obra).
 import { paraData, somarDias, diasEntre, segundaDaSemana } from './formato.js'
+import { TIPOS_RESTRICAO } from './situacoes.js'
 
 // ── Dias úteis ────────────────────────────────────────────────
 // Calendário padrão: segunda a sexta, sem os feriados nacionais.
@@ -262,3 +263,94 @@ export function escalaDoCronograma(atividades, visao, hoje) {
     barra: (inicio, fim) => ({ esquerda: pct(contarDias(comeco, inicio) - 1), largura: pct(contarDias(inicio, fim)) }),
   }
 }
+
+// ── Médio prazo (Lookahead): restrições por semana ────────────
+// Restrição = o que impede uma atividade da EAP de começar. Fica na coluna
+// da semana em que a atividade precisa dela (semana_inicio, uma segunda).
+export const SEMANAS_DO_LOOKAHEAD = [3, 4, 5, 6]
+export const SEMANAS_PADRAO = 4
+export const DESCRICAO_MAXIMA = 160
+
+// As segundas-feiras das `n` semanas a partir da semana de hoje.
+export function semanasDoLookahead(hoje, n = SEMANAS_PADRAO) {
+  const primeira = segundaDaSemana(hoje)
+  return Array.from({ length: n }, (_, i) => somarDias(primeira, i * 7))
+}
+
+// Semana em que uma restrição nova entra: a da atividade, nunca antes desta.
+export function semanaDaRestricao(atividade, hoje) {
+  const daAtividade = segundaDaSemana(atividade.inicio)
+  const atual = segundaDaSemana(hoje)
+  return daAtividade > atual ? daAtividade : atual
+}
+
+// Pode ir para a semana anterior? Não antes da semana de hoje.
+export const podeVoltarSemana = (restricao, hoje) => segundaDaSemana(restricao.semana_inicio) > segundaDaSemana(hoje)
+
+// A semana de onde a restrição parte: a aberta de semana passada já está
+// nesta (é onde o quadro a mostra), então mover ou resolver conta daqui.
+export function semanaAtualDaRestricao(restricao, hoje) {
+  const propria = segundaDaSemana(restricao.semana_inicio)
+  const atual = segundaDaSemana(hoje)
+  return propria > atual ? propria : atual
+}
+
+// passo -1 ou +1. Devolve a segunda nova, ou null se não pode voltar.
+export function semanaAoMover(restricao, passo, hoje) {
+  if (passo === -1 && !podeVoltarSemana(restricao, hoje)) return null
+  return somarDias(semanaAtualDaRestricao(restricao, hoje), passo * 7)
+}
+
+// Restrição aberta com prazo vencido.
+export const restricaoVencida = (r, hoje) => !r.resolvida && r.prazo < hoje
+
+// O quadro: uma coluna por semana. Regras:
+//   - só restrições de atividades ativas (arquivada sai junto com a atividade);
+//   - aberta de semana passada vem para a primeira coluna (`carregada`);
+//   - resolvida de semana passada não aparece; a da janela só com mostrarResolvidas;
+//   - depois da última coluna: só a contagem (`depois`);
+//   - em cada coluna, abertas primeiro, pelo prazo.
+// `atividades`: a EAP (com ou sem código); a restrição ganha `atividade` (o item).
+export function quadroDeRestricoes(restricoes, atividades, { hoje, semanas = SEMANAS_PADRAO, responsavel = '', mostrarResolvidas = false } = {}) {
+  const ativas = new Map(montarArvore(atividades).map((a) => [a.id, a]))
+  const inicios = semanasDoLookahead(hoje, semanas)
+  const primeira = inicios[0]
+  const ultima = inicios[inicios.length - 1]
+  const colunas = inicios.map((inicio) => ({ inicio, restricoes: [] }))
+  let depois = 0
+  for (const r of restricoes) {
+    const atividade = ativas.get(r.atividade_id)
+    if (!atividade) continue
+    if (responsavel && r.responsavel !== responsavel) continue
+    const semana = segundaDaSemana(r.semana_inicio)
+    if (r.resolvida && (!mostrarResolvidas || semana < primeira)) continue
+    if (semana > ultima) { depois++; continue }
+    const carregada = semana < primeira
+    const coluna = colunas.find((c) => c.inicio === (carregada ? primeira : semana))
+    coluna.restricoes.push({ ...r, atividade, carregada, vencida: restricaoVencida(r, hoje) })
+  }
+  for (const c of colunas) {
+    c.restricoes.sort((a, b) => Number(a.resolvida) - Number(b.resolvida) || a.prazo.localeCompare(b.prazo))
+  }
+  const abertas = colunas.reduce((s, c) => s + c.restricoes.filter((r) => !r.resolvida).length, 0)
+  const vencidas = colunas.reduce((s, c) => s + c.restricoes.filter((r) => r.vencida).length, 0)
+  return { colunas, depois, abertas, vencidas }
+}
+
+// Quem responde por alguma restrição (para o filtro), sem repetir.
+export const responsaveisDasRestricoes = (restricoes) =>
+  [...new Set(restricoes.map((r) => r.responsavel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+
+export function errosDaRestricao(dados) {
+  const erros = {}
+  const descricao = (dados.descricao ?? '').trim()
+  if (!dados.atividade_id) erros.atividade_id = 'Escolha a atividade que está impedida.'
+  if (!descricao) erros.descricao = 'Escreva o que está impedindo.'
+  else if (descricao.length > DESCRICAO_MAXIMA) erros.descricao = `Use no máximo ${DESCRICAO_MAXIMA} letras.`
+  if (!TIPOS_RESTRICAO.includes(dados.tipo)) erros.tipo = 'Escolha o tipo.'
+  if (!dataValida(dados.prazo)) erros.prazo = 'Informe até quando precisa estar resolvida.'
+  if (!(dados.responsavel ?? '').trim()) erros.responsavel = 'Diga quem vai resolver.'
+  return erros
+}
+
+export const motivoParaNaoSalvarRestricao = (dados) => Object.values(errosDaRestricao(dados))[0] ?? null

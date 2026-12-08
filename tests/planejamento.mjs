@@ -3,6 +3,7 @@ import {
   feriadosNacionais, ehDiaUtil, diasUteis, textoDiasUteis, dataValida, montarArvore, descendentes, paisPossiveis, filhasAtivas,
   proximaOrdem, errosDaAtividade, motivoParaNaoSalvarAtividade,
   textoDosDias, errosDoCalendario, arrumarFeriados, previstoHoje, comAvanco, avancoGeral, lerPercentual, escalaDoCronograma,
+  semanasDoLookahead, semanaDaRestricao, podeVoltarSemana, semanaAoMover, semanaAtualDaRestricao, quadroDeRestricoes, responsaveisDasRestricoes, errosDaRestricao,
 } from '../src/lib/planejamento.js'
 
 let ok = 0
@@ -142,6 +143,49 @@ const mes = escalaDoCronograma([{ inicio: '2026-11-23', fim: '2027-01-10' }], 'M
 conferir('meses: rótulos', mes.colunas.map((c) => c.rotulo), ['nov/26', 'dez/26', 'jan/27'])
 conferir('hoje fora da escala: sem linha', mes.hoje, null)
 conferir('sem atividade: sem escala', escalaDoCronograma([], 'Meses', '2026-12-07'), null)
+
+// Lookahead: restrições por semana (hoje = quarta, 09/12/2026)
+const HOJE = '2026-12-09'
+conferir('semanas: a partir da segunda desta semana', semanasDoLookahead(HOJE, 3), ['2026-12-07', '2026-12-14', '2026-12-21'])
+conferir('restrição nova: na semana da atividade', semanaDaRestricao({ inicio: '2026-12-23' }, HOJE), '2026-12-21')
+conferir('restrição nova: atividade já começada vai para esta semana', semanaDaRestricao({ inicio: '2026-11-02' }, HOJE), '2026-12-07')
+conferir('voltar semana: não antes desta', [podeVoltarSemana({ semana_inicio: '2026-12-07' }, HOJE), podeVoltarSemana({ semana_inicio: '2026-12-14' }, HOJE)], [false, true])
+const EAP_R = [
+  { id: 'x', pai_id: null, ordem: 1, titulo: 'Hidráulica', inicio: '2026-12-01', fim: '2026-12-30', arquivada: false },
+  { id: 'x1', pai_id: 'x', ordem: 1, titulo: 'Teste', inicio: '2026-12-14', fim: '2026-12-14', arquivada: false },
+  { id: 'y', pai_id: null, ordem: 2, titulo: 'Velha', inicio: '2026-12-01', fim: '2026-12-30', arquivada: true },
+]
+const R = [
+  { id: 'a', atividade_id: 'x1', descricao: 'Bomba', tipo: 'Equipamento', prazo: '2026-12-11', responsavel: 'Ana', semana_inicio: '2026-12-14', resolvida: false },
+  { id: 'b', atividade_id: 'x1', descricao: 'Velha aberta', tipo: 'Material', prazo: '2026-12-01', responsavel: 'Bia', semana_inicio: '2026-11-23', resolvida: false },
+  { id: 'c', atividade_id: 'x1', descricao: 'Velha resolvida', tipo: 'Material', prazo: '2026-12-01', responsavel: 'Bia', semana_inicio: '2026-11-23', resolvida: true },
+  { id: 'd', atividade_id: 'x1', descricao: 'Resolvida na janela', tipo: 'Projeto', prazo: '2026-12-10', responsavel: 'Ana', semana_inicio: '2026-12-07', resolvida: true },
+  { id: 'e', atividade_id: 'x1', descricao: 'Longe', tipo: 'Projeto', prazo: '2027-02-01', responsavel: 'Ana', semana_inicio: '2027-02-01', resolvida: false },
+  { id: 'f', atividade_id: 'y', descricao: 'De arquivada', tipo: 'Projeto', prazo: '2026-12-10', responsavel: 'Ana', semana_inicio: '2026-12-07', resolvida: false },
+  { id: 'g', atividade_id: 'x1', descricao: 'Antes na mesma semana', tipo: 'Método', prazo: '2026-12-08', responsavel: 'Ana', semana_inicio: '2026-12-07', resolvida: false },
+]
+const ids = (q) => q.colunas.map((c) => c.restricoes.map((r) => r.id))
+const q = quadroDeRestricoes(R, EAP_R, { hoje: HOJE, semanas: 3 })
+conferir('quadro: aberta antiga vem para esta semana; resolvida e de arquivada somem', ids(q), [['b', 'g'], ['a'], []])
+conferir('quadro: antiga marcada como carregada e vencida', [q.colunas[0].restricoes[0].carregada, q.colunas[0].restricoes[0].vencida], [true, true])
+conferir('quadro: depois da janela só conta', q.depois, 1)
+conferir('quadro: contagens', [q.abertas, q.vencidas], [3, 2])
+conferir('quadro: restrição leva a atividade com código', q.colunas[1].restricoes[0].atividade.codigo, '1.1')
+conferir('quadro: mostrar resolvidas traz só as da janela, depois das abertas',
+  ids(quadroDeRestricoes(R, EAP_R, { hoje: HOJE, semanas: 3, mostrarResolvidas: true })), [['b', 'g', 'd'], ['a'], []])
+conferir('quadro: filtro de responsável', ids(quadroDeRestricoes(R, EAP_R, { hoje: HOJE, semanas: 3, responsavel: 'Bia' })), [['b'], [], []])
+conferir('quadro: 6 semanas alcança mais longe', quadroDeRestricoes(R, EAP_R, { hoje: HOJE, semanas: 6 }).colunas.length, 6)
+conferir('mover a que veio de semana passada: → vai para a próxima, não para a seguinte da antiga',
+  semanaAoMover({ semana_inicio: '2026-11-23' }, 1, HOJE), '2026-12-14')
+conferir('mover: ← nesta semana recusa; ← na próxima volta para esta',
+  [semanaAoMover({ semana_inicio: '2026-12-07' }, -1, HOJE), semanaAoMover({ semana_inicio: '2026-12-14' }, -1, HOJE)], [null, '2026-12-07'])
+conferir('semana de partida: antiga vira esta; futura fica', [semanaAtualDaRestricao({ semana_inicio: '2026-11-23' }, HOJE), semanaAtualDaRestricao({ semana_inicio: '2026-12-21' }, HOJE)], ['2026-12-07', '2026-12-21'])
+conferir('quadro: semana_inicio fora da segunda cai na coluna certa (não em "depois")',
+  ids(quadroDeRestricoes([{ ...R[0], id: 'q', semana_inicio: '2026-12-23' }], EAP_R, { hoje: HOJE, semanas: 3 })), [[], [], ['q']])
+conferir('responsáveis sem repetir, em ordem', responsaveisDasRestricoes(R), ['Ana', 'Bia'])
+conferir('restrição vazia: todos os avisos', Object.keys(errosDaRestricao({})), ['atividade_id', 'descricao', 'tipo', 'prazo', 'responsavel'])
+conferir('restrição: tipo fora da lista', errosDaRestricao({ atividade_id: 'x', descricao: 'a', tipo: 'Clima', prazo: HOJE, responsavel: 'Ana' }), { tipo: 'Escolha o tipo.' })
+conferir('restrição completa: sem aviso', errosDaRestricao({ atividade_id: 'x', descricao: ' a ', tipo: 'Mão de Obra', prazo: HOJE, responsavel: 'Ana' }), {})
 
 console.log(`${ok}/${tot} — planejamento`)
 if (ok !== tot) process.exit(1)

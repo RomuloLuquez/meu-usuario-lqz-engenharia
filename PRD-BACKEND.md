@@ -420,12 +420,25 @@ sem feriados da obra. Os feriados nacionais são calculados pelo app, não guard
 **Quem mexe:** Gestor e Engenheiro de Campo das obras dele (RLS por obra). `grant` só para
 `authenticated` e `service_role`.
 
-## Tabela `restricoes` (Planejamento, Médio prazo — ainda não construída)
+## Tabela `restricoes` (Planejamento, Médio prazo, 07/12/2026)
 
-Os impedimentos do Lookahead: `obra_id`, `atividade_id` (da EAP, mesma obra), `descricao`, `tipo`
-(CHECK: Material, Mão de Obra, Método, Equipamento, Projeto, Segurança, Logística), `prazo` (date),
-`responsavel`, `semana_inicio` (segunda-feira da coluna), `resolvida` (boolean). Detalhar quando a aba
-for construída.
+Para que serve: os impedimentos do Lookahead, cada um preso a uma atividade da EAP.
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| id | uuid | sim | chave |
+| obra_id | uuid | sim | |
+| atividade_id | uuid | sim | atividade de `eap_atividades` **da mesma obra** |
+| descricao | text | sim | até 160 letras |
+| tipo | text | sim | CHECK: Material, Mão de Obra, Método, Equipamento, Projeto, Segurança, Logística |
+| prazo | date | sim | até quando precisa estar resolvida |
+| responsavel | text | sim | quem resolve |
+| semana_inicio | date | sim | a segunda-feira da coluna; nova = semana da atividade, nunca antes da atual |
+| resolvida | boolean | sim | padrão false |
+| created_at | timestamptz | sim | automático |
+
+**Quem mexe:** Gestor e Engenheiro de Campo das obras dele (RLS por obra). `grant` só para
+`authenticated` e `service_role`. Excluir é só para lançamento errado; o normal é marcar como resolvida. **Índices úteis:** (`obra_id`, `semana_inicio`).
 
 ---
 

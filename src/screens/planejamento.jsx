@@ -5,13 +5,16 @@ import { useRef, useState } from 'react'
 import {
   listarEap, salvarAtividadeDaEap, arquivarAtividadeDaEap, atualizarPercentualDaEap,
   buscarCalendario, salvarCalendario, listarAtividadesDaSemana,
+  listarRestricoes, salvarRestricao, resolverRestricao, moverRestricao, excluirRestricao,
 } from '../lib/dados'
 import {
   montarArvore, paisPossiveis, errosDaAtividade, diasUteis, textoDiasUteis, filhasAtivas, TITULO_MAXIMO,
   comAvanco, avancoGeral, escalaDoCronograma, lerPercentual, ERRO_PERCENTUAL,
   textoDosDias, errosDoCalendario, arrumarFeriados, NOMES_DOS_DIAS,
+  quadroDeRestricoes, responsaveisDasRestricoes, errosDaRestricao, podeVoltarSemana, SEMANAS_DO_LOOKAHEAD, SEMANAS_PADRAO, DESCRICAO_MAXIMA,
 } from '../lib/planejamento'
-import { dataBR, dataCurta, diaDaSemana, hojeIso, segundaDaSemana } from '../lib/formato'
+import { TIPOS_RESTRICAO } from '../lib/situacoes'
+import { dataBR, dataCurta, diaDaSemana, hojeIso, segundaDaSemana, somarDias } from '../lib/formato'
 import { Cabecalho, Abas, Bloco, Etiqueta, Numero, Carregando, Vazio, Icon, useTelaLarga } from '../components'
 import { useCarga, juntar } from '../components/useCarga'
 import { Folha } from './materiais'
@@ -22,7 +25,7 @@ export function Planejamento({ avisar, params = {} }) {
   const segunda = segundaDaSemana(hojeIso())
   const [aba, setAba] = useState(ABAS.includes(params.aba) ? params.aba : 'EAP')
   const { data, erro, carregando, recarregar } = useCarga(() => juntar({
-    eap: listarEap(), calendario: buscarCalendario(), atividades: listarAtividadesDaSemana(segunda),
+    eap: listarEap(), calendario: buscarCalendario(), restricoes: listarRestricoes(), atividades: listarAtividadesDaSemana(segunda),
   }))
   const abas = <Abas abas={ABAS} atual={aba} onTrocar={setAba} rotulo="Horizonte do planejamento" />
 
@@ -46,7 +49,9 @@ export function Planejamento({ avisar, params = {} }) {
 function Horizontes({ inicial, aba, setAba, abas, avisar }) {
   const [eap, setEap] = useState(inicial.eap)
   const [calendario, setCalendario] = useState(inicial.calendario)
+  const [restricoes, setRestricoes] = useState(inicial.restricoes)
   // { tipo: 'nova', paiId? } | { tipo: 'editar', item } | { tipo: 'acoes', item } | { tipo: 'avanco', linha } | { tipo: 'calendario' }
+  // | { tipo: 'restricao-nova' } | { tipo: 'restricao-editar', restricao } | { tipo: 'restricao', restricao }
   const [folha, setFolha] = useState(null)
   const fechar = () => setFolha(null)
   const trocarItem = (item) => setEap((l) => (l.some((x) => x.id === item.id) ? l.map((x) => (x.id === item.id ? item : x)) : [...l, item]))
@@ -87,11 +92,53 @@ function Horizontes({ inicial, aba, setAba, abas, avisar }) {
     return null
   }
 
-  const novaAtividade = aba === 'EAP' && eap.length > 0 && (
+  const trocarRestricao = (r) => setRestricoes((l) => (l.some((x) => x.id === r.id) ? l.map((x) => (x.id === r.id ? r : x)) : [...l, r]))
+
+  async function guardarRestricao(dados) {
+    const { data, erro } = await salvarRestricao(dados)
+    if (erro) return erro
+    trocarRestricao(data)
+    fechar()
+    avisar(dados.id ? 'Restrição salva.' : `Restrição criada na semana de ${dataCurta(data.semana_inicio)}.`)
+    return null
+  }
+
+  async function resolver(r, resolvida) {
+    const { data, erro } = await resolverRestricao(r.id, resolvida)
+    if (erro) return erro
+    trocarRestricao(data)
+    fechar()
+    avisar(resolvida ? 'Restrição resolvida.' : 'Restrição reaberta.')
+    return null
+  }
+
+  // Erro de mover aparece no aviso: o cartão não tem onde mostrar.
+  async function mover(r, passo) {
+    const { data, erro } = await moverRestricao(r.id, passo)
+    if (erro) { avisar(`Não moveu: ${erro}`); return }
+    trocarRestricao(data)
+    avisar(`Foi para a semana de ${dataCurta(data.semana_inicio)}.`)
+  }
+
+  async function excluir(r) {
+    const { erro } = await excluirRestricao(r.id)
+    if (erro) return erro
+    setRestricoes((l) => l.filter((x) => x.id !== r.id))
+    fechar()
+    avisar('Restrição excluída.')
+    return null
+  }
+
+  const temAtividade = montarArvore(eap).length > 0
+  const novaAtividade = aba === 'EAP' && eap.length > 0 ? (
     <button type="button" className="acao-topo" onClick={() => setFolha({ tipo: 'nova' })}>
       <Icon nome="mais1" />Atividade
     </button>
-  )
+  ) : aba === 'Médio prazo' && temAtividade && restricoes.length > 0 ? (
+    <button type="button" className="acao-topo" onClick={() => setFolha({ tipo: 'restricao-nova' })}>
+      <Icon nome="mais1" />Restrição
+    </button>
+  ) : null
 
   return (
     <>
@@ -106,11 +153,9 @@ function Horizontes({ inicial, aba, setAba, abas, avisar }) {
             onCalendario={() => setFolha({ tipo: 'calendario' })} onIrParaEap={() => setAba('EAP')} />
         )}
         {aba === 'Médio prazo' && (
-          <div className="vazio construcao">
-            <div className="icone"><Icon nome="ferramenta" /></div>
-            <h2>Lookahead: entra na próxima etapa</h2>
-            <p>As restrições de 3 a 6 semanas à frente, por semana, lidas desta mesma EAP.</p>
-          </div>
+          <AbaMedioPrazo eap={eap} restricoes={restricoes} temAtividade={temAtividade} onMover={mover}
+            onAbrir={(r) => setFolha({ tipo: 'restricao', restricao: r })}
+            onNova={() => setFolha({ tipo: 'restricao-nova' })} onIrParaEap={() => setAba('EAP')} />
         )}
         {aba === 'Curto prazo' && <SemanaAtual atividades={inicial.atividades} />}
       </div>
@@ -131,6 +176,22 @@ function Horizontes({ inicial, aba, setAba, abas, avisar }) {
       )}
       {folha?.tipo === 'avanco' && <FolhaAvanco linha={folha.linha} onSalvar={salvarAvanco} onFechar={fechar} />}
       {folha?.tipo === 'calendario' && <FolhaCalendario inicial={calendario} onSalvar={guardarCalendario} onFechar={fechar} />}
+      {folha?.tipo === 'restricao-nova' && (
+        <FolhaFormRestricao titulo="Nova restrição" eap={eap} responsaveis={responsaveisDasRestricoes(restricoes)}
+          inicial={{ atividade_id: '', descricao: '', tipo: '', prazo: hojeIso(), responsavel: '' }} onSalvar={guardarRestricao} onFechar={fechar} />
+      )}
+      {folha?.tipo === 'restricao-editar' && (
+        <FolhaFormRestricao titulo="Editar restrição" eap={eap} responsaveis={responsaveisDasRestricoes(restricoes)}
+          inicial={{
+            id: folha.restricao.id, atividade_id: folha.restricao.atividade_id, descricao: folha.restricao.descricao,
+            tipo: folha.restricao.tipo, prazo: folha.restricao.prazo, responsavel: folha.restricao.responsavel,
+          }}
+          onSalvar={guardarRestricao} onFechar={fechar} />
+      )}
+      {folha?.tipo === 'restricao' && (
+        <FolhaRestricao restricao={folha.restricao} onFechar={fechar} onResolver={resolver} onExcluir={excluir}
+          onEditar={() => setFolha({ tipo: 'restricao-editar', restricao: folha.restricao })} />
+      )}
     </>
   )
 }
@@ -528,6 +589,264 @@ function FolhaCalendario({ inicial, onSalvar, onFechar }) {
           {enviando ? 'Salvando…' : 'Salvar calendário'}
         </button>
       </div>
+    </Folha>
+  )
+}
+
+
+// ── Aba Médio prazo: o Lookahead ──────────────────────────────
+// Uma coluna por semana com as restrições das atividades. Tela larga: colunas
+// lado a lado; celular: uma semana embaixo da outra. Mover é por setas.
+const classeDoTipo = (tipo) => `tipo-${tipo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '-')}`
+
+const DESENHOS_DOS_TIPOS = {
+  Material: <><rect x="8" y="5" width="8" height="5" rx="1" /><rect x="3" y="12" width="8" height="5" rx="1" /><rect x="13" y="12" width="8" height="5" rx="1" /><path d="M3 20h18" /></>,
+  'Mão de Obra': <><circle cx="12" cy="7" r="3.5" /><path d="M5 21a7 7 0 0 1 14 0M8.5 5.5h7" /></>,
+  'Método': <><path d="M9 6h11M9 12h11M9 18h11" /><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5" /></>,
+  Equipamento: <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z" />,
+  Projeto: <><path d="M3 4h18v16H3z" /><path d="M3 9h6v11M9 14h12" /></>,
+  'Segurança': <><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>,
+  'Logística': <><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7" /><circle cx="6" cy="18" r="2" /><circle cx="17" cy="18" r="2" /></>,
+}
+
+function IconeDoTipo({ tipo }) {
+  return (
+    <svg className="icone-tipo" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {DESENHOS_DOS_TIPOS[tipo]}
+    </svg>
+  )
+}
+
+function AbaMedioPrazo({ eap, restricoes, temAtividade, onAbrir, onNova, onMover, onIrParaEap }) {
+  const larga = useTelaLarga()
+  const [semanas, setSemanas] = useState(SEMANAS_PADRAO)
+  const [responsavel, setResponsavel] = useState('')
+  const [mostrarResolvidas, setMostrarResolvidas] = useState(false)
+  const hoje = hojeIso()
+
+  if (!temAtividade) {
+    return (
+      <Vazio icone="semana" titulo="Sem atividades para planejar"
+        texto="As restrições ficam presas às atividades da EAP. Monte a EAP primeiro.">
+        <button type="button" className="btn principal" onClick={onIrParaEap}>Ir para a EAP</button>
+      </Vazio>
+    )
+  }
+  if (restricoes.length === 0) {
+    return (
+      <Vazio icone="semana" titulo="Nenhuma restrição nesta obra"
+        texto="Restrição é o que impede uma atividade de começar: material que não chegou, projeto sem aprovação, equipe que falta. Anote para resolver antes da semana dela.">
+        <button type="button" className="btn principal" onClick={onNova}><Icon nome="mais1" />Primeira restrição</button>
+      </Vazio>
+    )
+  }
+
+  const responsaveis = responsaveisDasRestricoes(restricoes)
+  // Quem saiu da lista (restrição editada ou excluída) deixa de filtrar.
+  const filtro = responsaveis.includes(responsavel) ? responsavel : ''
+  const quadro = quadroDeRestricoes(restricoes, eap, { hoje, semanas, responsavel: filtro, mostrarResolvidas })
+  const ultima = quadro.colunas[quadro.colunas.length - 1].inicio
+  return (
+    <>
+      <div className="numeros">
+        <Numero rotulo="Restrições abertas" valor={quadro.abertas} extra={`nas próximas ${semanas} semanas`} />
+        <Numero rotulo="Com prazo vencido" valor={quadro.vencidas} cor={quadro.vencidas ? 'crit' : 'ok'}
+          extra={quadro.vencidas ? 'resolver já' : 'nenhuma'} />
+      </div>
+      <div className="filtros-lookahead">
+        <label className="campo">
+          <span className="rotulo">Semanas à frente</span>
+          <select className="campo-claro" value={semanas} onChange={(e) => setSemanas(Number(e.target.value))}>
+            {SEMANAS_DO_LOOKAHEAD.map((n) => <option key={n} value={n}>{n} semanas</option>)}
+          </select>
+        </label>
+        <label className="campo">
+          <span className="rotulo">Responsável</span>
+          <select className="campo-claro" value={filtro} onChange={(e) => setResponsavel(e.target.value)}>
+            <option value="">Todos</option>
+            {responsaveis.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </label>
+        <label className="marcar-linha">
+          <input type="checkbox" checked={mostrarResolvidas} onChange={(e) => setMostrarResolvidas(e.target.checked)} />
+          Mostrar resolvidas
+        </label>
+      </div>
+      <div className={`lookahead ${larga ? 'lado-a-lado' : ''}`} style={larga ? { '--semanas': semanas } : undefined}>
+        {quadro.colunas.map((c, i) => (
+          <section key={c.inicio} className="semana-col" aria-label={`Semana de ${dataCurta(c.inicio)}`}>
+            <h3 className="semana-cab">
+              <span className="semana-nome">Semana de {dataCurta(c.inicio)}</span>
+              {i === 0 && <Etiqueta cor="info">esta semana</Etiqueta>}
+              <span className="semana-conta">{c.restricoes.filter((r) => !r.resolvida).length || ''}</span>
+            </h3>
+            {c.restricoes.length === 0 && <p className="semana-vazia">Nenhuma restrição</p>}
+            {c.restricoes.map((r) => (
+              <CartaoRestricao key={r.id} r={r} hoje={hoje} onAbrir={onAbrir} onMover={onMover} />
+            ))}
+          </section>
+        ))}
+      </div>
+      <p className="nota-rodape">
+        {quadro.depois > 0 && `${quadro.depois === 1 ? '1 restrição fica' : `${quadro.depois} restrições ficam`} depois de ${dataCurta(somarDias(ultima, 6))}; aumente as semanas para ver. `}
+        Restrição aberta de semana passada aparece nesta semana. Use as setas para mudar de semana.
+      </p>
+    </>
+  )
+}
+
+function CartaoRestricao({ r, hoje, onAbrir, onMover }) {
+  const voltar = podeVoltarSemana(r, hoje)
+  return (
+    <div className={`restricao ${classeDoTipo(r.tipo)} ${r.resolvida ? 'resolvida' : ''}`}>
+      <button type="button" className="restricao-corpo" onClick={() => onAbrir(r)}>
+        <span className="restricao-tipo"><IconeDoTipo tipo={r.tipo} />{r.tipo}</span>
+        <span className="restricao-desc">{r.descricao}</span>
+        <span className="restricao-ativ">{r.atividade.codigo} · {r.atividade.titulo}</span>
+        <span className="restricao-meta">
+          <span>{r.responsavel}</span>
+          <span className={r.vencida ? 'vencida' : ''}>{r.resolvida ? 'resolvida' : `até ${dataCurta(r.prazo)}${r.vencida ? ' · vencida' : ''}`}</span>
+          {r.carregada && <span>veio de semana passada</span>}
+        </span>
+      </button>
+      {!r.resolvida && (
+        <div className="restricao-setas">
+          <button type="button" className="btn pequeno" disabled={!voltar} aria-label={`Mover ${r.descricao} para a semana anterior`}
+            onClick={() => onMover(r, -1)}>←</button>
+          <button type="button" className="btn pequeno" aria-label={`Mover ${r.descricao} para a próxima semana`}
+            onClick={() => onMover(r, 1)}>→</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function FolhaRestricao({ restricao: r, onFechar, onResolver, onExcluir, onEditar }) {
+  const [confirmando, setConfirmando] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState(null)
+  const travado = useRef(false)
+
+  async function fazer(acao) {
+    if (travado.current) return
+    travado.current = true
+    setEnviando(true)
+    setErro(null)
+    const e = await acao()
+    travado.current = false
+    setEnviando(false)
+    if (e) setErro(`Não foi feito: ${e}`)
+  }
+
+  return (
+    <Folha titulo={r.descricao} onFechar={onFechar}>
+      <p className="folha-resumo">
+        {r.tipo} · {r.atividade.codigo} {r.atividade.titulo} · {r.responsavel} · até {dataBR(r.prazo)}
+        {r.vencida && ' (vencida)'} · semana de {dataCurta(r.semana_inicio)}
+      </p>
+      {erro && <div className="faixa crit" role="alert"><span>{erro}</span></div>}
+      {confirmando ? (
+        <>
+          <p className="folha-texto">
+            Excluir <b>{r.descricao}</b>? Ela some do quadro e não volta. Se o problema foi resolvido, use “Marcar como resolvida”: assim fica o histórico.
+          </p>
+          <div className="folha-acoes">
+            <button type="button" className="btn escuro cheio" disabled={enviando} onClick={() => fazer(() => onExcluir(r))}>{enviando ? 'Excluindo…' : 'Sim, excluir'}</button>
+            <button type="button" className="btn cheio" disabled={enviando} onClick={() => setConfirmando(false)}>Cancelar</button>
+          </div>
+        </>
+      ) : (
+        <div className="folha-acoes">
+          <button type="button" className="btn principal cheio" disabled={enviando} onClick={() => fazer(() => onResolver(r, !r.resolvida))}>
+            {r.resolvida ? 'Reabrir' : 'Marcar como resolvida'}
+          </button>
+          <button type="button" className="btn cheio" disabled={enviando} onClick={onEditar}>Editar</button>
+          <button type="button" className="btn cheio" disabled={enviando} onClick={() => setConfirmando(true)}>Excluir</button>
+        </div>
+      )}
+    </Folha>
+  )
+}
+
+function FolhaFormRestricao({ titulo, eap, responsaveis, inicial, onSalvar, onFechar }) {
+  const [dados, setDados] = useState(inicial)
+  const [tocados, setTocados] = useState({})
+  const [enviando, setEnviando] = useState(false)
+  const [erroServidor, setErroServidor] = useState(null)
+  const travado = useRef(false)
+  const erros = errosDaRestricao(dados)
+  const mudar = (campo, valor) => setDados((d) => ({ ...d, [campo]: valor }))
+  const tocar = (campo) => setTocados((t) => ({ ...t, [campo]: true }))
+  const mostrar = (campo) => tocados[campo] && erros[campo]
+  const atividades = montarArvore(eap)
+
+  async function enviar(e) {
+    e.preventDefault()
+    if (travado.current) return
+    setTocados({ atividade_id: true, descricao: true, tipo: true, prazo: true, responsavel: true })
+    if (Object.keys(erros).length > 0) return
+    travado.current = true
+    setEnviando(true)
+    setErroServidor(null)
+    const erro = await onSalvar(dados)
+    travado.current = false
+    setEnviando(false)
+    if (erro) setErroServidor(`Não salvou: ${erro}`)
+  }
+
+  return (
+    <Folha titulo={titulo} onFechar={onFechar}>
+      <form onSubmit={enviar} noValidate>
+        {erroServidor && <div className="faixa crit" role="alert"><span>{erroServidor}</span></div>}
+        <div className="campo">
+          <label className="rotulo" htmlFor="rest-ativ">Atividade impedida</label>
+          <select id="rest-ativ" className="campo-claro" value={dados.atividade_id} aria-invalid={Boolean(mostrar('atividade_id'))}
+            onChange={(e) => { mudar('atividade_id', e.target.value); tocar('atividade_id') }} onBlur={() => tocar('atividade_id')}>
+            <option value="">Escolha…</option>
+            {atividades.map((o) => <option key={o.id} value={o.id}>{'\u00a0\u00a0'.repeat(o.nivel)}{o.codigo} · {o.titulo}</option>)}
+          </select>
+          {mostrar('atividade_id') && <span className="erro-campo">{erros.atividade_id}</span>}
+        </div>
+        <div className="campo">
+          <label className="rotulo" htmlFor="rest-desc">O que está impedindo</label>
+          <input id="rest-desc" className="campo-claro" autoComplete="off" maxLength={DESCRICAO_MAXIMA}
+            placeholder="ex.: Tomadas 20 A não chegaram" value={dados.descricao} aria-invalid={Boolean(mostrar('descricao'))}
+            onChange={(e) => mudar('descricao', e.target.value)} onBlur={() => tocar('descricao')} />
+          {mostrar('descricao') && <span className="erro-campo">{erros.descricao}</span>}
+        </div>
+        <div className="campo">
+          <span className="rotulo" id="rest-tipo">Tipo</span>
+          <div className="botoes-escolha tipos-restricao" role="group" aria-labelledby="rest-tipo">
+            {TIPOS_RESTRICAO.map((t) => (
+              <button key={t} type="button" className={classeDoTipo(t)} aria-pressed={dados.tipo === t}
+                onClick={() => { mudar('tipo', t); tocar('tipo') }}><IconeDoTipo tipo={t} />{t}</button>
+            ))}
+          </div>
+          {mostrar('tipo') && <span className="erro-campo">{erros.tipo}</span>}
+        </div>
+        <div className="datas-lado">
+          <div className="campo">
+            <label className="rotulo" htmlFor="rest-prazo">Resolver até</label>
+            <input id="rest-prazo" type="date" className="campo-claro" value={dados.prazo} aria-invalid={Boolean(mostrar('prazo'))}
+              onChange={(e) => { mudar('prazo', e.target.value); tocar('prazo') }} onBlur={() => tocar('prazo')} />
+            {mostrar('prazo') && <span className="erro-campo">{erros.prazo}</span>}
+          </div>
+          <div className="campo">
+            <label className="rotulo" htmlFor="rest-resp">Quem resolve</label>
+            <input id="rest-resp" className="campo-claro" autoComplete="off" list="rest-resp-lista" maxLength={80}
+              value={dados.responsavel} aria-invalid={Boolean(mostrar('responsavel'))}
+              onChange={(e) => mudar('responsavel', e.target.value)} onBlur={() => tocar('responsavel')} />
+            <datalist id="rest-resp-lista">{responsaveis.map((r) => <option key={r} value={r} />)}</datalist>
+            {mostrar('responsavel') && <span className="erro-campo">{erros.responsavel}</span>}
+          </div>
+        </div>
+        {!inicial.id && <p className="dica-campo">Ela entra na semana em que a atividade começa (ou nesta, se já começou). Depois, mude pelas setas.</p>}
+        <div className="acoes">
+          <button type="submit" className="btn principal cheio" disabled={enviando}>
+            {enviando ? 'Salvando…' : inicial.id ? 'Salvar restrição' : 'Criar restrição'}
+          </button>
+        </div>
+      </form>
     </Folha>
   )
 }

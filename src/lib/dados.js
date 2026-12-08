@@ -24,6 +24,7 @@ import { saldoDosMovimentos, insumoCritico, saidaNaEntrega, motivoParaNaoBaixar 
 import {
   motivoParaNaoSalvarAtividade, descendentes, proximaOrdem, montarArvore, lerPercentual, ERRO_PERCENTUAL,
   errosDoCalendario, arrumarFeriados, DIAS_DE_TRABALHO_PADRAO,
+  motivoParaNaoSalvarRestricao, semanaDaRestricao, semanaAoMover, semanaAtualDaRestricao,
 } from './planejamento.js'
 
 // Cópia mexível do mock, para salvar durante a sessão (some ao recarregar).
@@ -36,7 +37,7 @@ const banco = structuredClone({
   atividades: mock.mockAtividades, medicoes: mock.mockMedicoes,
   materiais: mock.mockMateriais, pedidos: mock.mockPedidos, pedidoHistorico: mock.mockPedidoHistorico,
   insumos: mock.mockInsumos, movimentos: mock.mockMovimentos,
-  eap: mock.mockEap, calendarios: mock.mockCalendarios,
+  eap: mock.mockEap, calendarios: mock.mockCalendarios, restricoes: mock.mockRestricoes,
 })
 
 const ok = (data) => Promise.resolve({ data: structuredClone(data), erro: null })
@@ -337,6 +338,68 @@ export function salvarCalendario(dados) {
   if (c) Object.assign(c, campos)
   else banco.calendarios.push({ id: novoId('cal'), obra_id: obraAtualId, ...campos })
   return ok(campos)
+}
+
+// ── Restrições do Lookahead (Médio prazo) ─────────────────────
+export function listarRestricoes() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(daObra(banco.restricoes))
+}
+
+// Cria ou edita. A atividade tem de ser ativa e desta obra. A semana da
+// restrição nova é a da atividade (nunca antes desta); editar não muda a semana.
+export function salvarRestricao(dados) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const motivo = motivoParaNaoSalvarRestricao(dados)
+  if (motivo) return falha(motivo)
+  const atividade = montarArvore(daObra(banco.eap)).find((a) => a.id === dados.atividade_id)
+  if (!atividade) return falha('A atividade escolhida não está ativa nesta obra.')
+  const campos = {
+    atividade_id: atividade.id, descricao: dados.descricao.trim(), tipo: dados.tipo,
+    prazo: dados.prazo, responsavel: dados.responsavel.trim(),
+  }
+  if (dados.id) {
+    const r = daObra(banco.restricoes).find((x) => x.id === dados.id)
+    if (!r) return falha('Restrição não encontrada nesta obra.')
+    Object.assign(r, campos)
+    return ok(r)
+  }
+  const nova = { id: novoId('r'), obra_id: obraAtualId, ...campos, semana_inicio: semanaDaRestricao(atividade, hojeIso()), resolvida: false }
+  banco.restricoes.push(nova)
+  return ok(nova)
+}
+
+export function resolverRestricao(id, resolvida) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const r = daObra(banco.restricoes).find((x) => x.id === id)
+  if (!r) return falha('Restrição não encontrada nesta obra.')
+  // Resolvida em semana passada sumiria do quadro (e não daria para reabrir):
+  // ela foi resolvida nesta semana, então fica nesta.
+  if (resolvida) r.semana_inicio = semanaAtualDaRestricao(r, hojeIso())
+  r.resolvida = Boolean(resolvida)
+  return ok(r)
+}
+
+// passo: -1 (semana anterior) ou +1 (próxima). Não volta para antes desta semana.
+export function moverRestricao(id, passo) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const r = daObra(banco.restricoes).find((x) => x.id === id)
+  if (!r) return falha('Restrição não encontrada nesta obra.')
+  if (passo !== 1 && passo !== -1) return falha('Movimento inválido.')
+  const semana = semanaAoMover(r, passo, hojeIso())
+  if (!semana) return falha('A restrição já está na semana atual.')
+  r.semana_inicio = semana
+  return ok(r)
+}
+
+// Apagar de vez: só para restrição lançada por engano (a tela pede confirmação).
+// A resolvida fica no histórico: marque como resolvida em vez de excluir.
+export function excluirRestricao(id) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const r = daObra(banco.restricoes).find((x) => x.id === id)
+  if (!r) return falha('Restrição não encontrada nesta obra.')
+  banco.restricoes = banco.restricoes.filter((x) => x.id !== id)
+  return ok({ id })
 }
 
 export function listarMedicoes() {

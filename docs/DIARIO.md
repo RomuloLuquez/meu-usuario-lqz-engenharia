@@ -32,3 +32,11 @@ Uma linha por item aprovado na página "Testes do LQZ Engenharia": data, o que m
 - 07/12/2026 · Planejamento · atualizar % (0 a 100, recusa 150) e o grupo recalcula; grupo não recebe % à mão.
 - 07/12/2026 · Planejamento · calendário da obra: sábado, feriado da obra, remover pede confirmação, sem dia nenhum não salva.
 - 07/12/2026 · Planejamento · APTO302 e EMLR com calendário e cronograma próprios.
+- 08/12/2026 · Planejamento · Médio prazo: quadro por semana com abertas, vencidas em vermelho e "veio de semana passada".
+- 08/12/2026 · Planejamento · Médio prazo: filtros de semanas (3 a 6), responsável e mostrar resolvidas.
+- 08/12/2026 · Planejamento · Médio prazo: setas mudam de semana; a ← fica apagada na semana atual.
+- 08/12/2026 · Planejamento · Médio prazo: + Restrição recusa campos vazios; duplo clique cria uma só (Engenheiro de Campo, sem R$).
+- 08/12/2026 · Planejamento · Médio prazo: resolver, mostrar resolvidas riscadas e reabrir.
+- 08/12/2026 · Planejamento · Médio prazo: editar e excluir com confirmação; Cancelar não apaga.
+- 08/12/2026 · Planejamento · Médio prazo: arquivar a atividade tira as restrições dela; desarquivar devolve.
+- 08/12/2026 · Planejamento · Médio prazo: EMLR só com a restrição dela; no celular as semanas empilham.
