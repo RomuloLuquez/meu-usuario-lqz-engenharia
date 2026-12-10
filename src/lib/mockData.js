@@ -11,7 +11,7 @@
 //
 // As datas são contadas a partir de hoje, para o exemplo não "envelhecer".
 // ============================================================
-import { hojeIso, somarDias, segundaDaSemana } from './formato.js'
+import { hojeIso, somarDias, segundaDaSemana, dataBR } from './formato.js'
 import { SITUACOES_PEDIDO } from './situacoes.js'
 
 // Vire para false na Etapa 7 (ler do Supabase).
@@ -359,4 +359,229 @@ export const mockLinhasBoletimEmpreiteiro = [
   { id: 'lb4', obra_id: 'o-apto302', boletim_id: 'be3', item_id: 'ie1', quantidade: 60 },
   { id: 'lb5', obra_id: 'o-apto302', boletim_id: 'be3', item_id: 'ie2', quantidade: 60 },
   { id: 'lb6', obra_id: 'o-apto302', boletim_id: 'be3', item_id: 'ie3', quantidade: 15 },
+]
+
+// ── Qualidade (Fase 5) ────────────────────────────────────────
+// "Foto" de exemplo: um desenho com legenda, para a grade não ficar sem imagem.
+// Foto de verdade só entra quando o banco (e o Storage) forem ligados.
+function fotoDeExemplo(legenda, cor) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="${cor}"/>`
+    + '<path d="M0 230 L120 150 L200 210 L280 130 L400 220 L400 300 L0 300Z" fill="rgba(0,0,0,.18)"/>'
+    + '<circle cx="320" cy="70" r="28" fill="rgba(255,255,255,.35)"/>'
+    + `<text x="20" y="282" font-family="Arial" font-size="22" fill="#fff">${legenda}</text></svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+// Pendências da vistoria rápida. `empresa_id` aponta para o cadastro de
+// fornecedores (quem corrige); `responsavel` é texto livre (quem acompanha).
+// Escola: seis, com uma vencida e uma resolvida com evidência. Apartamento: uma só.
+export const mockPendencias = [
+  {
+    id: 'pq1', obra_id: 'o-emlr', numero: 1, descricao: 'Infiltração no forro acima da pia, mancha de 40 cm', local: 'Banheiro masculino', pavimento: 'Térreo',
+    empresa_id: 'f-hidraulica', prazo: dia(-3), responsavel: 'Camila Duarte', data_vistoria: dia(-12), vistoriado_por_id: 'u-ricardo',
+    situacao: 'Em andamento', foto_url: fotoDeExemplo('Forro manchado', '#7A8A6A'), foto_evidencia_url: null, data_resolucao: null,
+    observacoes: `[${dataBR(dia(-5))} 16:20] Hidráulica Gota trocou a conexão; aguardando secar para pintar.\n[${dataBR(dia(-12))} 09:10] Vistoria: vazamento no ramal da pia.`,
+  },
+  {
+    id: 'pq2', obra_id: 'o-emlr', numero: 2, descricao: 'Pintura com escorrimento na parede do quadro', local: 'Sala 3', pavimento: '1º andar',
+    empresa_id: 'f-pintura', prazo: dia(4), responsavel: 'Josué Pereira', data_vistoria: dia(-4), vistoriado_por_id: 'u-camila',
+    situacao: 'Pendente', foto_url: fotoDeExemplo('Escorrimento', '#9C8F70'), foto_evidencia_url: null, data_resolucao: null, observacoes: '',
+  },
+  {
+    id: 'pq3', obra_id: 'o-emlr', numero: 3, descricao: 'Tomada sem espelho e fiação aparente', local: 'Corredor', pavimento: 'Térreo',
+    empresa_id: 'f-eletrica', prazo: HOJE, responsavel: 'Josué Pereira', data_vistoria: dia(-2), vistoriado_por_id: 'u-josue',
+    situacao: 'Pendente', foto_url: fotoDeExemplo('Tomada aberta', '#6B6F5A'), foto_evidencia_url: null, data_resolucao: null, observacoes: '',
+  },
+  {
+    id: 'pq4', obra_id: 'o-emlr', numero: 4, descricao: 'Porta raspando no piso, não fecha', local: 'Sala 1', pavimento: 'Térreo',
+    empresa_id: 'f-pintura', prazo: dia(-8), responsavel: 'Camila Duarte', data_vistoria: dia(-15), vistoriado_por_id: 'u-ricardo',
+    situacao: 'Resolvido', foto_url: fotoDeExemplo('Porta raspando', '#8A7A5A'), foto_evidencia_url: fotoDeExemplo('Porta ajustada', '#4F7A5A'),
+    data_resolucao: dia(-9), observacoes: `[${dataBR(dia(-9))} 11:45] Porta aplainada e dobradiça trocada.`,
+  },
+  {
+    id: 'pq5', obra_id: 'o-emlr', numero: 5, descricao: 'Forro com placa desalinhada perto da luminária', local: 'Refeitório', pavimento: 'Térreo',
+    empresa_id: 'f-gesso', prazo: dia(10), responsavel: 'Camila Duarte', data_vistoria: dia(-1), vistoriado_por_id: 'u-camila',
+    situacao: 'Pendente', foto_url: null, foto_evidencia_url: null, data_resolucao: null, observacoes: '',
+  },
+  {
+    id: 'pq6', obra_id: 'o-emlr', numero: 6, descricao: 'Rejunte falhado no piso do box', local: 'Vestiário feminino', pavimento: 'Térreo',
+    empresa_id: 'f-hidraulica', prazo: dia(2), responsavel: 'Josué Pereira', data_vistoria: dia(-3), vistoriado_por_id: 'u-josue',
+    situacao: 'Em andamento', foto_url: fotoDeExemplo('Rejunte falhado', '#7F7A66'), foto_evidencia_url: null, data_resolucao: null,
+    observacoes: `[${dataBR(dia(-1))} 08:30] Empresa começou a refazer o rejunte.`,
+  },
+  {
+    id: 'pq7', obra_id: 'o-apto302', numero: 1, descricao: 'Bancada da cozinha com risco no granito', local: 'Cozinha', pavimento: null,
+    empresa_id: 'f-marmoraria', prazo: dia(6), responsavel: 'Josué Pereira', data_vistoria: dia(-1), vistoriado_por_id: 'u-josue',
+    situacao: 'Pendente', foto_url: fotoDeExemplo('Risco no granito', '#5E6152'), foto_evidencia_url: null, data_resolucao: null, observacoes: '',
+  },
+]
+
+// ── Qualidade: FVS ────────────────────────────────────────────
+// Modelos de FVS: cadastro COMPARTILHADO entre as obras (sem obra_id), como o
+// catálogo de materiais. A vistoria guarda uma CÓPIA dos grupos do modelo, para
+// mudar o modelo depois não mexer nas vistorias já feitas.
+export const mockModelosFvs = [
+  {
+    id: 'fvs-imper', codigo: 'FVS-01', nome: 'Impermeabilização — Áreas Molhadas', categoria: 'Impermeabilização', versao: 1,
+    grupos: [
+      { nome: 'Pré-execução', itens: [
+        { id: 'fi-1', titulo: 'Superfície limpa, seca e sem partes soltas' },
+        { id: 'fi-2', titulo: 'Cantos e arestas arredondados (meia-cana)' },
+        { id: 'fi-3', titulo: 'Ralos e tubos passantes chumbados e reforçados' },
+      ] },
+      { nome: 'Execução', itens: [
+        { id: 'fi-4', titulo: 'Primer aplicado conforme o fabricante' },
+        { id: 'fi-5', titulo: 'Número de demãos conforme a especificação' },
+        { id: 'fi-6', titulo: 'Tela de reforço nos ralos e nos cantos' },
+        { id: 'fi-7', titulo: 'Subida de 30 cm nas paredes (box: 1,80 m)' },
+      ] },
+      { nome: 'Proteção e acabamento', itens: [
+        { id: 'fi-8', titulo: 'Teste de estanqueidade de 72 h sem vazamento' },
+        { id: 'fi-9', titulo: 'Proteção mecânica executada' },
+        { id: 'fi-10', titulo: 'Área isolada até a proteção ficar pronta' },
+      ] },
+    ],
+  },
+  {
+    id: 'fvs-ceram', codigo: 'FVS-02', nome: 'Revestimento Cerâmico', categoria: 'Acabamento', versao: 2,
+    grupos: [
+      { nome: 'Pré-execução', itens: [
+        { id: 'fr-1', titulo: 'Base regularizada, prumo e esquadro conferidos' },
+        { id: 'fr-2', titulo: 'Peças do mesmo lote e da mesma tonalidade' },
+        { id: 'fr-3', titulo: 'Paginação aprovada antes de assentar' },
+      ] },
+      { nome: 'Execução', itens: [
+        { id: 'fr-4', titulo: 'Argamassa colante do tipo especificado (AC-II / AC-III)' },
+        { id: 'fr-5', titulo: 'Dupla colagem em peças acima de 30 × 30 cm' },
+        { id: 'fr-6', titulo: 'Juntas alinhadas e com espessura uniforme' },
+        { id: 'fr-7', titulo: 'Sem peças ocas (teste de percussão)' },
+      ] },
+    ],
+  },
+]
+
+const gruposDe = (id) => structuredClone(mockModelosFvs.find((m) => m.id === id).grupos)
+
+// Escola: uma vistoria concluída (impermeabilização) e uma em andamento (cerâmica).
+// Apartamento: nenhuma, para ver a tela vazia com o convite.
+export const mockVistoriasFvs = [
+  {
+    id: 'vf1', obra_id: 'o-emlr', modelo_id: 'fvs-imper', modelo_codigo: 'FVS-01', modelo_nome: 'Impermeabilização — Áreas Molhadas', modelo_versao: 1,
+    ambiente: 'Banheiro masculino · Térreo', data: dia(-14), inspetor_id: 'u-camila', situacao: 'Concluída', data_conclusao: dia(-12),
+    grupos: gruposDe('fvs-imper'),
+    respostas: { 'fi-1': 'OK', 'fi-2': 'OK', 'fi-3': 'NC', 'fi-4': 'OK', 'fi-5': 'OK', 'fi-6': 'NC', 'fi-7': 'OK', 'fi-8': 'OK', 'fi-9': 'OK', 'fi-10': 'N.A.' },
+  },
+  {
+    id: 'vf2', obra_id: 'o-emlr', modelo_id: 'fvs-ceram', modelo_codigo: 'FVS-02', modelo_nome: 'Revestimento Cerâmico', modelo_versao: 2,
+    ambiente: 'Cozinha do refeitório · Térreo', data: dia(-3), inspetor_id: 'u-josue', situacao: 'Em andamento', data_conclusao: null,
+    grupos: gruposDe('fvs-ceram'),
+    respostas: { 'fr-1': 'OK', 'fr-2': 'OK', 'fr-3': 'OK', 'fr-4': 'NC', 'fr-6': 'NC' },
+  },
+]
+
+// Não conformidades: nascem de um item marcado NC. `timeline` é a história, com
+// a hora local ('AAAA-MM-DDTHH:MM'). Uma em cada situação, e uma reprovada no meio.
+export const mockNaoConformidades = [
+  {
+    id: 'nc1', obra_id: 'o-emlr', codigo: 'NC-001', vistoria_id: 'vf1', item_id: 'fi-3', titulo: 'Ralos e tubos passantes chumbados e reforçados',
+    descricao: 'Ralo do box sem reforço de tela; manta solta na borda.', solucao: 'Refazer o arremate do ralo com tela e nova demão.',
+    severidade: 'Alta', responsavel: 'Hidráulica Gota', fotos: [fotoDeExemplo('Ralo sem reforço', '#6E6A5E')], situacao: 'Fechada',
+    data_abertura: dia(-14), data_fechamento: dia(-9),
+    timeline: [
+      { situacao: 'Aberta', texto: 'Aberta na vistoria FVS-01', por: 'Camila Duarte', quando: `${dia(-14)}T10:12` },
+      { situacao: 'Encaminhada', texto: 'Encaminhada a Hidráulica Gota', por: 'Camila Duarte', quando: `${dia(-14)}T10:20` },
+      { situacao: 'Corrigida', texto: 'Marcada como corrigida', por: 'Josué Pereira', quando: `${dia(-10)}T16:40` },
+      { situacao: 'Fechada', texto: 'Aprovada e fechada', por: 'Ricardo Alves', quando: `${dia(-9)}T08:05` },
+    ],
+  },
+  {
+    id: 'nc2', obra_id: 'o-emlr', codigo: 'NC-002', vistoria_id: 'vf1', item_id: 'fi-6', titulo: 'Tela de reforço nos ralos e nos cantos',
+    descricao: 'Canto entre parede e piso sem tela de reforço.', solucao: 'Aplicar tela e demão extra nos 4 cantos.',
+    severidade: 'Média', responsavel: 'Hidráulica Gota', fotos: [], situacao: 'Encaminhada', data_abertura: dia(-14), data_fechamento: null,
+    timeline: [
+      { situacao: 'Aberta', texto: 'Aberta na vistoria FVS-01', por: 'Camila Duarte', quando: `${dia(-14)}T10:31` },
+      { situacao: 'Encaminhada', texto: 'Encaminhada a Hidráulica Gota', por: 'Camila Duarte', quando: `${dia(-14)}T10:35` },
+      { situacao: 'Corrigida', texto: 'Marcada como corrigida', por: 'Josué Pereira', quando: `${dia(-6)}T15:10` },
+      { situacao: 'Encaminhada', texto: 'Reprovada: tela só em dois cantos. Volta para correção', por: 'Ricardo Alves', quando: `${dia(-5)}T09:00` },
+    ],
+  },
+  {
+    id: 'nc3', obra_id: 'o-emlr', codigo: 'NC-003', vistoria_id: 'vf2', item_id: 'fr-4', titulo: 'Argamassa colante do tipo especificado (AC-II / AC-III)',
+    descricao: 'Usada AC-I na parede da coifa; o projeto pede AC-III.', solucao: 'Remover as peças da área da coifa e reassentar com AC-III.',
+    severidade: 'Alta', responsavel: 'Josué Pereira', fotos: [fotoDeExemplo('Saco de AC-I', '#8A7A5A')], situacao: 'Corrigida', data_abertura: dia(-3), data_fechamento: null,
+    timeline: [
+      { situacao: 'Aberta', texto: 'Aberta na vistoria FVS-02', por: 'Josué Pereira', quando: `${dia(-3)}T14:18` },
+      { situacao: 'Encaminhada', texto: 'Encaminhada a Josué Pereira', por: 'Josué Pereira', quando: `${dia(-3)}T14:25` },
+      { situacao: 'Corrigida', texto: 'Marcada como corrigida', por: 'Josué Pereira', quando: `${dia(-1)}T17:02` },
+    ],
+  },
+  {
+    id: 'nc4', obra_id: 'o-emlr', codigo: 'NC-004', vistoria_id: 'vf2', item_id: 'fr-6', titulo: 'Juntas alinhadas e com espessura uniforme',
+    descricao: 'Juntas de 2 a 5 mm na parede da pia.', solucao: 'Refazer a fileira com espaçador de 3 mm.',
+    severidade: 'Baixa', responsavel: 'Josué Pereira', fotos: [], situacao: 'Aberta', data_abertura: dia(-3), data_fechamento: null,
+    timeline: [
+      { situacao: 'Aberta', texto: 'Aberta na vistoria FVS-02', por: 'Josué Pereira', quando: `${dia(-3)}T14:40` },
+    ],
+  },
+]
+
+// ── Qualidade: Gemba Walk (observações de desperdício) ─────────
+// A escola tem 7, cobrindo os 7 tipos; o apartamento tem 1 (para testar a troca de obra).
+export const mockObservacoesGemba = [
+  {
+    id: 'gw1', obra_id: 'o-emlr', data: dia(-6), local: 'Pátio, ao lado da betoneira',
+    descricao: 'Dois pedreiros parados 40 min esperando a argamassa ficar pronta', causa_raiz: 'Uma betoneira só para três frentes',
+    acao: 'Programar a massa por frente no início do turno', desperdicios: ['Espera', 'Processo desnecessário'],
+    responsavel: 'Camila Duarte', prazo: dia(-2), situacao: 'Pendente', autor_id: 'u-ricardo',
+    foto_url: fotoDeExemplo('Fila na betoneira', '#7A8A6A'), data_resolucao: null,
+  },
+  {
+    id: 'gw2', obra_id: 'o-emlr', data: dia(-4), local: 'Sala 3 · 1º andar',
+    descricao: 'Reboco da parede do quadro refeito por estar fora de prumo', causa_raiz: 'Não houve conferência de prumo antes de rebocar',
+    acao: 'Conferir prumo e taliscas antes de liberar o reboco', desperdicios: ['Retrabalho'],
+    responsavel: 'Josué Pereira', prazo: dia(3), situacao: 'Em andamento', autor_id: 'u-camila',
+    foto_url: fotoDeExemplo('Reboco refeito', '#9C8F70'), data_resolucao: null,
+  },
+  {
+    id: 'gw3', obra_id: 'o-emlr', data: dia(-3), local: 'Portão de serviço',
+    descricao: 'Areia descarregada no portão e levada de carrinho até os fundos', causa_raiz: 'Caminhão não entra pelo portão estreito',
+    acao: 'Combinar descarga pela lateral, perto da frente de serviço', desperdicios: ['Transporte', 'Movimentação'],
+    responsavel: 'Camila Duarte', prazo: HOJE, situacao: 'Pendente', autor_id: 'u-josue',
+    foto_url: null, data_resolucao: null,
+  },
+  {
+    id: 'gw4', obra_id: 'o-emlr', data: dia(-9), local: 'Almoxarifado',
+    descricao: '30 sacos de cimento empedrando, comprados antes da hora', causa_raiz: 'Compra feita sem olhar o cronograma',
+    acao: 'Comprar cimento por semana, conforme o Curto prazo', desperdicios: ['Estoque', 'Superprodução'],
+    responsavel: 'Ricardo Alves', prazo: null, situacao: 'Pendente', autor_id: 'u-ricardo',
+    foto_url: fotoDeExemplo('Cimento empedrado', '#6B6F5A'), data_resolucao: null,
+  },
+  {
+    id: 'gw5', obra_id: 'o-emlr', data: dia(-12), local: 'Banheiro masculino · Térreo',
+    descricao: 'Azulejo assentado antes da impermeabilização secar; foi arrancado', causa_raiz: 'Equipe não sabia o tempo de cura',
+    acao: 'Placa de "não assentar" com a data de liberação', desperdicios: ['Retrabalho', 'Espera'],
+    responsavel: 'Josué Pereira', prazo: dia(-6), situacao: 'Resolvido', autor_id: 'u-camila',
+    foto_url: fotoDeExemplo('Azulejo arrancado', '#8A7A5A'), data_resolucao: dia(-7),
+  },
+  {
+    id: 'gw6', obra_id: 'o-emlr', data: dia(-2), local: 'Corredor · Térreo',
+    descricao: 'Eletricista vai três vezes ao almoxarifado por turno buscar material', causa_raiz: 'Material não é separado por tarefa',
+    acao: 'Montar kit do dia na véspera', desperdicios: ['Movimentação'],
+    responsavel: 'Camila Duarte', prazo: dia(5), situacao: 'Em andamento', autor_id: 'u-josue',
+    foto_url: null, data_resolucao: null,
+  },
+  {
+    id: 'gw7', obra_id: 'o-emlr', data: dia(-1), local: 'Refeitório',
+    descricao: 'Forro cortado em excesso: sobraram 12 placas inteiras cortadas à toa', causa_raiz: 'Cortaram todas antes de medir o vão final',
+    acao: 'Cortar por ambiente, depois de medir', desperdicios: ['Superprodução'],
+    responsavel: 'Josué Pereira', prazo: dia(7), situacao: 'Pendente', autor_id: 'u-ricardo',
+    foto_url: fotoDeExemplo('Placas cortadas', '#7F7A66'), data_resolucao: null,
+  },
+  {
+    id: 'gw8', obra_id: 'o-apto302', data: dia(-2), local: 'Elevador de serviço',
+    descricao: 'Material sobe em várias viagens porque o elevador só pode ser usado até 11h', causa_raiz: 'Regra do condomínio',
+    acao: 'Juntar as entregas de material num horário só', desperdicios: ['Transporte', 'Espera'],
+    responsavel: 'Josué Pereira', prazo: dia(4), situacao: 'Pendente', autor_id: 'u-josue',
+    foto_url: null, data_resolucao: null,
+  },
 ]

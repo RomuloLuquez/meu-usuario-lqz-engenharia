@@ -9,6 +9,8 @@
 //   - listarObrasPermitidas: a lista de obras do seletor;
 //   - listarFornecedores: cadastro compartilhado, sem obra_id;
 //   - listarCatalogoDeMateriais: cadastro compartilhado, sem obra_id;
+//   - listarEmpresasParaPendencia: só id e nome dos fornecedores, sem obra_id;
+//   - listarModelosFvs: modelos de FVS, cadastro compartilhado, sem obra_id;
 //   - listarUsuarios: cadastro de pessoas;
 //   - comparativoDasObras: a ÚNICA tela que mostra obras lado a lado.
 //
@@ -16,7 +18,7 @@
 // Na Etapa 7 o miolo vira Supabase (USAR_MOCK = false) e nenhuma tela muda.
 // ============================================================
 import * as mock from './mockData.js'
-import { hojeIso, arredondar, centavos } from './formato.js'
+import { hojeIso, arredondar, centavos, momentoLocal } from './formato.js'
 import { falta, situacaoDoPagamento, situacaoDaNota, pagamentoPendente, notaPendente, motivoParaNaoVincular } from './conciliacao.js'
 import { alertaDeDevolucao } from './obras.js'
 import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade, quantidadeNoAlmoxarifado } from './materiais.js'
@@ -31,6 +33,12 @@ import {
   lerNumero, totalDoContrato, medidoDoContrato, percentualMedido, medidoPorInteiro, GLOBAL,
   quantidadeMedidaDoItem, valorDoBoletim, proximoNumeroDoBoletim, motivoDoBoletim, resumoDoBoletim,
 } from './empreiteiros.js'
+import { motivoParaNaoSalvarPendencia, motivoParaNaoMoverPendencia, proximoNumero, anexarObservacao } from './qualidade.js'
+import {
+  motivoParaNaoSalvarModelo, limparGrupos, proximoCodigoDeModelo, errosDaNovaVistoria, motivoParaNaoResponder,
+  motivoParaNaoFinalizar, motivoParaNaoAbrirNC, proximoCodigoDeNC, motivoParaNaoMoverNC, textoDaTimeline, numerarItens, modeloMudou,
+} from './fvs.js'
+import { motivoParaNaoSalvarObservacao, motivoParaNaoMoverObservacao } from './gemba.js'
 
 // Cópia mexível do mock, para salvar durante a sessão (some ao recarregar).
 const banco = structuredClone({
@@ -45,6 +53,9 @@ const banco = structuredClone({
   eap: mock.mockEap, calendarios: mock.mockCalendarios, restricoes: mock.mockRestricoes,
   contratosEmpreiteiro: mock.mockContratosEmpreiteiro, itensContratoEmpreiteiro: mock.mockItensContratoEmpreiteiro,
   boletinsEmpreiteiro: mock.mockBoletinsEmpreiteiro, linhasBoletimEmpreiteiro: mock.mockLinhasBoletimEmpreiteiro,
+  pendencias: mock.mockPendencias,
+  modelosFvs: mock.mockModelosFvs, vistoriasFvs: mock.mockVistoriasFvs, naoConformidades: mock.mockNaoConformidades,
+  observacoesGemba: mock.mockObservacoesGemba,
 })
 
 const ok = (data) => Promise.resolve({ data: structuredClone(data), erro: null })
@@ -683,6 +694,235 @@ export async function resumoDoPainel(semanaInicio) {
     avanco: obra.percentual_avanco,
     conciliacao,
   })
+}
+
+// ── Qualidade: pendências da vistoria rápida (Fase 5) ─────────
+// Gestor e engenheiro de campo. A empresa que corrige vem do cadastro de
+// fornecedores, mas o campo só recebe o NOME (nunca documento nem telefone):
+// no Supabase, uma view só com id e nome, porque o campo não lê `fornecedores`.
+function montarPendencia(p) {
+  return {
+    ...p,
+    empresa_nome: banco.fornecedores.find((f) => f.id === p.empresa_id)?.nome ?? null,
+    vistoriado_por: banco.profiles.find((x) => x.id === p.vistoriado_por_id)?.nome ?? null,
+  }
+}
+
+export function listarPendencias() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(daObra(banco.pendencias).map(montarPendencia))
+}
+
+export const listarEmpresasParaPendencia = () => ok(
+  [...banco.fornecedores].map(({ id, nome }) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome)),
+)
+
+export function criarPendencia(dados, autorId) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const motivo = motivoParaNaoSalvarPendencia(dados)
+  if (motivo) return falha(motivo)
+  if (dados.empresa_id && !banco.fornecedores.some((f) => f.id === dados.empresa_id)) return falha('Empresa não está no cadastro.')
+  const p = {
+    id: novoId('pq'), obra_id: obraAtualId, numero: proximoNumero(daObra(banco.pendencias)),
+    descricao: dados.descricao.trim(), local: dados.local.trim(), pavimento: dados.pavimento?.trim() || null,
+    empresa_id: dados.empresa_id || null, prazo: dados.prazo, responsavel: dados.responsavel.trim(),
+    data_vistoria: dados.data_vistoria, vistoriado_por_id: autorId ?? null, situacao: 'Pendente',
+    foto_url: dados.foto_url || null, foto_evidencia_url: null, data_resolucao: null,
+    observacoes: anexarObservacao('', dados.observacao, new Date()),
+  }
+  banco.pendencias.push(p)
+  return ok(montarPendencia(p))
+}
+
+// Pendente → Em andamento → Resolvido. Resolver guarda a foto da correção e a data.
+export function moverPendencia(id, para, dados = {}) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const p = daObra(banco.pendencias).find((x) => x.id === id)
+  const motivo = motivoParaNaoMoverPendencia(p, para, dados)
+  if (motivo) return falha(motivo)
+  p.situacao = para
+  if (para === 'Resolvido') Object.assign(p, { foto_evidencia_url: dados.foto_evidencia_url, data_resolucao: hojeIso() })
+  return ok(montarPendencia(p))
+}
+
+// Nota nova entra em cima do histórico, com data e hora.
+export function anotarPendencia(id, texto) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const p = daObra(banco.pendencias).find((x) => x.id === id)
+  if (!p) return falha('Pendência não encontrada nesta obra.')
+  if (!texto?.trim()) return falha('Escreva a observação.')
+  p.observacoes = anexarObservacao(p.observacoes, texto, new Date())
+  return ok(montarPendencia(p))
+}
+
+// Só o gestor (a tela esconde o botão; no Supabase, a RLS recusa).
+export function excluirPendencia(id) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const i = banco.pendencias.findIndex((x) => x.id === id && x.obra_id === obraAtualId)
+  if (i < 0) return falha('Pendência não encontrada nesta obra.')
+  banco.pendencias.splice(i, 1)
+  return ok(true)
+}
+
+// ── Qualidade: FVS (Fase 5) ───────────────────────────────────
+// Modelos: cadastro compartilhado (sem obra_id); só o gestor cria e edita.
+// Vistorias e não conformidades: lançamento, com obra_id.
+const nomeDe = (id) => banco.profiles.find((x) => x.id === id)?.nome ?? null
+
+export const listarModelosFvs = () => ok([...banco.modelosFvs].sort((a, b) => a.codigo.localeCompare(b.codigo)))
+
+// Sem `id`: cria com o próximo código. Com `id`: edita e sobe a versão.
+// Item novo (sem id ou com id provisório da tela) ganha id definitivo aqui.
+export function salvarModeloFvs(dados) {
+  const motivo = motivoParaNaoSalvarModelo(dados)
+  if (motivo) return falha(motivo)
+  const grupos = limparGrupos(dados.grupos).map((g) => ({
+    ...g, itens: g.itens.map((i) => ({ id: i.id && !i.id.startsWith('novo-') ? i.id : novoId('fi'), titulo: i.titulo })),
+  }))
+  if (dados.id) {
+    const m = banco.modelosFvs.find((x) => x.id === dados.id)
+    if (!m) return falha('Modelo não encontrado.')
+    if (!modeloMudou(m, { ...dados, grupos })) return ok(m)
+    Object.assign(m, { nome: dados.nome.trim(), categoria: dados.categoria, grupos, versao: m.versao + 1 })
+    return ok(m)
+  }
+  const m = { id: novoId('fvs'), codigo: proximoCodigoDeModelo(banco.modelosFvs), nome: dados.nome.trim(), categoria: dados.categoria, versao: 1, grupos }
+  banco.modelosFvs.push(m)
+  return ok(m)
+}
+
+const montarVistoria = (v) => ({ ...v, inspetor: nomeDe(v.inspetor_id) })
+
+export function listarVistoriasFvs() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(daObra(banco.vistoriasFvs).map(montarVistoria).sort((a, b) => b.data.localeCompare(a.data)))
+}
+
+export function criarVistoriaFvs(dados, autorId) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const motivo = Object.values(errosDaNovaVistoria(dados))[0]
+  if (motivo) return falha(motivo)
+  const m = banco.modelosFvs.find((x) => x.id === dados.modelo_id)
+  if (!m) return falha('Modelo de FVS não encontrado.')
+  const v = {
+    id: novoId('vf'), obra_id: obraAtualId, modelo_id: m.id, modelo_codigo: m.codigo, modelo_nome: m.nome, modelo_versao: m.versao,
+    ambiente: dados.ambiente.trim(), data: dados.data, inspetor_id: autorId ?? null, situacao: 'Em andamento', data_conclusao: null,
+    grupos: structuredClone(m.grupos), respostas: {},
+  }
+  banco.vistoriasFvs.push(v)
+  return ok(montarVistoria(v))
+}
+
+const vistoriaDaObra = (id) => daObra(banco.vistoriasFvs).find((x) => x.id === id)
+const ncsDaVistoria = (id) => daObra(banco.naoConformidades).filter((n) => n.vistoria_id === id)
+
+// OK ou N.A. NC entra só por registrarNaoConformidade (com a descrição).
+export function responderItemFvs(vistoriaId, itemId, resposta) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const v = vistoriaDaObra(vistoriaId)
+  const motivo = motivoParaNaoResponder(v, itemId, resposta, ncsDaVistoria(vistoriaId))
+  if (motivo) return falha(motivo)
+  v.respostas = { ...v.respostas, [itemId]: resposta }
+  return ok(montarVistoria(v))
+}
+
+// Marca o item como NC e abre a não conformidade, juntos (no Supabase, uma função só).
+export function registrarNaoConformidade(vistoriaId, itemId, dados, autorId) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const v = vistoriaDaObra(vistoriaId)
+  if (!v) return falha('Vistoria não encontrada nesta obra.')
+  if (v.situacao === 'Concluída') return falha('Vistoria concluída: não muda mais.')
+  const item = numerarItens(v.grupos).find((i) => i.id === itemId)
+  if (!item) return falha('Item não pertence a esta vistoria.')
+  if (ncsDaVistoria(vistoriaId).some((n) => n.item_id === itemId)) return falha('Este item já tem uma não conformidade.')
+  const motivo = motivoParaNaoAbrirNC(dados)
+  if (motivo) return falha(motivo)
+  const agora = momentoLocal(new Date())
+  const nc = {
+    id: novoId('nc'), obra_id: obraAtualId, codigo: proximoCodigoDeNC(daObra(banco.naoConformidades)),
+    vistoria_id: v.id, item_id: itemId, titulo: item.titulo, descricao: dados.descricao.trim(),
+    solucao: dados.solucao?.trim() || null, severidade: dados.severidade, responsavel: dados.responsavel.trim(),
+    fotos: dados.fotos ?? [], situacao: 'Aberta', data_abertura: agora.slice(0, 10), data_fechamento: null,
+    timeline: [{ situacao: 'Aberta', texto: `Aberta na vistoria ${v.modelo_codigo}`, por: nomeDe(autorId), quando: agora }],
+  }
+  banco.naoConformidades.push(nc)
+  v.respostas = { ...v.respostas, [itemId]: 'NC' }
+  return ok({ vistoria: montarVistoria(v), nc: montarNC(nc) })
+}
+
+export function finalizarVistoriaFvs(id) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const v = vistoriaDaObra(id)
+  const motivo = motivoParaNaoFinalizar(v)
+  if (motivo) return falha(motivo)
+  Object.assign(v, { situacao: 'Concluída', data_conclusao: hojeIso() })
+  return ok(montarVistoria(v))
+}
+
+function montarNC(n) {
+  const v = banco.vistoriasFvs.find((x) => x.id === n.vistoria_id)
+  return { ...n, ambiente: v?.ambiente ?? null, modelo_codigo: v?.modelo_codigo ?? null, modelo_nome: v?.modelo_nome ?? null }
+}
+
+export function listarNaoConformidades() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(daObra(banco.naoConformidades).map(montarNC))
+}
+
+// Aberta → Encaminhada → Corrigida → Fechada (ou Reprovar: volta para Encaminhada).
+export function moverNaoConformidade(id, para, dados = {}, autorId) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const n = daObra(banco.naoConformidades).find((x) => x.id === id)
+  const motivo = motivoParaNaoMoverNC(n, para, dados)
+  if (motivo) return falha(motivo)
+  const agora = momentoLocal(new Date())
+  n.timeline = [...n.timeline, { situacao: para, texto: textoDaTimeline(n, para, dados), por: nomeDe(autorId), quando: agora }]
+  n.situacao = para
+  n.data_fechamento = para === 'Fechada' ? agora.slice(0, 10) : null
+  return ok(montarNC(n))
+}
+
+// ── Qualidade: Gemba Walk (Fase 5) ────────────────────────────
+// Observações de desperdício, com obra_id. Gestor e engenheiro de campo.
+const montarObservacao = (o) => ({ ...o, observado_por: nomeDe(o.autor_id) })
+
+export function listarObservacoesGemba() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  return ok(daObra(banco.observacoesGemba).map(montarObservacao))
+}
+
+export function criarObservacaoGemba(dados, autorId) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const motivo = motivoParaNaoSalvarObservacao(dados)
+  if (motivo) return falha(motivo)
+  const o = {
+    id: novoId('gw'), obra_id: obraAtualId, data: dados.data, local: dados.local.trim(), descricao: dados.descricao.trim(),
+    causa_raiz: dados.causa_raiz?.trim() || null, acao: dados.acao?.trim() || null,
+    desperdicios: [...new Set(dados.desperdicios)], responsavel: dados.responsavel.trim(), prazo: dados.prazo || null,
+    situacao: 'Pendente', autor_id: autorId ?? null, foto_url: dados.foto_url || null, data_resolucao: null,
+  }
+  banco.observacoesGemba.push(o)
+  return ok(montarObservacao(o))
+}
+
+// Vai e volta entre as colunas. Resolvido guarda a data; sair de Resolvido apaga.
+export function moverObservacaoGemba(id, para) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const o = daObra(banco.observacoesGemba).find((x) => x.id === id)
+  const motivo = motivoParaNaoMoverObservacao(o, para)
+  if (motivo) return falha(motivo)
+  o.situacao = para
+  o.data_resolucao = para === 'Resolvido' ? hojeIso() : null
+  return ok(montarObservacao(o))
+}
+
+// Só o gestor (a tela esconde o botão; no Supabase, a RLS recusa).
+export function excluirObservacaoGemba(id) {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const i = banco.observacoesGemba.findIndex((x) => x.id === id && x.obra_id === obraAtualId)
+  if (i < 0) return falha('Observação não encontrada nesta obra.')
+  banco.observacoesGemba.splice(i, 1)
+  return ok(true)
 }
 
 // ── Cadastros compartilhados ──────────────────────────────────

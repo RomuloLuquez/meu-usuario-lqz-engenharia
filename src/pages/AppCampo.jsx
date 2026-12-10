@@ -1,8 +1,11 @@
 // Casca do Engenheiro de Campo: só as obras dele, e NENHUM valor em reais
 // nem contrato em tela nenhuma (critério de aceite do PRD).
+import { lazy, Suspense } from 'react'
 import { ObraProvider, useObra } from '../lib/ObraContext'
 import { Casca, Carregando, Vazio, Atalhos, Cabecalho, EmConstrucao, useAviso } from '../components'
 import { useRota } from './useRota'
+// Qualidade chega num pacote à parte, só quando é aberta: o app inicial fica leve.
+const Qualidade = lazy(() => import('../screens/qualidade').then((m) => ({ default: m.Qualidade })))
 import { DiarioDeHoje } from '../screens/diario-hoje'
 import { Diarios, Dia } from '../screens/diarios'
 import { Planejamento } from '../screens/planejamento'
@@ -19,10 +22,12 @@ const MENU_LATERAL = [{ itens: [
   { tela: 'diario-hoje', rotulo: 'Diário de hoje', icone: 'hoje' },
   { tela: 'planejamento', rotulo: 'Planejamento', icone: 'semana' },
   { tela: 'equipamentos', rotulo: 'Equipamentos', icone: 'equip' },
+  { tela: 'qualidade', rotulo: 'Qualidade', icone: 'qualidade' },
   { tela: 'diarios', rotulo: 'Diários anteriores', icone: 'diario' },
   { tela: 'perfil', rotulo: 'Meu perfil', icone: 'perfil' },
 ] }]
 const ATALHOS_MAIS = [
+  { tela: 'qualidade', rotulo: 'Qualidade', texto: 'Pendências da vistoria, FVS e Gemba Walk', icone: 'qualidade' },
   { tela: 'diarios', rotulo: 'Diários anteriores', texto: 'Os dias já lançados', icone: 'diario' },
   { tela: 'perfil', rotulo: 'Meu perfil', texto: 'Senha e saída', icone: 'perfil' },
 ]
@@ -30,7 +35,7 @@ const PAIS = { dia: 'diarios' }
 const ACENDE = {
   'diario-hoje': ['diario-hoje', 'diario-hoje'], planejamento: ['planejamento', 'planejamento'],
   equipamentos: ['equipamentos', 'equipamentos'], diarios: ['diarios', 'mais'], dia: ['diarios', 'mais'],
-  perfil: ['perfil', 'mais'], mais: ['', 'mais'],
+  qualidade: ['qualidade', 'mais'], perfil: ['perfil', 'mais'], mais: ['', 'mais'],
 }
 
 export default function AppCampo({ perfil, onSair }) {
@@ -53,6 +58,7 @@ function Shell({ perfil, onSair }) {
       case 'diario-hoje': corpo = <DiarioDeHoje {...p} />; break
       case 'planejamento': corpo = <Planejamento {...p} params={params} />; break
       case 'equipamentos': corpo = <Equipamentos {...p} />; break
+      case 'qualidade': corpo = <Suspense fallback={<Carregando />}><Qualidade {...p} /></Suspense>; break
       case 'diarios': corpo = <Diarios {...p} />; break
       case 'dia': corpo = <Dia {...p} params={params} />; break
       case 'perfil': corpo = <MeuPerfil {...p} onSair={onSair} />; break

@@ -30,6 +30,7 @@ const P = {
   diario: <><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11" /></>,
   material: <><rect x="8" y="5" width="8" height="5" rx="1" /><rect x="3" y="12" width="8" height="5" rx="1" /><rect x="13" y="12" width="8" height="5" rx="1" /><path d="M3 20h18" /></>,
   ferramenta:<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z" />,
+  qualidade: <><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>,
   sair: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
   trocar: <path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7" />,
 }

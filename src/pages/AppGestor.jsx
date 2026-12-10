@@ -1,7 +1,10 @@
 // Casca do Gestor: vê tudo, de todas as obras — uma obra por vez.
+import { lazy, Suspense } from 'react'
 import { ObraProvider, useObra } from '../lib/ObraContext'
 import { Casca, Carregando, Vazio, EmConstrucao, Atalhos, Cabecalho, useAviso } from '../components'
 import { useRota } from './useRota'
+// Qualidade chega num pacote à parte, só quando é aberta: o app inicial fica leve.
+const Qualidade = lazy(() => import('../screens/qualidade').then((m) => ({ default: m.Qualidade })))
 import { Painel } from '../screens/painel'
 import { Conciliacao } from '../screens/conciliacao'
 import { NovoPagamento } from '../screens/novo-pagamento'
@@ -35,6 +38,7 @@ const MENU_LATERAL = [
     { tela: 'planejamento', rotulo: 'Planejamento', icone: 'semana' },
     { tela: 'equipamentos', rotulo: 'Equipamentos', icone: 'equip' },
     { tela: 'materiais', rotulo: 'Materiais', icone: 'material' },
+    { tela: 'qualidade', rotulo: 'Qualidade', icone: 'qualidade' },
   ] },
   { grupo: 'Financeiro', itens: [
     { tela: 'pagamentos', rotulo: 'Pagamentos', icone: 'pagamento' },
@@ -62,6 +66,7 @@ const ATALHOS_CAMPO = [
   { tela: 'planejamento', rotulo: 'Planejamento', texto: 'EAP, cronograma e semana', icone: 'semana' },
   { tela: 'equipamentos', rotulo: 'Equipamentos', texto: 'O que está na obra', icone: 'equip' },
   { tela: 'materiais', rotulo: 'Materiais', texto: 'Pedidos, do pedido à frente de serviço', icone: 'material' },
+  { tela: 'qualidade', rotulo: 'Qualidade', texto: 'Pendências, FVS e Gemba Walk', icone: 'qualidade' },
 ]
 const ATALHOS_MAIS = [
   { tela: 'pagamentos', rotulo: 'Pagamentos', texto: 'Comprovantes lançados', icone: 'pagamento' },
@@ -83,6 +88,7 @@ const ACENDE = {
   obras: ['obras', 'obras'], obra: ['obras', 'obras'], servicos: ['obras', 'obras'], medicao: ['obras', 'obras'],
   campo: ['', 'campo'], 'diario-hoje': ['diarios', 'campo'], diarios: ['diarios', 'campo'], dia: ['diarios', 'campo'],
   planejamento: ['planejamento', 'campo'], equipamentos: ['equipamentos', 'campo'], materiais: ['materiais', 'campo'],
+  qualidade: ['qualidade', 'campo'],
   pagamentos: ['pagamentos', 'mais'], pagamento: ['pagamentos', 'mais'], notas: ['notas', 'mais'], nota: ['notas', 'mais'],
   empreiteiros: ['empreiteiros', 'mais'], empreiteiro: ['empreiteiros', 'mais'], fornecedores: ['fornecedores', 'mais'], comparativo: ['comparativo', 'mais'], usuarios: ['usuarios', 'mais'],
   perfil: ['perfil', 'mais'], mais: ['', 'mais'],
@@ -122,6 +128,7 @@ function Shell({ perfil, onSair }) {
       case 'planejamento': corpo = <Planejamento {...p} params={params} />; break
       case 'equipamentos': corpo = <Equipamentos {...p} />; break
       case 'materiais': corpo = <Materiais {...p} />; break
+      case 'qualidade': corpo = <Suspense fallback={<Carregando />}><Qualidade {...p} /></Suspense>; break
       case 'empreiteiros': corpo = <Empreiteiros {...p} />; break
       case 'empreiteiro': corpo = <FichaEmpreiteiro {...p} params={params} />; break
       case 'servicos': corpo = <Servicos {...p} />; break

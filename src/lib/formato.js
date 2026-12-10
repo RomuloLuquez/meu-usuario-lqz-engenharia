@@ -69,3 +69,13 @@ export function mesDeReferencia(anoMes) {
   const [a, m] = anoMes.split('-').map(Number)
   return `${MESES[m - 1]}/${a}`
 }
+
+// Momento na hora LOCAL, como texto 'AAAA-MM-DDTHH:MM' (nunca toISOString, que vira UTC).
+export const momentoLocal = (d) => `${paraIso(d)}T${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`
+
+// 'AAAA-MM-DDTHH:MM' -> '24/05 14:18'
+export function dataHoraCurta(momento) {
+  if (!momento) return '—'
+  const [data, hora] = momento.split('T')
+  return `${dataCurta(data)} ${hora ?? ''}`.trim()
+}

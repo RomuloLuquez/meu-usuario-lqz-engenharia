@@ -1,7 +1,7 @@
 # Plano do Projeto — LQZ Engenharia
 
 > Fonte da verdade deste projeto. Quando mudar de ideia, mude aqui primeiro.
-> Última atualização: 06/12/2026
+> Última atualização: 08/12/2026
 >
 > **Como este plano foi feito:** você pediu o plano inteiro proposto de uma vez, para corrigir depois.
 > O que veio de você está marcado com **(você)**; o resto é **proposta da IA**, esperando a sua correção.
@@ -180,6 +180,46 @@ Não é inventário item a item: cada cartão é **um pedido** de material (ex.:
   - **Crítico** é saldo no mínimo ou abaixo; contador "Insumos críticos" no topo; filtro "Só críticos".
     Tocar no material abre o histórico de entradas e saídas.
 
+### Qualidade (Gestor e engenheiro de campo) — Fase 5, acrescentada em 08/12/2026
+Uma tela com três abas, na obra escolhida, sem nenhum valor em reais; o cliente não vê. Vem do modelo do
+curso, adaptado a este app. Construída em quatro etapas: Pendências → FVS → Gemba Walk → Relatório.
+- **Pendências (vistoria rápida, pronta):** cada problema visto na obra vira uma pendência numerada por
+  obra (#1, #2...), com foto, descrição, local, pavimento, empresa que corrige (do cadastro de
+  fornecedores; o campo vê só o nome), responsável que acompanha (texto livre), prazo, data da vistoria
+  e quem vistoriou. Fluxo por botões: Pendente → "Colocar em andamento" → "Resolver"; resolver
+  **exige a foto da correção** e guarda a data. Observações acumulam com carimbo [DD/MM/AAAA HH:MM], a
+  mais nova em cima. **Vencida** = prazo passou e não está resolvida. No topo: Total, Pendentes, Em
+  andamento, Resolvidos e "Pendentes por responsável". Filtros: situação, responsável, prazo (Todos,
+  Atrasados, Hoje, Esta semana) e busca. Só o gestor exclui (com confirmação).
+- **FVS (Ficha de Verificação de Serviço, pronta):** três partes.
+  - **Modelos:** o checklist de cada serviço (FVS-01, FVS-02...), com categoria, versão e grupos
+    (Pré-execução, Execução, Proteção e acabamento) de itens. Só o gestor cria e edita; editar cria
+    versão nova, e as vistorias já feitas guardam a cópia da versão em que foram feitas. Os modelos
+    **valem para todas as obras** (cadastro compartilhado, como o catálogo de materiais; decisão
+    de 08/12/2026, você).
+  - **Vistorias:** escolhe o modelo e o ambiente; cada item (1.1, 1.2, 2.1...) recebe OK, NC ou N.A.
+    Barra de progresso (verde OK, vermelho NC, cinza N.A.), "X de Y itens verificados" e
+    **% de conformidade = OK ÷ (OK + NC)**, arredondado (N.A. fica fora da conta). Marcar NC abre o
+    painel da não conformidade. "Finalizar vistoria" só com todos os itens respondidos; concluída fica
+    só para leitura, com selo "✓ Concluída".
+  - **Não conformidades:** NC-001, NC-002... por obra, com fotos, problema, solução, severidade (Baixa,
+    Média, Alta), responsável, dias em aberto e linha do tempo (quem fez e quando). Fluxo: Aberta →
+    Encaminhada → Corrigida → Fechada, ou Reprovar (com motivo) volta para Encaminhada. Aprovar e
+    reprovar é só do gestor. Item com NC não volta para OK pela vistoria: trata-se pela NC.
+  - No topo da aba: % conforme geral (soma de todos os itens, não média das vistorias), NCs abertas,
+    vistorias concluídas e em andamento.
+- **Gemba Walk (caça aos desperdícios, pronto):** cada observação tem local, o que foi visto, causa
+  raiz, o que será feito, um ou mais dos **7 desperdícios** (Retrabalho, Espera, Transporte,
+  Movimentação, Estoque, Superprodução, Processo desnecessário), responsável, prazo (opcional) e foto.
+  - Quadro de três colunas (Pendente · Em andamento · Resolvido), movido por botão ou pela lista
+    "Mover para", sem arrastar; dá para voltar de coluna (uma ação pode emperrar). No celular as
+    colunas empilham.
+  - No topo, o **ranking de desperdícios** (quantas observações têm cada tipo, do maior para o menor):
+    mostra onde a obra mais perde. Tocar num tipo filtra o quadro.
+  - Filtros: tipo, prazo (Vencidos, Hoje, Esta semana, Sem prazo) e busca.
+  - Só o gestor exclui (com confirmação).
+- **Relatório imprimível**: próxima etapa.
+
 ## Unidade principal
 
 **obra** — vai existir mais de uma? **sim** (você toca 12 ao mesmo tempo — você). Alguém trabalha em
@@ -209,6 +249,7 @@ mais de uma ao mesmo tempo? **sim** — você em todas; o engenheiro de campo po
 | Preço dos serviços e medição | vê, cria, edita | **não vê** | **não vê** |
 | Planejamento da semana | vê, cria, edita | **vê, cria, marca como feito** | não vê |
 | Materiais (pedidos e estoque) | vê, cria, move | **não vê (por enquanto)** `[confirmar]` | não vê |
+| Qualidade (pendências, FVS, Gemba) | vê, cria, move, exclui | **vê, cria, move** (sem excluir) | não vê |
 | % de avanço da obra | vê | vê | **vê** |
 | Apagar qualquer registro | **só o gestor** | não | não |
 | Gerenciar usuários e equipes | **só o gestor** | não | não |
@@ -360,6 +401,11 @@ não entra duas vezes; um diário por obra por dia; uma medição por obra por m
 **Fase 4 (07/12/2026):** `materiais` (catálogo, compartilhado entre as obras, como `fornecedores`),
 `pedidos` e `pedido_historico` (com `obra_id`); depois, para o estoque, `insumos` e `movimentos`
 (com `obra_id`). Mais 5 tabelas.
+
+**Fase 5 (08/12/2026):** `pendencias`, `fvs_vistorias` e `nao_conformidades` (com `obra_id`) e
+`fvs_modelos` (cadastro compartilhado, sem `obra_id`, decisão de 08/12/2026); e `gemba_observacoes`
+(com `obra_id`; os tipos de desperdício numa lista de texto com CHECK dos 7).
+O campo lê a empresa da pendência por uma view só com id e nome dos fornecedores.
 
 **Isto passa bastante do teto de 7 tabelas da v1.** A IA recomenda manter, porque cada módulo foi uma
 dor que você citou, mas construir **em fases** (financeiro → campo → medição), com cada fase no ar antes

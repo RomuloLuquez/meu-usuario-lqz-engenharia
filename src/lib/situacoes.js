@@ -23,6 +23,18 @@ export const PRIORIDADES_PEDIDO = ['Normal', 'Crítico']
 export const CATEGORIAS_MATERIAL = ['Grosso', 'Acabamento', 'Instalações']
 export const TIPOS_MOVIMENTO = ['Entrada', 'Saída']
 export const ORIGENS_MOVIMENTO = ['Pedido', 'Manual']
+// Qualidade (Fase 5): pendências da vistoria rápida.
+export const SITUACOES_PENDENCIA = ['Pendente', 'Em andamento', 'Resolvido']
+// Qualidade (Fase 5): FVS — fichas de verificação de serviço e não conformidades.
+export const CATEGORIAS_FVS = ['Impermeabilização', 'Estrutura', 'Instalações', 'Acabamento']
+export const GRUPOS_FVS = ['Pré-execução', 'Execução', 'Proteção e acabamento']
+export const RESPOSTAS_FVS = ['OK', 'NC', 'N.A.']
+export const SITUACOES_VISTORIA_FVS = ['Em andamento', 'Concluída']
+export const SEVERIDADES_NC = ['Baixa', 'Média', 'Alta']
+export const SITUACOES_NC = ['Aberta', 'Encaminhada', 'Corrigida', 'Fechada']
+// Qualidade (Fase 5): Gemba Walk — observações de desperdício (os 7 tipos do Lean, texto exato).
+export const SITUACOES_GEMBA = ['Pendente', 'Em andamento', 'Resolvido']
+export const TIPOS_DESPERDICIO = ['Retrabalho', 'Espera', 'Transporte', 'Movimentação', 'Estoque', 'Superprodução', 'Processo desnecessário']
 export const PERFIS =['Gestor', 'Engenheiro de Campo', 'Cliente', 'Pendente']
 export const PAPEIS_NA_OBRA = ['Engenheiro de Campo', 'Cliente']
 
@@ -37,6 +49,11 @@ const CORES = {
   medicao: { Rascunho: 'neutra', Enviada: 'aten', Aprovada: 'ok' },
   contrato_empreiteiro: { 'Em Elaboração': 'neutra', 'Enviado p/ Aprovação': 'aten', 'Aprovado / Ativo': 'ok', 'Concluído': 'neutra' },
   // O app não tem azul: material grosso usa o musgo claro (info).
+  pendencia: { Pendente: 'crit', 'Em andamento': 'aten', Resolvido: 'ok' },
+  vistoria_fvs: { 'Em andamento': 'aten', 'Concluída': 'ok' },
+  severidade_nc: { Baixa: 'neutra', 'Média': 'aten', Alta: 'crit' },
+  nc: { Aberta: 'crit', Encaminhada: 'aten', Corrigida: 'info', Fechada: 'ok' },
+  gemba: { Pendente: 'crit', 'Em andamento': 'aten', Resolvido: 'ok' },
   categoria_material: { Grosso: 'info', Acabamento: 'ok', 'Instalações': 'ok' },
 }
 

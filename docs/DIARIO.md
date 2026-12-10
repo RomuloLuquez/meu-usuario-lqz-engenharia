@@ -54,3 +54,29 @@ Uma linha por item aprovado na página "Testes do LQZ Engenharia": data, o que m
 - 08/12/2026 · Empreiteiros · Etapa 2: boletim nº 3 salvo uma vez só, atualiza a ficha e o quadro; com 100% vai para Concluído.
 - 08/12/2026 · Empreiteiros · Etapa 2: Global por % ou R$; recusa boletim vazio e data no futuro.
 - 08/12/2026 · Empreiteiros · Etapa 2: trocar de obra na ficha volta ao quadro da outra; ficha vazia convida; no celular itens viram cartões.
+
+## Rodada 7 · Qualidade: Pendências e FVS · 09/12/2026
+
+- 09/12/2026 · Qualidade · Pendências: números (6/3/2/1), #1 com selo VENCIDO primeiro e resolvida cinza por último.
+- 09/12/2026 · Qualidade · Pendências: filtro Atrasados e filtro por responsável (Camila), com "Limpar filtros".
+- 09/12/2026 · Qualidade · Pendências: nova pendência avisa os 3 campos obrigatórios; vistoria hoje e prazo +7 dias.
+- 09/12/2026 · Qualidade · Pendências: nova pendência com foto vira o cartão #7.
+- 09/12/2026 · Qualidade · Pendências: resolver recusado sem foto da correção; com foto vai para Resolvido.
+- 09/12/2026 · Qualidade · Pendências: observação entra no topo com data e hora.
+- 09/12/2026 · Qualidade · Pendências: excluir pede confirmação e só o gestor vê o botão.
+- 09/12/2026 · Qualidade · Pendências: trocar para APTO302 mostra só o cartão dela e zera o filtro.
+- 09/12/2026 · Qualidade · FVS: números da EMLR batem (71%, 3 NCs, 1 concluída, 1 em andamento; 60% e 78%).
+- 09/12/2026 · Qualidade · FVS: marcar NC exige os campos, abre a NC-005 e trava o item.
+- 09/12/2026 · Qualidade · FVS: finalizar só com tudo respondido; concluída fica travada.
+- 09/12/2026 · Qualidade · FVS: reprovar recusa sem motivo; aprovar fecha; linha do tempo com nome e hora.
+- 09/12/2026 · Qualidade · FVS: engenheiro de campo não aprova correção, não edita modelo e não vê R$.
+- 09/12/2026 · Qualidade · FVS: criar modelo (FVS-03), editar sobe versão, salvar sem mudança não sobe.
+- 09/12/2026 · Qualidade · FVS: APTO302 vazia com convite, usando os mesmos modelos.
+- 10/12/2026 · Qualidade · Gemba Walk: ranking dos 7 tipos e quadro da EMLR (4/2/1), betoneira vencida em vermelho.
+- 10/12/2026 · Qualidade · Gemba Walk: filtros por tipo, sem prazo e busca ("Mostrando 2 de 7").
+- 10/12/2026 · Qualidade · Gemba Walk: nova observação avisa os 4 obrigatórios e recusa prazo antes da data.
+- 10/12/2026 · Qualidade · Gemba Walk: observação com dois tipos, sem duplicar no clique duplo.
+- 10/12/2026 · Qualidade · Gemba Walk: mover de coluna pela lista e pelo detalhe; data de resolução entra e sai.
+- 10/12/2026 · Qualidade · Gemba Walk: excluir pede confirmação; engenheiro de campo não exclui nem vê R$.
+- 10/12/2026 · Qualidade · Gemba Walk: APTO302 mostra só a observação dela e zera o filtro.
+- 10/12/2026 · Qualidade · Gemba Walk: no celular as colunas empilham sem rolar para o lado.

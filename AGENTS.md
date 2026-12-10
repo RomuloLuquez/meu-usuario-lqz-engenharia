@@ -17,7 +17,8 @@ A pessoa toca várias obras ao mesmo tempo e os dados nunca podem se misturar.
    qualquer tabela nova.
    Exceções conscientes, que são cadastro e não lançamento: `fornecedores`
    (compartilhado entre as obras, decisão de 06/12/2026), `materiais` (o catálogo de
-   materiais, compartilhado entre as obras, decisão de 07/12/2026), `profiles`, e
+   materiais, compartilhado entre as obras, decisão de 07/12/2026), `fvs_modelos` (os modelos
+   de FVS da Qualidade, compartilhados entre as obras, decisão de 08/12/2026), `profiles`, e
    `equipamentos.obra_id`, que pode ficar vazio quando o equipamento está "No depósito".
 2. **Todo módulo novo filtra por `obra_id`.** Quem filtra é `src/lib/dados.js`: a obra
    escolhida fica guardada lá (`definirObraAtual`) e as funções de lançamento usam

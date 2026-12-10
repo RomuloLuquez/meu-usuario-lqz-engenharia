@@ -40,8 +40,8 @@ cliente usam **no celular** (o engenheiro de campo, no canteiro).
 
 ```
 Login
-├── Gestor: Painel do dia · Conciliação · Obras · Comparativo das obras · Campo (Diário, Equipamentos, Semana) · Mais (Pagamentos, Notas fiscais, Fornecedores, Usuários, Meu perfil)
-├── Engenheiro de Campo: Diário de hoje · Semana · Equipamentos · Mais (Diários anteriores, Meu perfil)
+├── Gestor: Painel do dia · Conciliação · Obras · Comparativo das obras · Campo (Diário, Planejamento, Equipamentos, Materiais, Qualidade) · Mais (Pagamentos, Notas fiscais, Fornecedores, Usuários, Meu perfil)
+├── Engenheiro de Campo: Diário de hoje · Planejamento · Equipamentos · Mais (Qualidade, Diários anteriores, Meu perfil)
 ├── Cliente: Minha obra · Fotos · Meu perfil
 └── Pendente: aviso "Conta aguardando liberação do gestor"
 ```
@@ -70,6 +70,15 @@ Login
 | Tipo do movimento de estoque (Fase 4) | Entrada, Saída |
 | Origem do movimento de estoque (Fase 4) | Pedido, Manual |
 | Tipo da restrição (Planejamento) | Material, Mão de Obra, Método, Equipamento, Projeto, Segurança, Logística |
+| Situação da pendência (Qualidade) | Pendente, Em andamento, Resolvido |
+| Categoria do modelo de FVS | Impermeabilização, Estrutura, Instalações, Acabamento |
+| Grupo do modelo de FVS (sugestão) | Pré-execução, Execução, Proteção e acabamento |
+| Resposta do item de FVS | OK, NC, N.A. |
+| Situação da vistoria de FVS | Em andamento, Concluída |
+| Severidade da não conformidade | Baixa, Média, Alta |
+| Tipo de desperdício (Gemba Walk) | Retrabalho, Espera, Transporte, Movimentação, Estoque, Superprodução, Processo desnecessário |
+| Situação da observação de Gemba | Pendente, Em andamento, Resolvido |
+| Situação da não conformidade | Aberta, Encaminhada, Corrigida, Fechada |
 
 Etiquetas coloridas: **verde** = Conciliado, Paga, Aprovada, Em andamento (obra), Concluída (atividade),
 Em uso · **amarelo** = Parcial, Enviada, Paralisada, Parado, Em andamento (atividade), Planejada ·
@@ -446,6 +455,71 @@ previsto, fim previsto, **% realizado**, e uma barra comparando o realizado com 
 **Estado vazio**
 "Nenhuma atividade planejada para esta semana." / "Esta obra ainda não tem cronograma. O gestor cadastra
 os serviços em Obras → Medição → Serviços da obra."
+
+---
+
+## Tela: Qualidade (Fase 5, 08/12/2026)
+
+**Quem acessa:** Gestor (Campo → Qualidade) e Engenheiro de Campo (Mais → Qualidade), na obra
+escolhida. Sem nenhum valor em reais. O Cliente não vê.
+
+Abas no topo: **Pendências · FVS · Gemba Walk**, mais o botão **Relatório** (etapa 4). O módulo
+carrega num pacote à parte, só quando é aberto.
+
+**Aba Pendências (pronta)**
+- Topo: quatro números com borda esquerda colorida (Total, Pendentes em vermelho, Em andamento em
+  laranja, Resolvidos em verde; tocar filtra) e "Pendentes por responsável" (só o que está em aberto,
+  maior primeiro, rola para o lado no celular; tocar filtra).
+- Filtros: busca (texto, local, pavimento, empresa, nº), situação, responsável e prazo (Todos,
+  Atrasados, Hoje, Esta semana = segunda a domingo).
+- Grade de cartões (1 coluna no celular, 2 no tablet, 3 no computador): #nº e situação, foto grande,
+  descrição em até 2 linhas, local, responsável e prazo. Selo **VENCIDO** quando o prazo passou e não
+  está resolvida. Resolvida fica cinza e mais apagada, no fim da lista. Ordem: vencidas, depois pelo
+  prazo.
+- Nova pendência: botão redondo da câmera (celular) ou "Nova pendência" (computador). Campos: foto
+  (abre a câmera), o que está errado*, local*, pavimento, empresa que corrige (cadastro de
+  fornecedores ou "Equipe própria"), responsável* (com sugestões dos nomes já usados), data da
+  vistoria* (nasce hoje), prazo* (nasce hoje + 7 dias; não pode ser antes da vistoria), observação.
+  Vistoriado por = quem está logado.
+- Detalhe (folha): dados, foto, botão do próximo passo ("Colocar em andamento", "Resolver"), foto da
+  correção obrigatória para resolver, "Anotar com data e hora" e o histórico de observações. Só o
+  gestor vê **Excluir**, com confirmação.
+- Vazio: "Nenhuma pendência nesta obra" com o botão "Registrar a primeira pendência".
+- Foto: por enquanto só a prévia local (some ao recarregar); passa a ser guardada com o banco.
+
+**Aba FVS (pronta)**
+- Topo: % conforme (OK ÷ (OK + NC) de todos os itens da obra), NCs abertas (toque abre a lista),
+  vistorias concluídas e em andamento. Abaixo, três partes: **Vistorias · Não conformidades · Modelos**.
+- Vistorias: lista com modelo, ambiente, data, inspetor, barra colorida, "X de Y itens verificados",
+  NCs em aberto e % conforme. "Nova vistoria": modelo*, ambiente*, data* (nasce hoje) → abre o
+  checklist.
+- Checklist: barra fixa no topo ao rolar, itens numerados por grupo, botões **OK · NC · N.A.**. NC abre a
+  folha "Não conformidade": fotos (várias, câmera), o problema*, solução proposta, severidade*,
+  responsável* (sugere os nomes já usados). Item com NC mostra o código e fica travado. "Finalizar
+  vistoria" só habilita sem item pendente (diz quantos faltam); concluída fica só para leitura.
+- Não conformidades: filtro Em aberto · Fechadas · Todas; ordem: abertas, Alta primeiro, mais antigas
+  primeiro. Detalhe com botões do próximo passo, Reprovar pede o motivo, e a linha do tempo com quem e
+  quando. Aprovar/Reprovar só para o gestor (o campo vê "Aguardando o gestor...").
+- Modelos: lista com código, categoria, versão e nº de itens. Gestor cria e edita (nome*, categoria*,
+  grupos e itens; + Item, + Grupo, tirar); salvar sem mudar nada não cria versão. Engenheiro de campo só lê.
+- Vazios: "Nenhuma vistoria de FVS nesta obra" (com "Fazer a primeira vistoria"), "Nenhuma não
+  conformidade nesta obra", "Nenhum modelo de FVS".
+
+**Aba Gemba Walk (pronta)**
+- Botão "Nova observação" e o bloco "Onde a obra mais perde": um tipo por linha, com a cor dele, barra
+  e número, do maior para o menor; tocar filtra o quadro (tocar de novo tira o filtro).
+- Filtros: busca (local, texto, causa, ação, responsável, tipo), tipo de desperdício e prazo
+  (Todos · Vencidos · Hoje · Esta semana · Sem prazo); "Mostrando X de Y" com "Limpar filtros".
+- Quadro: três colunas com a contagem; no celular empilham. Em cada coluna, vencidas primeiro, depois
+  pelo prazo, sem prazo por último. Cartão: foto (se tiver), local, o que foi visto (2 linhas), os
+  tipos em etiquetas coloridas, responsável e prazo ("venceu 07/12" em vermelho), e a lista
+  "Mover para". Resolvido fica apagado, com a foto cinza.
+- Nova observação: local*, o que foi visto*, tipos* (botões que marcam vários), causa raiz, o que
+  será feito, responsável* (sugere os nomes já usados), data* (nasce hoje), prazo (opcional, não pode
+  ser antes da data), foto. Duplo clique cria uma só.
+- Detalhe: tudo acima, quem observou, botões para as outras duas colunas; Excluir só para o gestor,
+  com confirmação.
+- Vazio: "Nenhuma observação de Gemba nesta obra", com "Registrar a primeira observação".
 
 ---
 
