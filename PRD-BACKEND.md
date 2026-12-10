@@ -538,6 +538,19 @@ Toda tabela leva GRANT só para `authenticated`, e nunca para quem não fez logi
 - **Apagar:** só o Gestor.
 - **Cliente:** nada.
 
+### Qualidade: `pendencias`, `fvs_vistorias`, `nao_conformidades`, `gemba_observacoes` (acrescentado em 10/12/2026)
+- **Ver:** Gestor todas; Engenheiro de Campo as das obras dele.
+- **Criar / editar:** Gestor; Engenheiro de Campo nas obras dele.
+- **Apagar:** **só o Gestor.** Hoje a tela só esconde o botão de excluir do Engenheiro de Campo, e a
+  camada de dados não confere o perfil: a política de DELETE é a única tranca. Nunca uma política
+  `for all` para membro da obra. O teste de permissões precisa ter o item "Engenheiro de Campo tenta
+  excluir uma pendência e uma observação do Gemba: o banco recusa".
+- **Cliente:** nada.
+- `fvs_modelos` (cadastro compartilhado, sem `obra_id`): ver Gestor e Engenheiro de Campo; criar e
+  editar **só o Gestor**.
+- Nomes das tabelas e colunas: a decidir na migration da Qualidade; a forma dos dados está no mock
+  (`mockPendencias`, `mockModelosFvs`, `mockVistoriasFvs`, `mockNaoConformidades`, `mockObservacoesGemba`).
+
 ### Arquivos (Storage)
 - **Buckets privados**, nenhum público.
 - `comprovantes` e `notas`: só o Gestor lê e grava.

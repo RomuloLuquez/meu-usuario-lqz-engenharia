@@ -9,16 +9,15 @@ import {
 } from '../lib/dados'
 import {
   numerarItens, totalDeItens, progressoDaVistoria, contadoresDaFvs, errosDaNovaVistoria, errosDaNC, errosDoModelo,
-  passosDaNC, diasEmAberto, ncEmAberto, ordenarNCs, vistoriaConcluida, textoDaTimeline,
+  passosDaNC, diasEmAberto, ncEmAberto, ordenarNCs, vistoriaConcluida,
 } from '../lib/fvs'
 import { CATEGORIAS_FVS, GRUPOS_FVS, RESPOSTAS_FVS, SEVERIDADES_NC } from '../lib/situacoes'
-import { hojeIso, dataBR, dataHoraCurta, momentoLocal } from '../lib/formato'
+import { hojeIso, dataBR, dataHoraCurta } from '../lib/formato'
 import { Bloco, Etiqueta, Numero, Carregando, Vazio, Icon } from '../components'
 import { useCarga, juntar } from '../components/useCarga'
 import { Folha } from './materiais'
 
 const PARTES = ['Vistorias', 'Não conformidades', 'Modelos']
-let provisorios = 0
 
 export function Fvs({ avisar, perfil }) {
   const { data, erro, carregando, recarregar } = useCarga(() => juntar({
@@ -67,43 +66,31 @@ function FvsDaObra({ inicial, avisar, perfil }) {
     trocaVistoria(salva)
   }
 
+  // Devolve o erro (a folha continua aberta, com o que foi digitado) ou null.
   async function registrarNC(v, item, dados) {
-    const provisoria = {
-      ...dados, id: `provisorio-${++provisorios}`, codigo: 'NC-…', vistoria_id: v.id, item_id: item.id, titulo: item.titulo,
-      situacao: 'Aberta', data_abertura: hojeIso(), data_fechamento: null, ambiente: v.ambiente, modelo_codigo: v.modelo_codigo,
-      timeline: [{ situacao: 'Aberta', texto: `Aberta na vistoria ${v.modelo_codigo}`, por: perfil.nome, quando: momentoLocal(new Date()) }],
-      salvando: true,
-    }
-    trocaVistoria({ ...v, respostas: { ...v.respostas, [item.id]: 'NC' } })
-    setNcs((ns) => [...ns, provisoria])
-    fechar()
     const { data, erro } = await registrarNaoConformidade(v.id, item.id, dados, perfil.id)
-    if (erro) {
-      trocaVistoria(v)
-      setNcs((ns) => ns.filter((n) => n.id !== provisoria.id))
-      avisar(`Não conformidade não salva: ${erro}`)
-      return
-    }
+    if (erro) return `Não conformidade não salva: ${erro}`
     trocaVistoria(data.vistoria)
-    trocaNC(provisoria.id, data.nc)
+    setNcs((ns) => [...ns, data.nc])
+    fechar()
     avisar(`${data.nc.codigo} aberta`)
+    return null
   }
 
   async function finalizar(v) {
-    trocaVistoria({ ...v, situacao: 'Concluída', data_conclusao: hojeIso() })
     const { data: salva, erro } = await finalizarVistoriaFvs(v.id)
-    if (erro) { trocaVistoria(v); avisar(erro); return }
+    if (erro) { avisar(erro); return }
     trocaVistoria(salva)
     avisar('Vistoria concluída')
   }
 
+  // Enquanto grava, só a situação muda; a linha do tempo vem da camada de dados.
   async function moverNC(nc, para, dados) {
-    const passo = { situacao: para, texto: textoDaTimeline(nc, para, dados), por: perfil.nome, quando: momentoLocal(new Date()) }
-    trocaNC(nc.id, { ...nc, situacao: para, timeline: [...nc.timeline, passo], salvando: true })
+    trocaNC(nc.id, { ...nc, situacao: para, salvando: true })
     const { data: salva, erro } = await moverNaoConformidade(nc.id, para, dados, perfil.id)
     if (erro) { trocaNC(nc.id, nc); return erro }
     trocaNC(nc.id, salva)
-    avisar(`${nc.codigo}: ${passo.texto}`)
+    avisar(`${nc.codigo}: ${salva.timeline.at(-1).texto}`)
     return null
   }
 
@@ -373,6 +360,8 @@ function CampoFotos({ id, fotos, onMudar }) {
 function RegistrarNC({ item, sugestoes, onSalvar, onFechar }) {
   const [dados, setDados] = useState({ descricao: '', solucao: '', severidade: '', responsavel: '', fotos: [] })
   const [tocados, setTocados] = useState({})
+  const [erro, setErro] = useState(null)
+  const [enviando, setEnviando] = useState(false)
   const erros = errosDaNC(dados)
   const mudar = (c, v) => setDados((d) => ({ ...d, [c]: v }))
   const mostrar = (c) => tocados[c] && erros[c]
@@ -380,13 +369,17 @@ function RegistrarNC({ item, sugestoes, onSalvar, onFechar }) {
   // Trava em ref: um duplo clique rápido passaria antes de a folha fechar e criaria duas.
   const travado = useRef(false)
 
-  function enviar(e) {
+  async function enviar(e) {
     e.preventDefault()
     if (travado.current) return
     setTocados({ descricao: true, severidade: true, responsavel: true })
     if (Object.keys(erros).length > 0) return
     travado.current = true
-    onSalvar(dados)
+    setEnviando(true)
+    const motivo = await onSalvar(dados)
+    travado.current = false
+    setEnviando(false)
+    setErro(motivo)
   }
 
   return (
@@ -423,7 +416,8 @@ function RegistrarNC({ item, sugestoes, onSalvar, onFechar }) {
           <datalist id="nc-responsaveis">{sugestoes.map((r) => <option key={r} value={r} />)}</datalist>
           {mostrar('responsavel') && <span className="erro-campo">{erros.responsavel}</span>}
         </div>
-        <div className="acoes"><button type="submit" className="btn principal cheio">Marcar NC e abrir a não conformidade</button></div>
+        {erro && <div className="faixa crit" role="alert">{erro}</div>}
+        <div className="acoes"><button type="submit" className="btn principal cheio" disabled={enviando}>{enviando ? 'Salvando…' : 'Marcar NC e abrir a não conformidade'}</button></div>
       </form>
     </Folha>
   )

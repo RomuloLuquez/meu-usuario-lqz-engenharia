@@ -1,9 +1,11 @@
 // Regras da FVS (Ficha de Verificação de Serviço). Regra pura: sem React, sem banco, sem window.
 // Modelo (o checklist) → Vistoria (o checklist aplicado num ambiente) → Não conformidade (o que deu NC).
-import { CATEGORIAS_FVS, RESPOSTAS_FVS, SEVERIDADES_NC } from './situacoes.js'
+import { CATEGORIAS_FVS, RESPOSTAS_FVS, SEVERIDADES_NC, SITUACOES_VISTORIA_FVS, SITUACOES_NC } from './situacoes.js'
 import { diasEntre } from './formato.js'
 
 const [OK, NC, NA] = RESPOSTAS_FVS
+const [, CONCLUIDA] = SITUACOES_VISTORIA_FVS
+const [ABERTA, ENCAMINHADA, CORRIGIDA, FECHADA] = SITUACOES_NC
 const ehData = (t) => /^\d{4}-\d{2}-\d{2}$/.test(t ?? '')
 
 // ── Modelos ─────────────────────────────────────────────────
@@ -83,7 +85,7 @@ export function conformidadeGeral(vistorias) {
   return ok + nc ? Math.round((ok / (ok + nc)) * 100) : null
 }
 
-export const vistoriaConcluida = (v) => v.situacao === 'Concluída'
+export const vistoriaConcluida = (v) => v.situacao === CONCLUIDA
 
 export function errosDaNovaVistoria({ modelo_id, ambiente, data } = {}) {
   const erros = {}
@@ -133,10 +135,10 @@ export const motivoParaNaoAbrirNC = (dados) => Object.values(errosDaNC(dados))[0
 
 // Os botões de cada situação. Reprovar volta para "Encaminhada" (reavaliação).
 const PASSOS = {
-  Aberta: [{ para: 'Encaminhada', rotulo: 'Encaminhar p/ correção' }],
-  Encaminhada: [{ para: 'Corrigida', rotulo: 'Marcar corrigida' }],
-  Corrigida: [{ para: 'Fechada', rotulo: 'Aprovar e fechar' }, { para: 'Encaminhada', rotulo: 'Reprovar', reprovar: true }],
-  Fechada: [],
+  [ABERTA]: [{ para: ENCAMINHADA, rotulo: 'Encaminhar p/ correção' }],
+  [ENCAMINHADA]: [{ para: CORRIGIDA, rotulo: 'Marcar corrigida' }],
+  [CORRIGIDA]: [{ para: FECHADA, rotulo: 'Aprovar e fechar' }, { para: ENCAMINHADA, rotulo: 'Reprovar', reprovar: true }],
+  [FECHADA]: [],
 }
 export const passosDaNC = (situacao) => PASSOS[situacao] ?? []
 
@@ -144,24 +146,24 @@ export const passosDaNC = (situacao) => PASSOS[situacao] ?? []
 export function motivoParaNaoMoverNC(nc, para, { motivo } = {}) {
   if (!nc) return 'Não conformidade não encontrada nesta obra.'
   const passo = passosDaNC(nc.situacao).find((p) => p.para === para)
-  if (!passo) return nc.situacao === 'Fechada' ? 'Esta não conformidade já foi fechada.' : `De "${nc.situacao}" não dá para ir para "${para}".`
+  if (!passo) return nc.situacao === FECHADA ? 'Esta não conformidade já foi fechada.' : `De "${nc.situacao}" não dá para ir para "${para}".`
   if (passo.reprovar && !motivo?.trim()) return 'Diga por que a correção foi reprovada.'
   return null
 }
 
 // O texto que entra na linha do tempo.
 export function textoDaTimeline(nc, para, { motivo } = {}) {
-  if (para === 'Encaminhada' && nc.situacao === 'Corrigida') return `Reprovada: ${motivo.trim()}. Volta para correção`
-  if (para === 'Encaminhada') return `Encaminhada a ${nc.responsavel}`
-  if (para === 'Corrigida') return 'Marcada como corrigida'
-  if (para === 'Fechada') return 'Aprovada e fechada'
+  if (para === ENCAMINHADA && nc.situacao === CORRIGIDA) return `Reprovada: ${motivo.trim()}. Volta para correção`
+  if (para === ENCAMINHADA) return `Encaminhada a ${nc.responsavel}`
+  if (para === CORRIGIDA) return 'Marcada como corrigida'
+  if (para === FECHADA) return 'Aprovada e fechada'
   return para
 }
 
 // Dias em aberto: da abertura até hoje (ou até o fechamento).
 export const diasEmAberto = (nc, hoje) => Math.max(0, diasEntre(nc.data_abertura, nc.data_fechamento ?? hoje))
 
-export const ncEmAberto = (nc) => nc.situacao !== 'Fechada'
+export const ncEmAberto = (nc) => nc.situacao !== FECHADA
 
 // Ordem da lista: abertas primeiro, Alta antes de Baixa, as mais antigas antes.
 export function ordenarNCs(ncs) {

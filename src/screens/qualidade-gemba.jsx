@@ -15,8 +15,6 @@ import { useCarga } from '../components/useCarga'
 import { Folha } from './materiais'
 import { CampoFoto } from './qualidade-foto'
 
-let provisorios = 0
-
 export function Gemba({ avisar, perfil }) {
   const { data, erro, carregando, recarregar } = useCarga(listarObservacoesGemba)
   if (carregando) return <Carregando />
@@ -46,21 +44,19 @@ function GembaDaObra({ inicial, avisar, perfil }) {
   const mudar = (campo, valor) => setFiltros((f) => ({ ...f, [campo]: valor }))
   const trocar = (id, nova) => setObservacoes((os) => os.map((o) => (o.id === id ? nova : o)))
 
+  // Devolve o erro (a folha continua aberta, com o que foi digitado) ou null.
   async function criar(dados) {
-    const provisoria = {
-      ...dados, id: `provisorio-${++provisorios}`, situacao: 'Pendente', local: dados.local.trim(), descricao: dados.descricao.trim(),
-      responsavel: dados.responsavel.trim(), prazo: dados.prazo || null, observado_por: perfil.nome, salvando: true,
-    }
-    setObservacoes((os) => [...os, provisoria])
-    fechar()
     const { data: salva, erro } = await criarObservacaoGemba(dados, perfil.id)
-    if (erro) { setObservacoes((os) => os.filter((o) => o.id !== provisoria.id)); avisar(`Observação não salva: ${erro}`); return }
-    trocar(provisoria.id, salva)
+    if (erro) return `Observação não salva: ${erro}`
+    setObservacoes((os) => [...os, salva])
+    fechar()
     avisar('Observação registrada em Pendente')
+    return null
   }
 
+  // Enquanto grava, o cartão só muda de coluna; o resto (data de resolução) vem da camada de dados.
   async function mover(o, para) {
-    trocar(o.id, { ...o, situacao: para, data_resolucao: para === 'Resolvido' ? hoje : null, salvando: true })
+    trocar(o.id, { ...o, situacao: para, salvando: true })
     const { data: salva, erro } = await moverObservacaoGemba(o.id, para)
     if (erro) { trocar(o.id, o); avisar(erro); return }
     trocar(o.id, salva)
@@ -194,6 +190,8 @@ function NovaObservacao({ responsaveis, autor, onCriar, onFechar }) {
     foto_url: null, local: '', descricao: '', causa_raiz: '', acao: '', desperdicios: [], responsavel: '', data: hojeIso(), prazo: '',
   })
   const [tocados, setTocados] = useState({})
+  const [erro, setErro] = useState(null)
+  const [enviando, setEnviando] = useState(false)
   const erros = errosDaObservacao(dados)
   const mudar = (campo, valor) => setDados((d) => ({ ...d, [campo]: valor }))
   const tocar = (campo) => setTocados((t) => ({ ...t, [campo]: true }))
@@ -203,13 +201,17 @@ function NovaObservacao({ responsaveis, autor, onCriar, onFechar }) {
   // Trava em ref: um duplo clique rápido passaria antes de a folha fechar e criaria duas.
   const travado = useRef(false)
 
-  function enviar(e) {
+  async function enviar(e) {
     e.preventDefault()
     if (travado.current) return
     setTocados({ local: true, descricao: true, desperdicios: true, responsavel: true, data: true, prazo: true })
     if (Object.keys(erros).length > 0) return
     travado.current = true
-    onCriar(dados)
+    setEnviando(true)
+    const motivo = await onCriar(dados)
+    travado.current = false
+    setEnviando(false)
+    setErro(motivo)
   }
 
   const texto = (campo, rotulo, extra = {}) => (
@@ -255,7 +257,8 @@ function NovaObservacao({ responsaveis, autor, onCriar, onFechar }) {
         </div>
         <CampoFoto id="gw-foto" rotulo="Foto (opcional)" url={dados.foto_url} onMudar={(u) => mudar('foto_url', u)} />
         <p className="dica-campo">Observado por: <b>{autor}</b></p>
-        <div className="acoes"><button type="submit" className="btn principal cheio">Registrar observação</button></div>
+        {erro && <div className="faixa crit" role="alert">{erro}</div>}
+        <div className="acoes"><button type="submit" className="btn principal cheio" disabled={enviando}>{enviando ? 'Salvando…' : 'Registrar observação'}</button></div>
       </form>
     </Folha>
   )

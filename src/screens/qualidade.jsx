@@ -20,7 +20,6 @@ import { Gemba } from './qualidade-gemba'
 import { CampoFoto } from './qualidade-foto'
 
 const ABAS = ['Pendências', 'FVS', 'Gemba Walk']
-let provisorios = 0 // id do cartão que aparece antes da camada de dados responder
 
 export function Qualidade({ avisar, perfil }) {
   const { data, erro, carregando, recarregar } = useCarga(() => juntar({
@@ -51,25 +50,20 @@ function Modulo({ inicial, avisar, perfil }) {
   const fechar = () => setFolha(null)
   const trocar = (id, nova) => setPendencias((ps) => ps.map((p) => (p.id === id ? nova : p)))
 
+  // Devolve o erro (a folha continua aberta, com o que foi digitado) ou null.
   async function criar(dados) {
-    const empresa = inicial.empresas.find((e) => e.id === dados.empresa_id)
-    const provisoria = {
-      ...dados, id: `provisorio-${++provisorios}`, numero: '…', situacao: 'Pendente',
-      descricao: dados.descricao.trim(), local: dados.local.trim(), responsavel: dados.responsavel.trim(),
-      empresa_nome: empresa?.nome ?? null, vistoriado_por: perfil.nome, foto_evidencia_url: null,
-      observacoes: anexarObservacao('', dados.observacao, new Date()), salvando: true,
-    }
-    setPendencias((ps) => [...ps, provisoria])
-    fechar()
     const { data: salva, erro } = await criarPendencia(dados, perfil.id)
-    if (erro) { setPendencias((ps) => ps.filter((p) => p.id !== provisoria.id)); avisar(`Pendência não salva: ${erro}`); return }
-    trocar(provisoria.id, salva)
+    if (erro) return `Pendência não salva: ${erro}`
+    setPendencias((ps) => [...ps, salva])
+    fechar()
     avisar(`Pendência #${salva.numero} registrada`)
+    return null
   }
 
-  // Devolve o erro (a folha mostra) ou null.
+  // Devolve o erro (a folha mostra) ou null. Enquanto grava, só a situação muda;
+  // a data de resolução vem da camada de dados.
   async function mover(p, para, dados = {}) {
-    trocar(p.id, { ...p, ...dados, situacao: para, salvando: true, ...(para === 'Resolvido' ? { data_resolucao: hojeIso() } : {}) })
+    trocar(p.id, { ...p, ...dados, situacao: para, salvando: true })
     const { data: salva, erro } = await moverPendencia(p.id, para, dados)
     if (erro) { trocar(p.id, p); return erro }
     trocar(p.id, salva)
@@ -244,6 +238,8 @@ function NovaPendencia({ empresas, responsaveis, autor, onCriar, onFechar }) {
     data_vistoria: hoje, prazo: somarDias(hoje, 7), observacao: '',
   })
   const [tocados, setTocados] = useState({})
+  const [erro, setErro] = useState(null)
+  const [enviando, setEnviando] = useState(false)
   const erros = errosDaPendencia(dados)
   const mudar = (campo, valor) => setDados((d) => ({ ...d, [campo]: valor }))
   const tocar = (campo) => setTocados((t) => ({ ...t, [campo]: true }))
@@ -252,13 +248,17 @@ function NovaPendencia({ empresas, responsaveis, autor, onCriar, onFechar }) {
   // Trava em ref: um duplo clique rápido passaria antes de a folha fechar e criaria duas.
   const travado = useRef(false)
 
-  function enviar(e) {
+  async function enviar(e) {
     e.preventDefault()
     if (travado.current) return
     setTocados({ descricao: true, local: true, responsavel: true, prazo: true, data_vistoria: true })
     if (Object.keys(erros).length > 0) return
     travado.current = true
-    onCriar(dados)
+    setEnviando(true)
+    const motivo = await onCriar(dados)
+    travado.current = false
+    setEnviando(false)
+    setErro(motivo)
   }
 
   const texto = (campo, rotulo, extra = {}) => (
@@ -302,7 +302,8 @@ function NovaPendencia({ empresas, responsaveis, autor, onCriar, onFechar }) {
           <textarea id="pq-observacao" value={dados.observacao} style={{ minHeight: 64 }} onChange={(e) => mudar('observacao', e.target.value)} />
         </div>
         <p className="dica-campo">Vistoriado por: <b>{autor}</b></p>
-        <div className="acoes"><button type="submit" className="btn principal cheio">Registrar pendência</button></div>
+        {erro && <div className="faixa crit" role="alert">{erro}</div>}
+        <div className="acoes"><button type="submit" className="btn principal cheio" disabled={enviando}>{enviando ? 'Salvando…' : 'Registrar pendência'}</button></div>
       </form>
     </Folha>
   )

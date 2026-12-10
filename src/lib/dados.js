@@ -39,6 +39,13 @@ import {
   motivoParaNaoFinalizar, motivoParaNaoAbrirNC, proximoCodigoDeNC, motivoParaNaoMoverNC, textoDaTimeline, numerarItens, modeloMudou,
 } from './fvs.js'
 import { motivoParaNaoSalvarObservacao, motivoParaNaoMoverObservacao } from './gemba.js'
+import { SITUACOES_PENDENCIA, SITUACOES_VISTORIA_FVS, SITUACOES_NC, SITUACOES_GEMBA } from './situacoes.js'
+
+// Situações da Qualidade, pela lista oficial (texto idêntico ao CHECK do banco).
+const [PENDENCIA_ABERTA, , PENDENCIA_RESOLVIDA] = SITUACOES_PENDENCIA
+const [VISTORIA_EM_ANDAMENTO, VISTORIA_CONCLUIDA] = SITUACOES_VISTORIA_FVS
+const [NC_ABERTA, , , NC_FECHADA] = SITUACOES_NC
+const [GEMBA_PENDENTE, , GEMBA_RESOLVIDO] = SITUACOES_GEMBA
 
 // Cópia mexível do mock, para salvar durante a sessão (some ao recarregar).
 const banco = structuredClone({
@@ -726,7 +733,7 @@ export function criarPendencia(dados, autorId) {
     id: novoId('pq'), obra_id: obraAtualId, numero: proximoNumero(daObra(banco.pendencias)),
     descricao: dados.descricao.trim(), local: dados.local.trim(), pavimento: dados.pavimento?.trim() || null,
     empresa_id: dados.empresa_id || null, prazo: dados.prazo, responsavel: dados.responsavel.trim(),
-    data_vistoria: dados.data_vistoria, vistoriado_por_id: autorId ?? null, situacao: 'Pendente',
+    data_vistoria: dados.data_vistoria, vistoriado_por_id: autorId ?? null, situacao: PENDENCIA_ABERTA,
     foto_url: dados.foto_url || null, foto_evidencia_url: null, data_resolucao: null,
     observacoes: anexarObservacao('', dados.observacao, new Date()),
   }
@@ -741,7 +748,7 @@ export function moverPendencia(id, para, dados = {}) {
   const motivo = motivoParaNaoMoverPendencia(p, para, dados)
   if (motivo) return falha(motivo)
   p.situacao = para
-  if (para === 'Resolvido') Object.assign(p, { foto_evidencia_url: dados.foto_evidencia_url, data_resolucao: hojeIso() })
+  if (para === PENDENCIA_RESOLVIDA) Object.assign(p, { foto_evidencia_url: dados.foto_evidencia_url, data_resolucao: hojeIso() })
   return ok(montarPendencia(p))
 }
 
@@ -806,7 +813,7 @@ export function criarVistoriaFvs(dados, autorId) {
   if (!m) return falha('Modelo de FVS não encontrado.')
   const v = {
     id: novoId('vf'), obra_id: obraAtualId, modelo_id: m.id, modelo_codigo: m.codigo, modelo_nome: m.nome, modelo_versao: m.versao,
-    ambiente: dados.ambiente.trim(), data: dados.data, inspetor_id: autorId ?? null, situacao: 'Em andamento', data_conclusao: null,
+    ambiente: dados.ambiente.trim(), data: dados.data, inspetor_id: autorId ?? null, situacao: VISTORIA_EM_ANDAMENTO, data_conclusao: null,
     grupos: structuredClone(m.grupos), respostas: {},
   }
   banco.vistoriasFvs.push(v)
@@ -831,7 +838,7 @@ export function registrarNaoConformidade(vistoriaId, itemId, dados, autorId) {
   if (!obraAtualId) return falha(SEM_OBRA)
   const v = vistoriaDaObra(vistoriaId)
   if (!v) return falha('Vistoria não encontrada nesta obra.')
-  if (v.situacao === 'Concluída') return falha('Vistoria concluída: não muda mais.')
+  if (v.situacao === VISTORIA_CONCLUIDA) return falha('Vistoria concluída: não muda mais.')
   const item = numerarItens(v.grupos).find((i) => i.id === itemId)
   if (!item) return falha('Item não pertence a esta vistoria.')
   if (ncsDaVistoria(vistoriaId).some((n) => n.item_id === itemId)) return falha('Este item já tem uma não conformidade.')
@@ -842,8 +849,8 @@ export function registrarNaoConformidade(vistoriaId, itemId, dados, autorId) {
     id: novoId('nc'), obra_id: obraAtualId, codigo: proximoCodigoDeNC(daObra(banco.naoConformidades)),
     vistoria_id: v.id, item_id: itemId, titulo: item.titulo, descricao: dados.descricao.trim(),
     solucao: dados.solucao?.trim() || null, severidade: dados.severidade, responsavel: dados.responsavel.trim(),
-    fotos: dados.fotos ?? [], situacao: 'Aberta', data_abertura: agora.slice(0, 10), data_fechamento: null,
-    timeline: [{ situacao: 'Aberta', texto: `Aberta na vistoria ${v.modelo_codigo}`, por: nomeDe(autorId), quando: agora }],
+    fotos: dados.fotos ?? [], situacao: NC_ABERTA, data_abertura: agora.slice(0, 10), data_fechamento: null,
+    timeline: [{ situacao: NC_ABERTA, texto: `Aberta na vistoria ${v.modelo_codigo}`, por: nomeDe(autorId), quando: agora }],
   }
   banco.naoConformidades.push(nc)
   v.respostas = { ...v.respostas, [itemId]: 'NC' }
@@ -855,7 +862,7 @@ export function finalizarVistoriaFvs(id) {
   const v = vistoriaDaObra(id)
   const motivo = motivoParaNaoFinalizar(v)
   if (motivo) return falha(motivo)
-  Object.assign(v, { situacao: 'Concluída', data_conclusao: hojeIso() })
+  Object.assign(v, { situacao: VISTORIA_CONCLUIDA, data_conclusao: hojeIso() })
   return ok(montarVistoria(v))
 }
 
@@ -878,7 +885,7 @@ export function moverNaoConformidade(id, para, dados = {}, autorId) {
   const agora = momentoLocal(new Date())
   n.timeline = [...n.timeline, { situacao: para, texto: textoDaTimeline(n, para, dados), por: nomeDe(autorId), quando: agora }]
   n.situacao = para
-  n.data_fechamento = para === 'Fechada' ? agora.slice(0, 10) : null
+  n.data_fechamento = para === NC_FECHADA ? agora.slice(0, 10) : null
   return ok(montarNC(n))
 }
 
@@ -899,7 +906,7 @@ export function criarObservacaoGemba(dados, autorId) {
     id: novoId('gw'), obra_id: obraAtualId, data: dados.data, local: dados.local.trim(), descricao: dados.descricao.trim(),
     causa_raiz: dados.causa_raiz?.trim() || null, acao: dados.acao?.trim() || null,
     desperdicios: [...new Set(dados.desperdicios)], responsavel: dados.responsavel.trim(), prazo: dados.prazo || null,
-    situacao: 'Pendente', autor_id: autorId ?? null, foto_url: dados.foto_url || null, data_resolucao: null,
+    situacao: GEMBA_PENDENTE, autor_id: autorId ?? null, foto_url: dados.foto_url || null, data_resolucao: null,
   }
   banco.observacoesGemba.push(o)
   return ok(montarObservacao(o))
@@ -912,7 +919,7 @@ export function moverObservacaoGemba(id, para) {
   const motivo = motivoParaNaoMoverObservacao(o, para)
   if (motivo) return falha(motivo)
   o.situacao = para
-  o.data_resolucao = para === 'Resolvido' ? hojeIso() : null
+  o.data_resolucao = para === GEMBA_RESOLVIDO ? hojeIso() : null
   return ok(montarObservacao(o))
 }
 
