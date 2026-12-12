@@ -121,11 +121,14 @@ export function curvaS(eap, hoje, calendario = {}) {
 }
 
 // ── PPC geral (Percentual de Planos Concluídos) ───────────────
-// Das atividades da lista da semana, da semana atual para trás: quantas
-// foram concluídas. Semanas futuras ainda não contam.
+// Das atividades da lista da semana cujo dia previsto já chegou (até hoje):
+// quantas foram concluídas. Tarefa de quinta não pesa contra na segunda.
+// Sem dia previsto, conta quando a semana dela já fechou.
+const jaVenceu = (a, hoje) => (a.dia_previsto ? a.dia_previsto <= hoje : a.semana_inicio < segundaDaSemana(hoje))
+
 export function ppcGeral(atividades, hoje) {
   if (!temItens(atividades)) return null
-  const ateHoje = atividades.filter((a) => a.semana_inicio <= segundaDaSemana(hoje))
+  const ateHoje = atividades.filter((a) => jaVenceu(a, hoje))
   if (ateHoje.length === 0) return null
   const concluidas = ateHoje.filter((a) => a.situacao === CONCLUIDA).length
   return { concluidas, total: ateHoje.length, percentual: porcentagem(concluidas, ateHoje.length) }

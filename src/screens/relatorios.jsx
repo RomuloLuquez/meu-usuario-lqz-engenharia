@@ -175,7 +175,7 @@ function DonutPpc({ ppc }) {
         <span><i className="bi-cor real" />Concluídas · {ppc.concluidas}</span>
         <span><i className="bi-cor tenue" />Não concluídas · {ppc.total - ppc.concluidas}</span>
       </div>
-      <p className="bi-nota">Atividades da lista da semana, da semana atual para trás.</p>
+      <p className="bi-nota">Atividades da lista da semana cujo dia previsto já chegou.</p>
     </div>
   )
 }

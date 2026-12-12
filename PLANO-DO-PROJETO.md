@@ -228,7 +228,7 @@ etapas (você, 10/12/2026):
 1. **Executivo (pronto):** Evolução (% real × % planejado para hoje, pela EAP), Prazo (dias até o
    término da obra) e Custo medido (soma dos boletins dos contratos de empreiteiros; a medição do
    cliente ainda não tem valores). Curva S semana a semana (planejado × real) e PPC geral (atividades
-   concluídas da lista da semana, da semana atual para trás). Como a EAP guarda só o % de hoje, o real
+   concluídas da lista da semana cujo dia previsto já chegou; decisão de 12/12/2026). Como a EAP guarda só o % de hoje, o real
    das semanas passadas é **estimado** (cada atividade sobe em linha reta do início até hoje), e a tela
    diz isso.
 2. Ritmo e produção (PPC por semana, Pareto das causas, clima e efetivo).

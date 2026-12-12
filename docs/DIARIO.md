@@ -89,3 +89,7 @@ Uma linha por item aprovado na página "Testes do LQZ Engenharia": data, o que m
 - 12/12/2026 · Relatórios · Executivo: trocar para EMLR troca todos os números (20%, 78 dias, R$ 0,00, PPC 25%).
 - 12/12/2026 · Relatórios · Executivo: boletim novo em Empreiteiros sobe o Custo medido.
 - 12/12/2026 · Relatórios · Executivo: engenheiro de campo e cliente não veem Relatórios; no celular tudo empilha.
+
+## Rodada 10 · PPC conta só o que já venceu · 12/12/2026
+
+- 12/12/2026 · Relatórios · PPC geral conta só as tarefas com dia previsto até hoje; APTO302 63% (27 de 43), EMLR 25% (1 de 4), frase nova na rosca.

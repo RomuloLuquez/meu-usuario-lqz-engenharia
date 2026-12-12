@@ -64,10 +64,17 @@ conferir('plano que acaba depois: termina na semana do fim', longa.semanas.at(-1
 conferir('nenhum ponto NaN', longa.semanas.every((s) => Number.isFinite(s.previsto) && (s.real === null || Number.isFinite(s.real))), true)
 
 // ── PPC geral ──
-const ativ = (semana_inicio, situacao) => ({ semana_inicio, situacao })
-const lista = [ativ('2026-11-30', 'Concluída'), ativ('2026-11-30', 'Não feita'), ativ('2026-12-07', 'Concluída'), ativ('2026-12-07', 'Planejada'), ativ('2026-12-14', 'Planejada')]
-conferir('conta da semana atual para trás', ppcGeral(lista, HOJE), { concluidas: 2, total: 4, percentual: 50 })
-conferir('só semana futura: null', ppcGeral([ativ('2026-12-14', 'Planejada')], HOJE), null)
+const ativ = (semana_inicio, dia_previsto, situacao) => ({ semana_inicio, dia_previsto, situacao })
+const lista = [
+  ativ('2026-11-30', '2026-12-01', 'Concluída'), ativ('2026-11-30', '2026-12-04', 'Não feita'),
+  ativ('2026-12-07', '2026-12-08', 'Concluída'), ativ('2026-12-07', '2026-12-09', 'Planejada'), // vence hoje: conta
+  ativ('2026-12-07', '2026-12-11', 'Planejada'), // sexta desta semana: ainda não conta
+  ativ('2026-12-14', '2026-12-15', 'Planejada'),
+]
+conferir('conta só o que já venceu (até hoje)', ppcGeral(lista, HOJE), { concluidas: 2, total: 4, percentual: 50 })
+conferir('tarefa de sexta não pesa contra na quarta', ppcGeral([ativ('2026-12-07', '2026-12-11', 'Planejada'), ativ('2026-12-07', '2026-12-07', 'Concluída')], HOJE).percentual, 100)
+conferir('sem dia previsto: conta só com a semana fechada', ppcGeral([ativ('2026-11-30', null, 'Não feita'), ativ('2026-12-07', null, 'Planejada')], HOJE).total, 1)
+conferir('nada vencido ainda: null', ppcGeral([ativ('2026-12-07', '2026-12-11', 'Planejada'), ativ('2026-12-14', '2026-12-15', 'Planejada')], HOJE), null)
 
 console.log(`${ok}/${tot} — bi`)
 process.exit(ok === tot ? 0 : 1)
