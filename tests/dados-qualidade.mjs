@@ -33,7 +33,7 @@ conferir('empresas: só id e nome (nada de documento ou telefone)', Object.keys(
 definirObraAtual('o-apto302')
 const base = { descricao: ' Fissura no reboco ', local: 'Sala', pavimento: '', empresa_id: 'f-gesso', responsavel: 'Josué Pereira', prazo: somarDias(HOJE, 5), data_vistoria: HOJE, observacao: 'Vista na ronda' }
 const nova = (await criarPendencia(base, 'u-josue')).data
-conferir('numeração é por obra (apto tinha #1)', nova.numero, 2)
+conferir('numeração é por obra (apto tinha #6)', nova.numero, 7)
 conferir('nasce Pendente, na obra escolhida, com texto limpo', [nova.situacao, nova.obra_id, nova.descricao, nova.pavimento], ['Pendente', 'o-apto302', 'Fissura no reboco', null])
 conferir('observação inicial ganha carimbo', /^\[\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\] Vista na ronda$/.test(nova.observacoes), true)
 conferir('empresa fora do cadastro: recusa', (await criarPendencia({ ...base, empresa_id: 'f-inventada' }, 'u-josue')).erro, 'Empresa não está no cadastro.')
@@ -51,7 +51,7 @@ conferir('nota vazia: recusa', (await anotarPendencia(nova.id, '  ')).erro, 'Esc
 
 await excluirPendencia(nova.id)
 const depois = (await criarPendencia(base, 'u-josue')).data
-conferir('depois de excluir o último, segue do maior que existe', depois.numero, 2)
+conferir('depois de excluir o último, segue do maior que existe', depois.numero, 7)
 definirObraAtual('o-emlr')
 conferir('a escola continua com as seis dela', (await listarPendencias()).data.length, 6)
 

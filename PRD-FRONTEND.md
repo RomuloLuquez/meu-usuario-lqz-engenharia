@@ -40,7 +40,7 @@ cliente usam **no celular** (o engenheiro de campo, no canteiro).
 
 ```
 Login
-├── Gestor: Painel do dia · Conciliação · Obras · Comparativo das obras · Campo (Diário, Planejamento, Equipamentos, Materiais, Qualidade) · Mais (Pagamentos, Notas fiscais, Fornecedores, Usuários, Meu perfil)
+├── Gestor: Painel do dia · Conciliação · Obras · Comparativo das obras · Relatórios · Campo (Diário, Planejamento, Equipamentos, Materiais, Qualidade) · Mais (Pagamentos, Notas fiscais, Fornecedores, Usuários, Meu perfil)
 ├── Engenheiro de Campo: Diário de hoje · Planejamento · Equipamentos · Mais (Qualidade, Diários anteriores, Meu perfil)
 ├── Cliente: Minha obra · Fotos · Meu perfil
 └── Pendente: aviso "Conta aguardando liberação do gestor"
@@ -266,6 +266,18 @@ diário de hoje (Lançado/Falta), efetivo de hoje, pagamentos sem nota, notas se
 locação e valor do contrato. Tocar numa linha escolhe a obra e abre o Painel do dia dela.
 
 ---
+
+## Tela: Relatórios (Fase 6, 10/12/2026)
+
+**Quem vê:** só o Gestor (tem valor em reais).
+**Chega aqui por:** item "Relatórios" do menu lateral; no celular, em Mais.
+**Mostra (etapa 1, Executivo):** três números (Evolução, Prazo, Custo medido), a Curva S (planejado em
+cinza tracejado, real em musgo com área, linha amarela em "hoje") e o PPC geral em rosca. Desktop: Curva
+S e PPC lado a lado; celular: tudo empilhado, a Curva S rola para o lado dentro do cartão.
+**Regras:** contas em `src/lib/bi.js`; dados por `dadosDoBi()` em `dados.js` (só a obra escolhida).
+Gráfico sem dado = cartão "Painel bloqueado" com o módulo que libera; nunca NaN (sem base = "—").
+**Estados:** carregando; erro com "Tentar de novo"; vazio (nenhum painel com dado) com atalhos para
+Planejamento e Empreiteiros.
 
 ## Tela: Obra (com abas)
 

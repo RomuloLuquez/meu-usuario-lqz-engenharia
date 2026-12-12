@@ -33,6 +33,8 @@ const P = {
   qualidade: <><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>,
   sair: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
   trocar: <path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7" />,
+  grafico: <path d="M3 3v18h18M7 15l4-5 3 3 6-7" />,
+  cadeado: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
 }
 
 export function Icon({ nome }) {

@@ -691,3 +691,50 @@ button.crono-linha:hover .crono-nome { background: var(--hover-claro) }
 .pills-gemba .desp[aria-pressed="true"].desp-4 { background: #EFE6DA; color: #6A4A26; border-color: #6A4A26 }
 .pills-gemba .desp[aria-pressed="true"].desp-5 { background: #E8EDD9; color: #44531F; border-color: #44531F }
 .pills-gemba .desp[aria-pressed="true"].desp-6 { background: #E4E7EB; color: #3A4652; border-color: #3A4652 }
+
+/* ── Relatórios (BI): gráficos feitos à mão, sem biblioteca ──── */
+.bi-painel { margin-bottom: var(--e5) }
+.bi-titulo { display: flex; align-items: baseline; gap: var(--e3); flex-wrap: wrap; margin: 0 2px var(--e3) }
+.bi-titulo h2 { margin: 0; font-family: var(--estreita); font-size: 28px; font-weight: 700; line-height: 1.1 }
+.bi-titulo span { color: var(--cinza); font-size: 15px }
+.bi-kpis > :last-child { grid-column: 1 / -1 }
+@media (min-width: 640px) { .bi-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) } .bi-kpis > :last-child { grid-column: auto } }
+.bi-seta { font-size: 13px }
+.bi-seta.sobe { color: var(--ok-texto) }
+.bi-seta.desce { color: var(--crit-texto) }
+.bi-grade { display: grid; gap: var(--e3); margin-top: var(--e3) }
+@media (min-width: 1000px) { .bi-grade { grid-template-columns: 1.7fr 1fr; align-items: stretch } }
+.bi-cartao { background: var(--branco); border: 1px solid var(--linha); border-radius: var(--raio-g); padding: var(--e3) 14px 14px; min-width: 0 }
+.bi-cartao h3 { margin: 0 0 var(--e3); font-size: 16px; font-weight: 700 }
+.bi-cartao h3 span { font-weight: 500; color: var(--cinza); font-size: 14px; margin-left: 6px }
+.bi-nota { margin: var(--e3) 0 0; font-size: 14px; color: var(--cinza) }
+.bi-legenda { display: flex; flex-wrap: wrap; gap: var(--e2) var(--e4); margin-top: var(--e3); font-size: 15px }
+.bi-legenda span { display: inline-flex; align-items: center; gap: 6px }
+.bi-cor { display: inline-block; width: 14px; height: 14px; border-radius: 3px; flex: none }
+.bi-cor.real { background: var(--musgo) }
+.bi-cor.plan { background: none; border-top: 3px dashed var(--cinza); height: 0; border-radius: 0 }
+.bi-cor.tenue { background: var(--tenue); border: 1px solid var(--linha) }
+
+/* Bloqueado: o módulo daquele gráfico ainda não tem dados */
+.bi-bloqueado { display: flex; flex-direction: column; align-items: center; text-align: center; border-style: dashed; background: var(--nevoa) }
+.bi-bloqueado h3 { align-self: flex-start }
+.bi-cadeado { width: 56px; height: 56px; border-radius: 50%; background: var(--info-fundo); color: var(--info-texto); display: flex; align-items: center; justify-content: center; margin: var(--e3) 0 var(--e2) }
+.bi-cadeado svg { width: 28px; height: 28px }
+.bi-bloqueado p { margin: 4px 0 var(--e3); color: var(--cinza); max-width: 320px }
+
+/* Curva S (SVG). No celular rola para o lado em vez de espremer. */
+.bi-rola { overflow-x: auto; -webkit-overflow-scrolling: touch }
+.bi-curva { display: block; width: 100%; min-width: 520px; height: auto }
+.bi-grade-linha { stroke: var(--tenue); stroke-width: 1 }
+.bi-eixo { fill: var(--cinza); font-size: 12px; font-family: var(--sans) }
+.bi-hoje { stroke: var(--amarelo); stroke-width: 2 }
+.bi-area-real { fill: var(--musgo); opacity: .16 }
+.bi-linha-plan { fill: none; stroke: var(--cinza); stroke-width: 2; stroke-dasharray: 6 5 }
+.bi-linha-real { fill: none; stroke: var(--musgo); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round }
+.bi-ponto-real { fill: var(--musgo); stroke: var(--branco); stroke-width: 2 }
+
+/* Donut (conic-gradient com furo) */
+.bi-donut { width: 180px; height: 180px; border-radius: 50%; margin: var(--e2) auto 0; display: flex; align-items: center; justify-content: center }
+.bi-donut-furo { width: 62%; height: 62%; border-radius: 50%; background: var(--branco); display: flex; flex-direction: column; align-items: center; justify-content: center }
+.bi-donut-furo b { font-family: var(--estreita); font-size: 42px; line-height: 1 }
+.bi-donut-furo span { font-size: 14px; color: var(--cinza) }

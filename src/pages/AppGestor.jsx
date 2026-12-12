@@ -5,6 +5,7 @@ import { Casca, Carregando, Vazio, EmConstrucao, Atalhos, Cabecalho, useAviso } 
 import { useRota } from './useRota'
 // Qualidade chega num pacote à parte, só quando é aberta: o app inicial fica leve.
 const Qualidade = lazy(() => import('../screens/qualidade').then((m) => ({ default: m.Qualidade })))
+const Relatorios = lazy(() => import('../screens/relatorios').then((m) => ({ default: m.Relatorios })))
 import { Painel } from '../screens/painel'
 import { Conciliacao } from '../screens/conciliacao'
 import { NovoPagamento } from '../screens/novo-pagamento'
@@ -32,6 +33,7 @@ const MENU_LATERAL = [
     { tela: 'conciliacao', rotulo: 'Conciliação', icone: 'concilia' },
     { tela: 'obras', rotulo: 'Obras', icone: 'obras' },
     { tela: 'comparativo', rotulo: 'Comparativo', icone: 'comparar' },
+    { tela: 'relatorios', rotulo: 'Relatórios', icone: 'grafico' },
   ] },
   { grupo: 'Campo', itens: [
     { tela: 'diarios', rotulo: 'Diário', icone: 'diario' },
@@ -74,6 +76,7 @@ const ATALHOS_MAIS = [
   { tela: 'empreiteiros', rotulo: 'Empreiteiros', texto: 'Contratos e medições', icone: 'ferramenta' },
   { tela: 'fornecedores', rotulo: 'Fornecedores', texto: 'Cadastro de todas as obras', icone: 'fornecedor' },
   { tela: 'comparativo', rotulo: 'Comparativo das obras', texto: 'As obras lado a lado', icone: 'comparar' },
+  { tela: 'relatorios', rotulo: 'Relatórios', texto: 'Os números da obra em gráficos', icone: 'grafico' },
   { tela: 'usuarios', rotulo: 'Usuários', texto: 'Quem entra e em qual obra', icone: 'usuarios' },
   { tela: 'perfil', rotulo: 'Meu perfil', texto: 'Senha e saída', icone: 'perfil' },
 ]
@@ -90,7 +93,7 @@ const ACENDE = {
   planejamento: ['planejamento', 'campo'], equipamentos: ['equipamentos', 'campo'], materiais: ['materiais', 'campo'],
   qualidade: ['qualidade', 'campo'],
   pagamentos: ['pagamentos', 'mais'], pagamento: ['pagamentos', 'mais'], notas: ['notas', 'mais'], nota: ['notas', 'mais'],
-  empreiteiros: ['empreiteiros', 'mais'], empreiteiro: ['empreiteiros', 'mais'], fornecedores: ['fornecedores', 'mais'], comparativo: ['comparativo', 'mais'], usuarios: ['usuarios', 'mais'],
+  empreiteiros: ['empreiteiros', 'mais'], empreiteiro: ['empreiteiros', 'mais'], fornecedores: ['fornecedores', 'mais'], comparativo: ['comparativo', 'mais'], relatorios: ['relatorios', 'mais'], usuarios: ['usuarios', 'mais'],
   perfil: ['perfil', 'mais'], mais: ['', 'mais'],
 }
 
@@ -122,6 +125,7 @@ function Shell({ perfil, onSair }) {
       case 'obras': corpo = <Obras {...p} />; break
       case 'obra': corpo = <Obra {...p} aba={params.aba} />; break
       case 'comparativo': corpo = <Comparativo {...p} />; break
+      case 'relatorios': corpo = <Suspense fallback={<Carregando />}><Relatorios {...p} /></Suspense>; break
       case 'diario-hoje': corpo = <DiarioDeHoje {...p} />; break
       case 'diarios': corpo = <Diarios {...p} />; break
       case 'dia': corpo = <Dia {...p} params={params} />; break

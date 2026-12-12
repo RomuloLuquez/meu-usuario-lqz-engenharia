@@ -703,6 +703,22 @@ export async function resumoDoPainel(semanaInicio) {
   })
 }
 
+// ── Relatórios (BI): só o gestor ──────────────────────────────
+// Uma busca só com as listas da obra escolhida que os painéis usam. As contas
+// ficam em src/lib/bi.js. Tem valor em reais (contratos de empreiteiros):
+// no Supabase, a RLS dessas tabelas já fecha para quem não é gestor.
+export async function dadosDoBi() {
+  if (!obraAtualId) return falha(SEM_OBRA)
+  const obra = banco.obras.find((o) => o.id === obraAtualId)
+  return ok({
+    obra,
+    eap: daObra(banco.eap),
+    calendario: (await buscarCalendario()).data,
+    atividades: daObra(banco.atividades),
+    contratos: daObra(banco.contratosEmpreiteiro).map(montarContratoEmpreiteiro),
+  })
+}
+
 // ── Qualidade: pendências da vistoria rápida (Fase 5) ─────────
 // Gestor e engenheiro de campo. A empresa que corrige vem do cadastro de
 // fornecedores, mas o campo só recebe o NOME (nunca documento nem telefone):

@@ -80,3 +80,12 @@ Uma linha por item aprovado na página "Testes do LQZ Engenharia": data, o que m
 - 10/12/2026 · Qualidade · Gemba Walk: excluir pede confirmação; engenheiro de campo não exclui nem vê R$.
 - 10/12/2026 · Qualidade · Gemba Walk: APTO302 mostra só a observação dela e zera o filtro.
 - 10/12/2026 · Qualidade · Gemba Walk: no celular as colunas empilham sem rolar para o lado.
+
+## Rodada 9 · Relatórios: Executivo · 12/12/2026
+
+- 12/12/2026 · Relatórios · Executivo: abre pelo menu lateral e por Mais no celular, com o item aceso.
+- 12/12/2026 · Relatórios · Executivo: APTO302 com Evolução 58% (planejado 83%), Prazo 49 dias e Custo medido R$ 35.000,00 (54%).
+- 12/12/2026 · Relatórios · Executivo: Curva S legível (planejado, real, "hoje") com a nota de estimativa; PPC 63% (27 de 43).
+- 12/12/2026 · Relatórios · Executivo: trocar para EMLR troca todos os números (20%, 78 dias, R$ 0,00, PPC 25%).
+- 12/12/2026 · Relatórios · Executivo: boletim novo em Empreiteiros sobe o Custo medido.
+- 12/12/2026 · Relatórios · Executivo: engenheiro de campo e cliente não veem Relatórios; no celular tudo empilha.

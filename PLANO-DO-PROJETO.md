@@ -220,6 +220,21 @@ curso, adaptado a este app. Construída em quatro etapas: Pendências → FVS �
   - Só o gestor exclui (com confirmação).
 - **Relatório imprimível**: próxima etapa.
 
+### Relatórios (só o Gestor) — Fase 6, acrescentada em 10/12/2026
+O "BI" da obra escolhida: gráficos feitos à mão (CSS e SVG, sem biblioteca), lendo o que os outros
+módulos já lançaram. Uma obra por vez, como o resto do app; trocar de obra troca todos os números.
+Painel sem dado não quebra: mostra "Painel bloqueado" e diz qual módulo libera. Construído em quatro
+etapas (você, 10/12/2026):
+1. **Executivo (pronto):** Evolução (% real × % planejado para hoje, pela EAP), Prazo (dias até o
+   término da obra) e Custo medido (soma dos boletins dos contratos de empreiteiros; a medição do
+   cliente ainda não tem valores). Curva S semana a semana (planejado × real) e PPC geral (atividades
+   concluídas da lista da semana, da semana atual para trás). Como a EAP guarda só o % de hoje, o real
+   das semanas passadas é **estimado** (cada atividade sobe em linha reta do início até hoje), e a tela
+   diz isso.
+2. Ritmo e produção (PPC por semana, Pareto das causas, clima e efetivo).
+3. Contratos e medições; Materiais.
+4. Qualidade e entrega; filtros por empresa e período; modo impressão.
+
 ## Unidade principal
 
 **obra** — vai existir mais de uma? **sim** (você toca 12 ao mesmo tempo — você). Alguém trabalha em

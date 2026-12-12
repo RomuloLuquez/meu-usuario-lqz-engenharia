@@ -38,7 +38,7 @@ conferir('grupo não fica dentro da própria filha',
   (await salvarAtividadeDaEap({ id: 'p2', titulo: 'Hidráulica', inicio: '2026-12-01', fim: '2026-12-09', pai_id: nova.id })).erro,
   'Uma atividade não pode ficar dentro dela mesma.')
 const movida = (await salvarAtividadeDaEap({ id: nova.id, titulo: 'Teste de pressão', inicio: '2026-12-09', fim: '2026-12-10', pai_id: null })).data
-conferir('editar e mudar de lugar: vai para o fim da raiz', [movida.pai_id, movida.ordem, movida.fim], [null, 6, '2026-12-10'])
+conferir('editar e mudar de lugar: vai para o fim da raiz', [movida.pai_id, movida.ordem, movida.fim], [null, 7, '2026-12-10'])
 conferir('editar não duplica', (await listarEap()).data.filter((x) => x.titulo === 'Teste de pressão').length, 1)
 
 await arquivarAtividadeDaEap('p3', true)
