@@ -1,7 +1,8 @@
 // Diário de hoje — tela inicial do Engenheiro de Campo. Feita para o polegar.
 // Abre no diário de hoje se ele já existe. Sem nenhum valor em reais.
 import { useState } from 'react'
-import { buscarDiarioDoDia, salvarDiario, listarAtividadesDaSemana, mudarSituacaoDaAtividade } from '../lib/dados'
+import { buscarDiarioDoDia, salvarDiario, enviarFoto, listarAtividadesDaSemana, mudarSituacaoDaAtividade } from '../lib/dados'
+import { Foto, TirarFoto } from '../components/fotos'
 import { CLIMAS } from '../lib/situacoes'
 import { pode } from '../lib/permissoes'
 import { dataPorExtenso, diaDaSemana, dataCurta, hojeIso, segundaDaSemana } from '../lib/formato'
@@ -41,6 +42,14 @@ function Formulario({ diario, hoje, perfil, avisar, aoSalvar }) {
   const [salvando, setSalvando] = useState(false)
   // Diário que outra pessoa lançou: o Usuário só lê. Quem garante é o banco; a tela só avisa antes.
   const podeSalvar = !diario || pode('diario.editar', perfil, diario.created_by)
+
+  // A foto já chega reduzida; aqui só sobe e grava. Recarrega para ela aparecer.
+  async function enviar(foto) {
+    const { erro } = await enviarFoto({ foto, diarioId: diario.id, dia: hoje })
+    if (erro) { avisar(erro); return }
+    avisar('Foto enviada')
+    aoSalvar()
+  }
 
   async function salvar() {
     if (salvando) return
@@ -83,10 +92,8 @@ function Formulario({ diario, hoje, perfil, avisar, aoSalvar }) {
         <div className="campo">
           <span className="rotulo">Fotos</span>
           <div className="fotos">
-            {(diario?.fotos ?? []).map((f) => (
-              <div key={f.id} className="foto" style={{ background: f.cor }}><span>{f.legenda}</span></div>
-            ))}
-            <button type="button" className="add-foto" onClick={() => avisar('A câmera entra no módulo Campo')}><Icon nome="camera" />Tirar foto</button>
+            {(diario?.fotos ?? []).map((f) => <Foto key={f.id} foto={f} />)}
+            {pode('fotos.criar', perfil) && <TirarFoto diarioId={diario?.id} avisar={avisar} aoEscolher={enviar} />}
           </div>
         </div>
         {podeSalvar

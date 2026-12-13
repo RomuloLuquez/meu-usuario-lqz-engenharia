@@ -2,6 +2,7 @@
 // Nenhum valor, nenhum texto de diário, nenhum cronograma.
 import { useObra } from '../lib/ObraContext'
 import { listarFotos } from '../lib/dados'
+import { Foto } from '../components/fotos'
 import { dataBR, dataCurta } from '../lib/formato'
 import { Cabecalho, Bloco, Etiqueta, Carregando, Erro, Vazio } from '../components'
 import { useCarga } from '../components/useCarga'
@@ -55,7 +56,7 @@ export function Fotos() {
 function GradeDeFotos({ fotos }) {
   return (
     <div className="fotos">
-      {fotos.map((f) => <div key={f.id} className="foto" style={{ background: f.cor }}><span>{dataCurta(f.data)} · {f.legenda}</span></div>)}
+      {fotos.map((f) => <Foto key={f.id} foto={f} legenda={`${dataCurta(f.data)} · ${f.legenda ?? 'Foto'}`} />)}
     </div>
   )
 }

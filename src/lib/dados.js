@@ -23,7 +23,7 @@ import { mensagemDoLogin, mensagemDaConta } from './acesso.js'
 import { hojeIso, arredondar, centavos, momentoLocal } from './formato.js'
 import { falta, situacaoDoPagamento, situacaoDaNota, pagamentoPendente, notaPendente, motivoParaNaoVincular } from './conciliacao.js'
 import { alertaDeDevolucao, ponteDasObras } from './obras.js'
-import { motivoParaNaoSalvarDiario, mensagemDoDiario } from './diario.js'
+import { motivoParaNaoSalvarDiario, mensagemDoDiario, caminhoDaFoto, mensagemDaFoto } from './diario.js'
 import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade, quantidadeNoAlmoxarifado } from './materiais.js'
 import { saldoDosMovimentos, insumoCritico, saidaNaEntrega, motivoParaNaoBaixar } from './estoque.js'
 import {
@@ -367,7 +367,7 @@ export async function buscarDiarioDoDia(data) {
   if (!d) return { data: null, erro: null }
   const fotos = await supabase.from('fotos').select(CAMPOS_FOTO).eq('diario_id', d.id).order('created_at')
   if (fotos.error) return { data: null, erro: ERRO_DIARIO }
-  return { data: { ...d, fotos: fotos.data }, erro: null }
+  return { data: { ...d, fotos: await comEndereco(fotos.data) }, erro: null }
 }
 
 // Grava o diário do dia: cria se ainda não existe (id vazio), senão edita o que já está lá.
@@ -397,7 +397,55 @@ export async function listarFotos({ soVisiveisAoCliente } = {}) {
     return (soVisiveisAoCliente ? consulta.eq('visivel_cliente', true) : consulta).order('data', { ascending: false }).order('id')
   })
   if (error) return { data: null, erro: 'Não foi possível carregar as fotos.' }
+  return { data: await comEndereco(data), erro: null }
+}
+
+// O bucket é privado: cada foto ganha um endereço assinado que vale 1 hora, só para quem
+// pode ver a linha da foto. Foto de exemplo (sem arquivo) fica sem endereço e a tela pinta a cor.
+const VALIDADE_DO_ENDERECO = 60 * 60
+async function comEndereco(fotos) {
+  if (!fotos.length) return fotos
+  const { data } = await supabase.storage.from('fotos').createSignedUrls(fotos.map((f) => f.caminho), VALIDADE_DO_ENDERECO)
+  const url = new Map((data ?? []).filter((u) => u.signedUrl).map((u) => [u.path, u.signedUrl]))
+  return fotos.map((f) => ({ ...f, url: url.get(f.caminho) ?? null }))
+}
+
+// Envia a foto (já reduzida pela tela) e grava a linha. A foto nasce escondida do cliente.
+// Se a linha não gravar, o arquivo enviado é apagado: nada de arquivo órfão no bucket.
+export async function enviarFoto({ foto, diarioId, dia, legenda }) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const id = crypto.randomUUID()
+  const caminho = caminhoDaFoto(obraAtualBanco, dia, id)
+  const envio = await supabase.storage.from('fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: false })
+  if (envio.error) return { data: null, erro: mensagemDaFoto(envio.error) }
+  const { data, error } = await supabase.from('fotos')
+    .insert({ id, obra_id: obraAtualBanco, diario_id: diarioId, caminho, legenda: legenda?.trim() || null, data: dia })
+    .select(CAMPOS_FOTO).single()
+  if (error) {
+    await supabase.storage.from('fotos').remove([caminho])
+    return { data: null, erro: mensagemDaFoto(error) }
+  }
   return { data, erro: null }
+}
+
+// Liberar ou esconder para o cliente (só a gestão; o banco recusa os outros).
+export async function liberarFotoAoCliente(id, visivel) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('fotos').update({ visivel_cliente: visivel }).eq('id', id).select('id')
+  if (error) return { data: null, erro: mensagemDaFoto(error) }
+  if (!data.length) return { data: null, erro: 'Você não tem permissão para mudar esta foto.' }
+  return { data: true, erro: null }
+}
+
+// Apagar a foto: a linha primeiro (quem não pode é recusado aqui), depois o arquivo.
+export async function apagarFoto(foto) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('fotos').delete().eq('id', foto.id).select('id')
+  if (error) return { data: null, erro: mensagemDaFoto(error) }
+  if (!data.length) return { data: null, erro: 'Você não tem permissão para apagar esta foto.' }
+  await supabase.storage.from('fotos').remove([foto.caminho])
+  return { data: true, erro: null }
 }
 
 export function listarEquipamentos({ incluirDevolvidos = false } = {}) {

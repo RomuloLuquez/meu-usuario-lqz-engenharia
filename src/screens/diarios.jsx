@@ -1,5 +1,8 @@
 // Diários anteriores da obra escolhida, e o Dia (um diário aberto).
-import { listarDiarios, buscarDiarioDoDia } from '../lib/dados'
+import { useState } from 'react'
+import { listarDiarios, buscarDiarioDoDia, liberarFotoAoCliente, apagarFoto } from '../lib/dados'
+import { pode } from '../lib/permissoes'
+import { Foto } from '../components/fotos'
 import { dataBR, dataPorExtenso } from '../lib/formato'
 import { Cabecalho, Bloco, Etiqueta, Carregando, Erro, Vazio } from '../components'
 import { useCarga } from '../components/useCarga'
@@ -34,9 +37,21 @@ export function Diarios({ goto }) {
   )
 }
 
-export function Dia({ goto, params }) {
+export function Dia({ goto, params, perfil, avisar }) {
   const data = params?.data
-  const { data: d, erro, carregando } = useCarga(() => buscarDiarioDoDia(data))
+  const { data: d, erro, carregando, recarregar } = useCarga(() => buscarDiarioDoDia(data))
+  const [mexendo, setMexendo] = useState(null)
+  const podeLiberar = pode('fotos.liberar_cliente', perfil)
+  const podeApagar = pode('fotos.apagar', perfil)
+
+  async function mexer(foto, acao) {
+    setMexendo(foto.id)
+    const { erro: e } = acao === 'apagar' ? await apagarFoto(foto) : await liberarFotoAoCliente(foto.id, !foto.visivel_cliente)
+    setMexendo(null)
+    if (e) { avisar(e); return }
+    avisar(acao === 'apagar' ? 'Foto apagada' : foto.visivel_cliente ? 'Foto escondida do cliente' : 'Foto liberada ao cliente')
+    recarregar()
+  }
   const voltar = () => goto('diarios')
   if (carregando) return <><Cabecalho titulo="Dia" onVoltar={voltar} /><Carregando /></>
   if (erro || !d) return <><Cabecalho titulo="Dia" onVoltar={voltar} /><Erro texto={erro ?? 'Diário não encontrado nesta obra.'} /></>
@@ -56,7 +71,17 @@ export function Dia({ goto, params }) {
           <div className="bloco-corpo">
             {d.fotos.length === 0 ? 'Nenhuma foto neste dia.' : (
               <div className="fotos">
-                {d.fotos.map((f) => <div key={f.id} className="foto" style={{ background: f.cor }}><span>{f.legenda}{f.visivel_cliente ? '' : ' · oculta ao cliente'}</span></div>)}
+                {d.fotos.map((f) => (
+                  <div key={f.id} className="foto-com-acoes">
+                    <Foto foto={f} legenda={`${f.legenda ?? 'Foto'}${f.visivel_cliente ? ' · cliente vê' : ' · oculta ao cliente'}`} />
+                    {(podeLiberar || podeApagar) && (
+                      <div className="foto-acoes">
+                        {podeLiberar && <button type="button" className="btn pequeno" disabled={mexendo === f.id} onClick={() => mexer(f, 'liberar')}>{f.visivel_cliente ? 'Esconder do cliente' : 'Liberar ao cliente'}</button>}
+                        {podeApagar && <button type="button" className="btn pequeno" disabled={mexendo === f.id} onClick={() => window.confirm('Apagar esta foto? Não dá para desfazer.') && mexer(f, 'apagar')}>Apagar</button>}
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </div>
