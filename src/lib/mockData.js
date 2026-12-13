@@ -111,14 +111,6 @@ export const mockVinculos = [
   { id: 'v4', obra_id: 'o-emlr', pagamento_id: 'p6', nota_id: 'n5', valor: 4200, created_at: dia(-7) },
 ]
 
-export const mockEquipamentos = [
-  { id: 'e1', obra_id: 'o-apto302', nome: 'Escada extensível 7 m', codigo: 'ESC-02', origem: 'Próprio', fornecedor_id: null, situacao: 'Em uso', data_chegada: dia(-40), devolver_ate: null, observacao: null },
-  { id: 'e2', obra_id: 'o-emlr', nome: 'Betoneira 400 L', codigo: 'BET-01', origem: 'Próprio', fornecedor_id: null, situacao: 'Em uso', data_chegada: dia(-57), devolver_ate: null, observacao: null },
-  { id: 'e3', obra_id: 'o-emlr', nome: 'Andaime tubular (20 peças)', codigo: null, origem: 'Locado', fornecedor_id: 'f-locadora', situacao: 'Em uso', data_chegada: dia(-12), devolver_ate: dia(2), observacao: null },
-  { id: 'e4', obra_id: 'o-emlr', nome: 'Martelete rompedor', codigo: 'MR-7', origem: 'Locado', fornecedor_id: 'f-locadora', situacao: 'Parado', data_chegada: dia(-20), devolver_ate: dia(-5), observacao: 'Devolver na próxima ida à locadora' },
-  { id: 'e5', obra_id: 'o-emlr', nome: 'Caçamba 5 m³', codigo: null, origem: 'Locado', fornecedor_id: 'f-locadora', situacao: 'Devolvido', data_chegada: dia(-30), devolver_ate: dia(-23), observacao: null },
-]
-
 // Cronograma: só a Escola tem. O Apartamento mostra o estado vazio.
 export const mockServicos = [
   { id: 's1', obra_id: 'o-emlr', item: '1.1', descricao: 'Demolição de piso', unidade: 'm²', quantidade: 800, inicio_previsto: '2026-09-01', fim_previsto: '2026-09-30', percentual_realizado: 100 },

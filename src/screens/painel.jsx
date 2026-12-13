@@ -24,9 +24,10 @@ export function Painel({ goto, perfil }) {
   const c = r.conciliacao
   // Sem o módulo Diário, o banco não devolve o diário: não dá para dizer que falta.
   const veDiario = moduloVisivel(perfil, 'diario')
+  const veEquipamentos = moduloVisivel(perfil, 'equipamentos')
   const pendencias = []
   if (veDiario && !r.diario) pendencias.push({ chave: 'diario', texto: 'Diário de hoje não lançado', cor: 'crit', tela: 'diario-hoje' })
-  r.alertasLocacao.forEach((e) => pendencias.push({
+  if (veEquipamentos) r.alertasLocacao.forEach((e) => pendencias.push({
     chave: e.id, tela: 'equipamentos',
     texto: `${e.nome}: ${e.alerta === 'vencida' ? 'devolução venceu' : 'devolver até'} ${dataCurta(e.devolver_ate)}`,
     cor: e.alerta === 'vencida' ? 'crit' : 'aten',
@@ -58,10 +59,10 @@ export function Painel({ goto, perfil }) {
           <Numero rotulo="Efetivo hoje" valor={r.efetivo ?? '—'} cor="info"
             extra={r.diario ? `${r.diario.efetivo_proprio} próprios + ${r.diario.efetivo_terceiros} terceiros` : 'sem diário'} />
           </>}
-          <Numero rotulo="Equipamentos" valor={r.equipamentosNaObra}
+          {veEquipamentos && <Numero rotulo="Equipamentos" valor={r.equipamentosNaObra}
             cor={r.alertasLocacao.some((e) => e.alerta === 'vencida') ? 'crit' : r.alertasLocacao.length ? 'aten' : ''}
             extra={r.alertasLocacao.length ? `${r.alertasLocacao.length} ${r.alertasLocacao.length > 1 ? "locações" : "locação"} com alerta` : `${r.equipamentosEmUso} em uso`}
-            onClick={() => goto('equipamentos')} />
+            onClick={() => goto('equipamentos')} />}
           <Numero rotulo="Semana" valor={`${r.semanaFeitas}/${r.semanaTotal}`} cor={r.naoFeitas.length ? 'crit' : 'ok'}
             extra={r.naoFeitas.length ? `${r.naoFeitas.length} não feita` : 'atividades concluídas'} onClick={() => goto('planejamento', { aba: 'Curto prazo' })} />
         </div>

@@ -55,7 +55,6 @@ const banco = structuredClone({
   profiles: mock.mockProfiles, obras: mock.mockObras, contratos: mock.mockContratos,
   membros: mock.mockMembros, fornecedores: mock.mockFornecedores,
   pagamentos: mock.mockPagamentos, notas: mock.mockNotas, vinculos: mock.mockVinculos,
-  equipamentos: mock.mockEquipamentos,
   servicos: mock.mockServicos, precos: mock.mockServicosPrecos,
   atividades: mock.mockAtividades, medicoes: mock.mockMedicoes,
   materiais: mock.mockMateriais, pedidos: mock.mockPedidos, pedidoHistorico: mock.mockPedidoHistorico,
@@ -448,15 +447,29 @@ export async function apagarFoto(foto) {
   return { data: true, erro: null }
 }
 
-export function listarEquipamentos({ incluirDevolvidos = false } = {}) {
-  if (!obraAtualId) return falha(SEM_OBRA)
+// ── Equipamentos (do banco desde a Fase 4) ────────────────────
+// A RLS decide: quem vê a obra e tem o módulo Equipamentos. A locadora vem por uma função que
+// devolve só o nome (a ficha do fornecedor, com CNPJ e telefone, é de outro módulo).
+const CAMPOS_EQUIPAMENTO = 'id, obra_id, nome, codigo, origem, fornecedor_id, situacao, data_chegada, devolver_ate, observacao'
+const ERRO_EQUIPAMENTOS = 'Não foi possível carregar os equipamentos. Confira a internet e tente de novo.'
+
+export async function listarEquipamentos({ incluirDevolvidos = false } = {}) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const [equipamentos, locadoras] = await Promise.all([
+    todasAsLinhas(() => {
+      const consulta = supabase.from('equipamentos').select(CAMPOS_EQUIPAMENTO).eq('obra_id', obraAtualBanco)
+      return (incluirDevolvidos ? consulta : consulta.neq('situacao', 'Devolvido')).order('nome').order('id')
+    }),
+    supabase.rpc('locadoras_dos_equipamentos'),
+  ])
+  if (equipamentos.error || locadoras.error) return { data: null, erro: ERRO_EQUIPAMENTOS }
   const hoje = hojeIso()
-  let lista = daObra(banco.equipamentos)
-  if (!incluirDevolvidos) lista = lista.filter((e) => e.situacao !== 'Devolvido')
-  return ok(lista.map((e) => ({
-    ...e, locadora_nome: e.fornecedor_id ? nomeFornecedor(e.fornecedor_id) : null,
+  const nome = new Map(locadoras.data.map((l) => [l.id, l.nome]))
+  return { data: equipamentos.data.map((e) => ({
+    ...e, locadora_nome: e.fornecedor_id ? (nome.get(e.fornecedor_id) ?? 'Sem fornecedor') : null,
     alerta: alertaDeDevolucao(e, hoje),
-  })).sort((a, b) => a.nome.localeCompare(b.nome)))
+  })), erro: null }
 }
 
 export function listarAtividadesDaSemana(semanaInicio) {
@@ -891,7 +904,9 @@ export async function resumoDoPainel(semanaInicio) {
     if (lido.error) return { data: null, erro: ERRO_DIARIO }
     diario = lido.data
   }
-  const equipamentos = (await listarEquipamentos()).data
+  const lidos = await listarEquipamentos()
+  if (lidos.erro) return lidos
+  const equipamentos = lidos.data
   const atividades = daObra(banco.atividades).filter((a) => a.semana_inicio === semanaInicio)
   const conciliacao = (await resumoDaConciliacao()).data
   const obra = banco.obras.find((o) => o.id === obraAtualId)
@@ -1167,6 +1182,10 @@ export async function comparativoDasObras() {
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const doDia = await supabase.from('diarios').select('obra_id, efetivo_proprio, efetivo_terceiros').eq('data', hoje)
   if (doDia.error) return { data: null, erro: ERRO_DIARIO }
+  // Equipamentos ainda na obra, de todas as obras que a pessoa vê: outra consulta só.
+  const emObra = await todasAsLinhas(() => supabase.from('equipamentos')
+    .select('id, obra_id, origem, situacao, devolver_ate').not('obra_id', 'is', null).neq('situacao', 'Devolvido').order('id'))
+  if (emObra.error) return { data: null, erro: ERRO_EQUIPAMENTOS }
   // Só as obras que a pessoa vê: a ponte guarda as que o banco devolveu (RLS) e têm par no exemplo.
   const liberadas = new Set(ponte.values())
   return ok(banco.obras.filter((o) => liberadas.has(o.id)).map((o) => {
@@ -1174,7 +1193,7 @@ export async function comparativoDasObras() {
     const diario = doDia.data.find((d) => d.obra_id === idNoBanco(o.id))
     const pags = doObra(banco.pagamentos).map(montarPagamento).filter(pagamentoPendente)
     const notas = doObra(banco.notas).map(montarNota).filter(notaPendente)
-    const equip = doObra(banco.equipamentos).filter((e) => e.situacao !== 'Devolvido')
+    const equip = emObra.data.filter((e) => e.obra_id === idNoBanco(o.id))
     return {
       id: idNoBanco(o.id), codigo: o.codigo, nome: o.nome, tipo: o.tipo, situacao: o.situacao,
       avanco: o.percentual_avanco,
