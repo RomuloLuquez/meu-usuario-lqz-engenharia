@@ -2,6 +2,7 @@
 // Ranking por tipo no topo, quadro de três colunas (Pendente · Em andamento ·
 // Resolvido) movido por botões, sem arrastar. No celular as colunas empilham.
 // A tela muda na hora (otimista) e desfaz se a camada de dados recusar.
+import { pode } from '../lib/permissoes'
 import { useRef, useState } from 'react'
 import { listarObservacoesGemba, criarObservacaoGemba, moverObservacaoGemba, excluirObservacaoGemba } from '../lib/dados'
 import {
@@ -79,7 +80,7 @@ function GembaDaObra({ inicial, avisar, perfil }) {
         <NovaObservacao responsaveis={responsaveisDoGemba(observacoes)} autor={perfil.nome} onCriar={criar} onFechar={fechar} />
       )}
       {aberta && (
-        <FolhaObservacao o={aberta} hoje={hoje} podeExcluir={perfil.role === 'Gestor'} onMover={mover} onExcluir={excluir} onFechar={fechar} />
+        <FolhaObservacao o={aberta} hoje={hoje} podeExcluir={pode('gemba.apagar', perfil)} onMover={mover} onExcluir={excluir} onFechar={fechar} />
       )}
     </>
   )

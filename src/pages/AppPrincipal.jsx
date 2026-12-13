@@ -1,8 +1,10 @@
-// Casca do Gestor: vê tudo, de todas as obras — uma obra por vez.
+// Casca de quem trabalha nas obras (Admin mestre, Gerente e Usuário). Uma obra por vez.
+// O menu e as telas mostram só os módulos ligados para a pessoa (src/lib/permissoes.js).
 import { lazy, Suspense } from 'react'
 import { ObraProvider, useObra } from '../lib/ObraContext'
 import { Casca, Carregando, Vazio, EmConstrucao, Atalhos, Cabecalho, useAviso } from '../components'
 import { useRota } from './useRota'
+import { pode, telaInicial, telaPermitida } from '../lib/permissoes'
 // Qualidade chega num pacote à parte, só quando é aberta: o app inicial fica leve.
 const Qualidade = lazy(() => import('../screens/qualidade').then((m) => ({ default: m.Qualidade })))
 const Relatorios = lazy(() => import('../screens/relatorios').then((m) => ({ default: m.Relatorios })))
@@ -24,7 +26,7 @@ import { Empreiteiros, FichaEmpreiteiro } from '../screens/empreiteiros'
 import { Servicos } from '../screens/servicos'
 import { Medicao } from '../screens/medicao'
 import { Fornecedores } from '../screens/fornecedores'
-import { Usuarios } from '../screens/usuarios'
+import { Equipe } from '../screens/equipe'
 import { MeuPerfil } from '../screens/perfil'
 
 const MENU_LATERAL = [
@@ -49,7 +51,7 @@ const MENU_LATERAL = [
     { tela: 'fornecedores', rotulo: 'Fornecedores', icone: 'fornecedor' },
   ] },
   { grupo: 'Conta', itens: [
-    { tela: 'usuarios', rotulo: 'Usuários', icone: 'usuarios' },
+    { tela: 'equipe', rotulo: 'Equipe', icone: 'usuarios' },
     { tela: 'perfil', rotulo: 'Meu perfil', icone: 'perfil' },
   ] },
 ]
@@ -77,7 +79,7 @@ const ATALHOS_MAIS = [
   { tela: 'fornecedores', rotulo: 'Fornecedores', texto: 'Cadastro de todas as obras', icone: 'fornecedor' },
   { tela: 'comparativo', rotulo: 'Comparativo das obras', texto: 'As obras lado a lado', icone: 'comparar' },
   { tela: 'relatorios', rotulo: 'Relatórios', texto: 'Os números da obra em gráficos', icone: 'grafico' },
-  { tela: 'usuarios', rotulo: 'Usuários', texto: 'Quem entra e em qual obra', icone: 'usuarios' },
+  { tela: 'equipe', rotulo: 'Equipe', texto: 'Aprovar contas, papéis e módulos', icone: 'usuarios' },
   { tela: 'perfil', rotulo: 'Meu perfil', texto: 'Senha e saída', icone: 'perfil' },
 ]
 
@@ -93,25 +95,30 @@ const ACENDE = {
   planejamento: ['planejamento', 'campo'], equipamentos: ['equipamentos', 'campo'], materiais: ['materiais', 'campo'],
   qualidade: ['qualidade', 'campo'],
   pagamentos: ['pagamentos', 'mais'], pagamento: ['pagamentos', 'mais'], notas: ['notas', 'mais'], nota: ['notas', 'mais'],
-  empreiteiros: ['empreiteiros', 'mais'], empreiteiro: ['empreiteiros', 'mais'], fornecedores: ['fornecedores', 'mais'], comparativo: ['comparativo', 'mais'], relatorios: ['relatorios', 'mais'], usuarios: ['usuarios', 'mais'],
+  empreiteiros: ['empreiteiros', 'mais'], empreiteiro: ['empreiteiros', 'mais'], fornecedores: ['fornecedores', 'mais'], comparativo: ['comparativo', 'mais'], relatorios: ['relatorios', 'mais'], equipe: ['equipe', 'mais'],
   perfil: ['perfil', 'mais'], mais: ['', 'mais'],
 }
 
-export default function AppGestor({ perfil, onSair }) {
+export default function AppPrincipal({ perfil, onSair }) {
   return <ObraProvider perfil={perfil}><Shell perfil={perfil} onSair={onSair} /></ObraProvider>
 }
 
 function Shell({ perfil, onSair }) {
   const { obraId, carregando } = useObra()
-  const [rota, goto] = useRota('painel', PAIS)
+  const [rota, goto] = useRota(telaInicial(perfil), PAIS)
   const [aviso, avisar] = useAviso()
-  const { screen, params } = rota
+  const { params } = rota
+  // Tela de módulo desligado (ou que a pessoa não pode abrir) volta para o início.
+  const screen = telaPermitida(perfil, rota.screen) ? rota.screen : telaInicial(perfil)
+  const menu = filtrarMenus(perfil)
   const p = { goto, avisar, perfil }
 
   let corpo
   if (carregando) corpo = <Carregando />
-  else if (!obraId && !['usuarios', 'perfil', 'fornecedores'].includes(screen)) {
-    corpo = <div className="miolo"><Vazio titulo="Nenhuma obra cadastrada" texto="Comece criando a primeira obra." /></div>
+  else if (!obraId && !['equipe', 'perfil', 'fornecedores'].includes(screen)) {
+    corpo = <div className="miolo">{pode('obra.criar', perfil)
+      ? <Vazio titulo="Nenhuma obra cadastrada" texto="Comece criando a primeira obra." />
+      : <Vazio titulo="Nenhuma obra liberada para você" texto="Peça ao administrador para incluir você na obra em que trabalha." />}</div>
   } else {
     switch (screen) {
       case 'painel': corpo = <Painel {...p} />; break
@@ -138,19 +145,28 @@ function Shell({ perfil, onSair }) {
       case 'servicos': corpo = <Servicos {...p} />; break
       case 'medicao': corpo = <Medicao {...p} />; break
       case 'fornecedores': corpo = <Fornecedores {...p} />; break
-      case 'usuarios': corpo = <Usuarios {...p} />; break
+      case 'equipe': corpo = <Equipe {...p} />; break
       case 'perfil': corpo = <MeuPerfil {...p} onSair={onSair} />; break
-      case 'campo': corpo = <><Cabecalho titulo="Campo" /><div className="miolo"><Atalhos itens={ATALHOS_CAMPO} goto={goto} /></div></>; break
-      case 'mais': corpo = <><Cabecalho titulo="Mais" /><div className="miolo"><Atalhos itens={ATALHOS_MAIS} goto={goto} /></div></>; break
-      default: corpo = <EmConstrucao titulo="Tela não encontrada" texto="" onVoltar={() => goto('painel')} />
+      case 'campo': corpo = <><Cabecalho titulo="Campo" /><div className="miolo"><Atalhos itens={menu.campo} goto={goto} /></div></>; break
+      case 'mais': corpo = <><Cabecalho titulo="Mais" /><div className="miolo"><Atalhos itens={menu.mais} goto={goto} /></div></>; break
+      default: corpo = <EmConstrucao titulo="Tela não encontrada" texto="" onVoltar={() => goto(telaInicial(perfil))} />
     }
   }
 
   return (
-    <Casca perfil={perfil} menuLateral={MENU_LATERAL} menuInferior={MENU_INFERIOR}
+    <Casca perfil={perfil} menuLateral={menu.lateral} menuInferior={menu.inferior}
       ativos={ACENDE[screen] ?? []} goto={goto} onSair={onSair} aviso={aviso}>
       {/* key: trocar de obra remonta a tela inteira — nada da obra anterior sobra. */}
       <div key={obraId ?? 'sem-obra'}>{corpo}</div>
     </Casca>
   )
+}
+
+// Só o que a pessoa abre. Grupo vazio some; o atalho "Campo" some se não sobrar nada dentro.
+function filtrarMenus(perfil) {
+  const pode = (i) => telaPermitida(perfil, i.tela)
+  const campo = ATALHOS_CAMPO.filter(pode)
+  const lateral = MENU_LATERAL.map((g) => ({ ...g, itens: g.itens.filter(pode) })).filter((g) => g.itens.length)
+  const inferior = MENU_INFERIOR.filter((i) => (i.tela === 'campo' ? campo.length > 0 : pode(i)))
+  return { lateral, inferior, campo, mais: ATALHOS_MAIS.filter(pode) }
 }

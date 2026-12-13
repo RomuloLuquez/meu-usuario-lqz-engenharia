@@ -2,6 +2,7 @@
 // Cada cartão anda pelas colunas por botão (← →), sem arrastar. Ao ir para
 // "Aprovado / Ativo" abre o cadastro do valor (Global ou Por escopo).
 // Não é a medição do cliente (screens/medicao.jsx): aqui é o que a obra paga.
+import { pode } from '../lib/permissoes'
 import { useState } from 'react'
 import {
   listarContratosEmpreiteiro, criarContratoEmpreiteiro, moverContratoEmpreiteiro, listarFornecedores,
@@ -21,7 +22,7 @@ import { Folha } from './materiais'
 const TITULO = 'Empreiteiros'
 const porcento = (n) => `${Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
 
-export function Empreiteiros({ avisar, goto }) {
+export function Empreiteiros({ avisar, goto, perfil }) {
   const { data, erro, carregando, recarregar } = useCarga(() => juntar({
     contratos: listarContratosEmpreiteiro(), fornecedores: listarFornecedores(),
   }))
@@ -39,10 +40,11 @@ export function Empreiteiros({ avisar, goto }) {
       </>
     )
   }
-  return <Quadro inicial={data} avisar={avisar} goto={goto} />
+  return <Quadro inicial={data} avisar={avisar} goto={goto} perfil={perfil} />
 }
 
-function Quadro({ inicial, avisar, goto }) {
+function Quadro({ inicial, avisar, goto, perfil }) {
+  const podeMover = pode('empreiteiros.editar', perfil)
   const [contratos, setContratos] = useState(inicial.contratos)
   // { tipo: 'novo' } | { tipo: 'valor', contrato }
   const [folha, setFolha] = useState(null)
@@ -77,7 +79,7 @@ function Quadro({ inicial, avisar, goto }) {
   return (
     <>
       <Cabecalho titulo={TITULO} sub="Contratos e medições desta obra"
-        acao={<button type="button" className="acao-topo" onClick={() => setFolha({ tipo: 'novo' })}><Icon nome="mais1" />Novo contrato</button>} />
+        acao={pode('empreiteiros.criar', perfil) && <button type="button" className="acao-topo" onClick={() => setFolha({ tipo: 'novo' })}><Icon nome="mais1" />Novo contrato</button>} />
       <div className="miolo">
         {contratos.length === 0 ? (
           <Vazio icone="fornecedor" titulo="Nenhum contrato de empreiteiro nesta obra"
@@ -99,7 +101,7 @@ function Quadro({ inicial, avisar, goto }) {
                   <section key={coluna} className="quadro-coluna" role="listitem" aria-label={coluna}>
                     <header><span>{coluna}</span><span className="conta">{doCol.length}</span></header>
                     {doCol.length === 0 && <p className="nenhum">Nenhum contrato.</p>}
-                    {doCol.map((c) => <CartaoContrato key={c.id} c={c} onMover={pedirMover} onAbrir={() => goto('empreiteiro', { id: c.id })} />)}
+                    {doCol.map((c) => <CartaoContrato key={c.id} c={c} onMover={podeMover ? pedirMover : null} onAbrir={() => goto('empreiteiro', { id: c.id })} />)}
                   </section>
                 )
               })}
@@ -142,7 +144,7 @@ function CartaoContrato({ c, onMover, onAbrir }) {
           </button>
         </div>
       )}
-      <div className="mover">
+      {onMover && <div className="mover">
         {anterior && (
           <button type="button" className="btn pequeno" disabled={c.salvando} onClick={() => onMover(c, anterior)}
             aria-label={`Voltar para ${anterior}`} title={`Voltar para ${anterior}`}>←</button>
@@ -152,7 +154,7 @@ function CartaoContrato({ c, onMover, onAbrir }) {
             {c.salvando ? 'Salvando…' : `${proxima} →`}
           </button>
         )}
-      </div>
+      </div>}
     </article>
   )
 }
@@ -345,7 +347,7 @@ function FolhaValor({ contrato, onConfirmar, onFechar }) {
 }
 
 // ── Ficha de medição (abre pelo cartão) ──────────────────────
-export function FichaEmpreiteiro({ goto, avisar, params }) {
+export function FichaEmpreiteiro({ goto, avisar, perfil, params }) {
   const voltar = () => goto('empreiteiros')
   const { data, erro, carregando, recarregar } = useCarga(() => buscarFichaEmpreiteiro(params?.id))
   if (carregando) return <><Cabecalho titulo="Ficha de medição" onVoltar={voltar} /><Carregando /></>
@@ -362,10 +364,10 @@ export function FichaEmpreiteiro({ goto, avisar, params }) {
       </>
     )
   }
-  return <Ficha inicial={data} avisar={avisar} onVoltar={voltar} />
+  return <Ficha inicial={data} avisar={avisar} onVoltar={voltar} perfil={perfil} />
 }
 
-function Ficha({ inicial, avisar, onVoltar }) {
+function Ficha({ inicial, avisar, onVoltar, perfil }) {
   const [ficha, setFicha] = useState(inicial)
   const [nova, setNova] = useState(false)
   const { contrato: c, itens, boletins } = ficha
@@ -383,7 +385,7 @@ function Ficha({ inicial, avisar, onVoltar }) {
   return (
     <>
       <Cabecalho titulo={c.fornecedor_nome} sub={c.descricao} onVoltar={onVoltar}
-        acao={ativo && <button type="button" className="acao-topo" onClick={() => setNova(true)}><Icon nome="mais1" />Nova medição</button>} />
+        acao={ativo && pode('empreiteiros.lancar_boletim', perfil) && <button type="button" className="acao-topo" onClick={() => setNova(true)}><Icon nome="mais1" />Nova medição</button>} />
       <div className="miolo">
         <div className="etiquetas">
           <Etiqueta lista="contrato_empreiteiro" valor={c.situacao} />

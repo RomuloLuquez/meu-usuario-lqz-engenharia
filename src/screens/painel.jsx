@@ -1,11 +1,12 @@
 // Painel do dia — tela inicial do Gestor. Mostra SÓ a obra escolhida.
 // Para ver as obras lado a lado existe a tela Comparativo das obras.
+import { pode, telaPermitida } from '../lib/permissoes'
 import { resumoDoPainel, buscarObraAtual } from '../lib/dados'
 import { dataPorExtenso, dataCurta, hojeIso, reais, segundaDaSemana } from '../lib/formato'
 import { Cabecalho, Numero, Bloco, Etiqueta, Carregando, Erro, Icon } from '../components'
 import { useCarga, juntar } from '../components/useCarga'
 
-export function Painel({ goto }) {
+export function Painel({ goto, perfil }) {
   const hoje = hojeIso()
   const { data, erro, carregando } = useCarga(() => juntar({
     resumo: resumoDoPainel(segundaDaSemana(hoje)),
@@ -14,7 +15,7 @@ export function Painel({ goto }) {
 
   const cabecalho = (
     <Cabecalho titulo="Painel do dia" sub={dataPorExtenso(hoje)}
-      acao={<button type="button" className="acao-topo" onClick={() => goto('comparativo')}><Icon nome="comparar" /> Comparar obras</button>} />
+      acao={telaPermitida(perfil, 'comparativo') && <button type="button" className="acao-topo" onClick={() => goto('comparativo')}><Icon nome="comparar" /> Comparar obras</button>} />
   )
   if (carregando) return <>{cabecalho}<Carregando /></>
   if (erro) return <>{cabecalho}<Erro texto={erro} /></>
@@ -38,7 +39,7 @@ export function Painel({ goto }) {
         {data.obra.situacao !== 'Em andamento' && (
           <div className="faixa info">Esta obra está <b>{data.obra.situacao}</b>.</div>
         )}
-        <button type="button" className={`faixa ${temConciliacao ? 'crit' : ''}`} onClick={() => goto('conciliacao')}>
+        {pode('conciliacao.ver', perfil) && <button type="button" className={`faixa ${temConciliacao ? 'crit' : ''}`} onClick={() => goto('conciliacao')}>
           <Icon nome="concilia" />
           {temConciliacao ? (
             <span>
@@ -46,7 +47,7 @@ export function Painel({ goto }) {
               <br />Notas sem pagamento: <b>{c.notasSemPagamento} ({reais(c.valorNotasSemPagamento)})</b>
             </span>
           ) : <span>Conciliação em dia nesta obra.</span>}
-        </button>
+        </button>}
 
         <div className="numeros" style={{ marginTop: 12 }}>
           <Numero rotulo="Diário de hoje" valor={r.diario ? 'Lançado' : 'Falta'} cor={r.diario ? 'ok' : 'crit'}

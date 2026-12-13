@@ -1,4 +1,5 @@
 // Obra (com abas) — a ficha da obra escolhida. Gestor.
+import { telaPermitida } from '../lib/permissoes'
 import { useState } from 'react'
 import { useObra } from '../lib/ObraContext'
 import {
@@ -12,7 +13,9 @@ import { useCarga, juntar } from '../components/useCarga'
 
 const ABAS = ['Resumo', 'Diário', 'Cronograma', 'Equipamentos', 'Medição', 'Financeiro', 'Equipe']
 
-export function Obra({ goto, aba: abaInicial }) {
+export function Obra({ goto, perfil, aba: abaInicial }) {
+  // Atalho para tela que a pessoa não abre (módulo desligado) não aparece.
+  const abre = (tela) => telaPermitida(perfil, tela)
   const { obra } = useObra()
   const [aba, setAba] = useState(ABAS.includes(abaInicial) ? abaInicial : 'Resumo')
   const { data, erro, carregando } = useCarga(() => juntar({
@@ -53,7 +56,7 @@ export function Obra({ goto, aba: abaInicial }) {
     )
   } else if (aba === 'Diário') {
     conteudo = (
-      <Bloco titulo="Diários" direita={<button type="button" className="btn pequeno" onClick={() => goto('diarios')}>Abrir todos</button>}>
+      <Bloco titulo="Diários" direita={abre('diarios') && <button type="button" className="btn pequeno" onClick={() => goto('diarios')}>Abrir todos</button>}>
         {d.diarios.length === 0 ? <div className="bloco-corpo">Nenhum diário lançado ainda.</div>
           : d.diarios.slice(0, 5).map((x) => (
             <button key={x.id} type="button" className="linha-item" onClick={() => goto('dia', { id: x.id, data: x.data })}>
@@ -65,7 +68,7 @@ export function Obra({ goto, aba: abaInicial }) {
     )
   } else if (aba === 'Cronograma') {
     conteudo = (
-      <Bloco titulo="Serviços do cronograma" direita={<button type="button" className="btn pequeno" onClick={() => goto('planejamento', { aba: 'Longo prazo' })}>Planejamento</button>}>
+      <Bloco titulo="Serviços do cronograma" direita={abre('planejamento') && <button type="button" className="btn pequeno" onClick={() => goto('planejamento', { aba: 'Longo prazo' })}>Planejamento</button>}>
         {d.servicos.length === 0
           ? <div className="bloco-corpo">Esta obra ainda não tem cronograma. Cadastre os serviços em Medição → Serviços da obra.</div>
           : d.servicos.map((s) => (
@@ -80,7 +83,7 @@ export function Obra({ goto, aba: abaInicial }) {
     )
   } else if (aba === 'Equipamentos') {
     conteudo = (
-      <Bloco titulo="Equipamentos nesta obra" direita={<button type="button" className="btn pequeno" onClick={() => goto('equipamentos')}>Abrir</button>}>
+      <Bloco titulo="Equipamentos nesta obra" direita={abre('equipamentos') && <button type="button" className="btn pequeno" onClick={() => goto('equipamentos')}>Abrir</button>}>
         {d.equipamentos.length === 0 ? <div className="bloco-corpo">Nenhum equipamento nesta obra.</div>
           : d.equipamentos.map((e) => (
             <div key={e.id} className="linha-item"><div className="corpo"><div className="titulo">{e.nome}</div><div className="meta"><span>{e.origem}</span></div></div><Etiqueta lista="equipamento" valor={e.situacao} /></div>
@@ -102,8 +105,8 @@ export function Obra({ goto, aba: abaInicial }) {
   } else if (aba === 'Financeiro') {
     conteudo = (
       <div className="atalhos">
-        <button type="button" className="atalho" onClick={() => goto('pagamentos')}><Icon nome="pagamento" /><div><b>Pagamentos</b><span>{d.pagamentos.length} lançados · {d.conciliacao.pagamentosSemNota} sem nota</span></div></button>
-        <button type="button" className="atalho" onClick={() => goto('notas')}><Icon nome="nota" /><div><b>Notas fiscais</b><span>{d.conciliacao.notasSemPagamento} sem pagamento</span></div></button>
+        {abre('pagamentos') && <button type="button" className="atalho" onClick={() => goto('pagamentos')}><Icon nome="pagamento" /><div><b>Pagamentos</b><span>{d.pagamentos.length} lançados · {d.conciliacao.pagamentosSemNota} sem nota</span></div></button>}
+        {abre('notas') && <button type="button" className="atalho" onClick={() => goto('notas')}><Icon nome="nota" /><div><b>Notas fiscais</b><span>{d.conciliacao.notasSemPagamento} sem pagamento</span></div></button>}
       </div>
     )
   } else {

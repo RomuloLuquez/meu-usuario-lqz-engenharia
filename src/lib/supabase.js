@@ -1,9 +1,13 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-// Chave publicável (sb_publishable_...). As chaves entram na Etapa 7, no .env.local.
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.VITE_SUPABASE_ANON_KEY
+// No navegador o Vite preenche import.meta.env; nos testes (Node puro) ele não existe.
+const env = import.meta.env ?? {}
+const url = env.VITE_SUPABASE_URL
+// Só a chave publicável (sb_publishable_...). A secreta nunca entra no front.
+const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
 
-// Enquanto o app roda com dados de exemplo, não há chave: a conexão fica nula
-// em vez de quebrar o app na partida.
-export const supabase = url && key ? createClient(url, key) : null
+// Sem .env.local (ou nos testes), a conexão fica nula em vez de quebrar o app.
+// Sessão guardada no navegador: recarregar a página não desloga.
+export const supabase = url && key
+  ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
+  : null

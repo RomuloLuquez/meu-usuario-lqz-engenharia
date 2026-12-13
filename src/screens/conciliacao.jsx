@@ -1,5 +1,6 @@
 // Conciliação — pagamentos x notas fiscais da obra escolhida.
 // Clicar num pagamento sobe as notas do mesmo fornecedor (Sugestão).
+import { pode } from '../lib/permissoes'
 import { useState } from 'react'
 import { listarPagamentos, listarNotas, resumoDaConciliacao, vincular, dispensarNota } from '../lib/dados'
 import { ordenarNotas, valorSugeridoDoVinculo, diasSemNota } from '../lib/conciliacao'
@@ -7,7 +8,10 @@ import { dataBR, hojeIso, reais } from '../lib/formato'
 import { Cabecalho, Numero, Bloco, Etiqueta, Carregando, Erro, Vazio, Icon } from '../components'
 import { useCarga, juntar } from '../components/useCarga'
 
-export function Conciliacao({ goto, avisar }) {
+export function Conciliacao({ goto, avisar, perfil }) {
+  const podeDispensar = pode('pagamentos.dispensar_nota', perfil)
+  const podePagamento = pode('pagamentos.criar', perfil)
+  const podeNota = pode('notas.criar', perfil)
   const { data, erro, carregando, recarregar } = useCarga(() => juntar({
     resumo: resumoDaConciliacao(),
     pagamentos: listarPagamentos({ soPendentes: true }),
@@ -22,7 +26,7 @@ export function Conciliacao({ goto, avisar }) {
 
   const cabecalho = (
     <Cabecalho titulo="Conciliação" sub="Pagamentos e notas fiscais desta obra"
-      acao={<button type="button" className="acao-topo" onClick={() => goto('novo-pagamento')}><Icon nome="mais1" /> Pagamento</button>} />
+      acao={podePagamento && <button type="button" className="acao-topo" onClick={() => goto('novo-pagamento')}><Icon nome="mais1" /> Pagamento</button>} />
   )
   if (carregando) return <>{cabecalho}<Carregando /></>
   if (erro) return <>{cabecalho}<Erro texto={erro} /></>
@@ -67,8 +71,8 @@ export function Conciliacao({ goto, avisar }) {
           <Numero rotulo="Notas sem pagamento" valor={resumo.notasSemPagamento} cor={resumo.notasSemPagamento ? 'aten' : 'ok'} extra={reais(resumo.valorNotasSemPagamento)} />
           <Numero rotulo="Conciliado no mês" valor={reais(resumo.conciliadoNoMes)} cor="ok" dinheiro />
           <div className="numero info" style={{ display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'center' }}>
-            <button type="button" className="btn principal cheio" onClick={() => goto('novo-pagamento')}><Icon nome="mais1" /> Pagamento</button>
-            <button type="button" className="btn cheio" onClick={() => goto('nova-nota')}><Icon nome="mais1" /> Nota</button>
+            {podePagamento && <button type="button" className="btn principal cheio" onClick={() => goto('novo-pagamento')}><Icon nome="mais1" /> Pagamento</button>}
+            {podeNota && <button type="button" className="btn cheio" onClick={() => goto('nova-nota')}><Icon nome="mais1" /> Nota</button>}
           </div>
         </div>
 
@@ -144,7 +148,7 @@ export function Conciliacao({ goto, avisar }) {
             ) : (
               <>
                 <p>Pagamento de <b>{pag.fornecedor_nome}</b> escolhido. Agora escolha a nota.</p>
-                <button type="button" className="btn fantasma" onClick={() => setDispensando(true)}>Dispensa nota</button>
+                {podeDispensar && <button type="button" className="btn fantasma" onClick={() => setDispensando(true)}>Dispensa nota</button>}
                 <button type="button" className="btn fantasma" onClick={limpar}>Cancelar</button>
               </>
             )}

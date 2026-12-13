@@ -1,6 +1,7 @@
 // Planejamento da obra escolhida (Last Planner): EAP → Longo → Médio → Curto prazo.
 // As quatro abas leem a MESMA lista (a EAP da obra), carregada uma vez aqui:
 // o que muda numa aba aparece nas outras. Sem nenhum preço (o engenheiro vê).
+import { pode } from '../lib/permissoes'
 import { useRef, useState } from 'react'
 import {
   listarEap, salvarAtividadeDaEap, arquivarAtividadeDaEap, atualizarPercentualDaEap,
@@ -21,7 +22,7 @@ import { Folha } from './materiais'
 
 const ABAS = ['EAP', 'Longo prazo', 'Médio prazo', 'Curto prazo']
 
-export function Planejamento({ avisar, params = {} }) {
+export function Planejamento({ avisar, perfil, params = {} }) {
   const segunda = segundaDaSemana(hojeIso())
   const [aba, setAba] = useState(ABAS.includes(params.aba) ? params.aba : 'EAP')
   const { data, erro, carregando, recarregar } = useCarga(() => juntar({
@@ -43,10 +44,10 @@ export function Planejamento({ avisar, params = {} }) {
       </>
     )
   }
-  return <Horizontes inicial={data} aba={aba} setAba={setAba} abas={abas} avisar={avisar} />
+  return <Horizontes inicial={data} aba={aba} setAba={setAba} abas={abas} avisar={avisar} perfil={perfil} />
 }
 
-function Horizontes({ inicial, aba, setAba, abas, avisar }) {
+function Horizontes({ inicial, aba, setAba, abas, avisar, perfil }) {
   const [eap, setEap] = useState(inicial.eap)
   const [calendario, setCalendario] = useState(inicial.calendario)
   const [restricoes, setRestricoes] = useState(inicial.restricoes)
@@ -189,7 +190,7 @@ function Horizontes({ inicial, aba, setAba, abas, avisar }) {
           onSalvar={guardarRestricao} onFechar={fechar} />
       )}
       {folha?.tipo === 'restricao' && (
-        <FolhaRestricao restricao={folha.restricao} onFechar={fechar} onResolver={resolver} onExcluir={excluir}
+        <FolhaRestricao restricao={folha.restricao} onFechar={fechar} onResolver={resolver} onExcluir={pode('planejamento.apagar', perfil) ? excluir : null}
           onEditar={() => setFolha({ tipo: 'restricao-editar', restricao: folha.restricao })} />
       )}
     </>
@@ -761,7 +762,7 @@ function FolhaRestricao({ restricao: r, onFechar, onResolver, onExcluir, onEdita
             {r.resolvida ? 'Reabrir' : 'Marcar como resolvida'}
           </button>
           <button type="button" className="btn cheio" disabled={enviando} onClick={onEditar}>Editar</button>
-          <button type="button" className="btn cheio" disabled={enviando} onClick={() => setConfirmando(true)}>Excluir</button>
+          {onExcluir && <button type="button" className="btn cheio" disabled={enviando} onClick={() => setConfirmando(true)}>Excluir</button>}
         </div>
       )}
     </Folha>

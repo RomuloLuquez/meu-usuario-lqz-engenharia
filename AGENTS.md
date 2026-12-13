@@ -3,8 +3,10 @@
 Gestão de obras de reforma (apartamento, praça, escola, campo, quadra): conciliação de
 pagamentos x notas, diário de campo, equipamentos, cronograma e medição.
 React + Vite + Supabase + Vercel; única biblioteca de app: `@supabase/supabase-js`.
-Perfis e cascas: Gestor (`src/pages/AppGestor.jsx`), Engenheiro de Campo
-(`src/pages/AppCampo.jsx`), Cliente (`src/pages/AppCliente.jsx`); Pendente vê só o aviso.
+Login real (Supabase Auth). Papéis: Admin mestre, Gerente e Usuário usam a mesma casca
+(`src/pages/AppPrincipal.jsx`), com o menu filtrado pelos módulos de cada pessoa; Cliente tem a
+dele (`src/pages/AppCliente.jsx`). Conta pendente ou bloqueada vê só o aviso. Quem vê qual casca:
+`cascaDoPerfil` em `src/lib/acesso.js`.
 Planos: `PLANO-DO-PROJETO.md`, `PRD-FRONTEND.md`, `PRD-BACKEND.md` (eles mandam).
 
 ## O app é MULTI-OBRA (vale para todo módulo, agora e no futuro)
@@ -35,7 +37,7 @@ A pessoa toca várias obras ao mesmo tempo e os dados nunca podem se misturar.
    **uma** consulta agregada (`comparativoDasObras`), uma linha por obra — nunca um
    laço chamando o banco obra por obra. Tela nova que precise juntar obras é decisão
    do dono, não do agente.
-6. **RLS por obra** (Etapa 7): o Gestor vê todas; os outros, só as obras em `membros`.
+6. **RLS por obra** (Etapa 7): Admin mestre e Gerente veem todas; os outros, só as obras em `membros`.
    O teste de pronto é logar como alguém da obra A e confirmar que o banco não
    devolve nenhuma linha da obra B. Ver `PRD-BACKEND.md`.
 
@@ -65,9 +67,10 @@ Consequências práticas:
 2. **Constante compartilhada tem um dono só.** Situações, perfis, rótulos.
 3. **Arquivo grande não é problema; arquivo confuso é.** Quebre quando o arquivo
    passar a ter *dois motivos para mudar*.
-4. **O Engenheiro de Campo nunca vê valor em reais nem contrato**, em tela nenhuma
-   (o nome e a ficha da locadora ele vê; o valor da locação, não). O Cliente nunca vê
-   custo, diário nem cronograma. O resto de quem pode o quê está no quadro (seção abaixo).
+4. **Tela nunca decide por papel.** Botão, menu e tela perguntam a `src/lib/permissoes.js`:
+   `pode('diario.apagar', perfil, dono)` e `moduloVisivel(perfil, modulo)`; nada de
+   `perfil.role === ...` em tela. Valor em reais só aparece nos módulos de dinheiro, e o
+   Usuário só os vê se o Admin mestre ligar. O Cliente nunca vê custo, diário nem cronograma.
 
 ## Régua de verificação
 
@@ -137,6 +140,9 @@ comando.
    (`src/lib/permissoes.js`), a regra do banco (RLS, em migration) e o teste de permissões, com
    uma linha em "8. Mudar depois" do quadro: data, quem decidiu e por quê.
 4. Dinheiro e dado pessoal de terceiro (★ no quadro) nunca se decidem por padrão: só o Rômulo decide.
+5. **Ninguém muda o próprio papel, situação ou módulos**, e conta criada pelo navegador nasce
+   `usuario`/`pendente`: quem garante é o gatilho `privado.travar_perfil` no banco, não a tela.
+   Teste: `supabase/testes/perfis.sql` (roda numa transação desfeita).
 
 ## Higiene de código (vale para toda mudança)
 
@@ -206,7 +212,7 @@ na página.
   corretamente".
 - **Caminho errado também:** campo vazio, e-mail inválido, botão clicado duas vezes, o que
   não deveria ser permitido.
-- **Dizer qual conta usar** quando importa (Gestor, Engenheiro de Campo, Cliente, Pendente)
+- **Dizer qual conta usar** quando importa (Admin mestre, Gerente, Usuário, Cliente, pendente, bloqueado)
   e **qual obra** (APTO302, EMLR).
 - **Dizer se o teste grava dado de verdade**, e como desfazer depois.
 

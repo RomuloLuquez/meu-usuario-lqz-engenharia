@@ -1,6 +1,7 @@
 // Peças reutilizáveis de interface. Nada de regra de negócio aqui.
 import { useEffect, useState } from 'react'
 import { corDaSituacao } from '../lib/situacoes'
+import { rotuloDoPapel } from '../lib/acesso'
 import { useObra } from '../lib/ObraContext'
 
 // ── Ícones (traço simples, os mesmos da prévia) ───────────────
@@ -250,7 +251,7 @@ export function Casca({ perfil, menuLateral, menuInferior, ativos, goto, onSair,
         </nav>
         <div className="menu-rodape">
           <span className="rotulo">Conectado como</span>
-          <p>{perfil.nome} · {perfil.role}</p>
+          <p>{perfil.nome} · {rotuloDoPapel(perfil.role)}</p>
           <button type="button" onClick={onSair}>Sair</button>
         </div>
       </aside>

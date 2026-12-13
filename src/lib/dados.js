@@ -11,13 +11,15 @@
 //   - listarCatalogoDeMateriais: cadastro compartilhado, sem obra_id;
 //   - listarEmpresasParaPendencia: só id e nome dos fornecedores, sem obra_id;
 //   - listarModelosFvs: modelos de FVS, cadastro compartilhado, sem obra_id;
-//   - listarUsuarios: cadastro de pessoas;
+//   - listarContas e alterarConta: as contas (profiles), da tela Equipe;
 //   - comparativoDasObras: a ÚNICA tela que mostra obras lado a lado.
 //
 // Toda função devolve { data, erro }. A tela nunca vê erro cru.
 // Na Etapa 7 o miolo vira Supabase (USAR_MOCK = false) e nenhuma tela muda.
 // ============================================================
 import * as mock from './mockData.js'
+import { supabase } from './supabase.js'
+import { mensagemDoLogin, mensagemDaConta, ehGestao } from './acesso.js'
 import { hojeIso, arredondar, centavos, momentoLocal } from './formato.js'
 import { falta, situacaoDoPagamento, situacaoDaNota, pagamentoPendente, notaPendente, motivoParaNaoVincular } from './conciliacao.js'
 import { alertaDeDevolucao } from './obras.js'
@@ -76,29 +78,101 @@ export function definirObraAtual(id) { obraAtualId = id }
 const SEM_OBRA = 'Nenhuma obra escolhida.'
 const daObra = (lista) => lista.filter((x) => x.obra_id === obraAtualId)
 
-// ── Pessoas e acesso ──────────────────────────────────────────
-export const listarPerfisDeExemplo = () => ok(banco.profiles)
+// ── Login (Supabase Auth, desde a Fase 2) ─────────────────────
+// Devolvem { data, erro } como o resto; o erro já vem em português.
+const SEM_SERVIDOR = 'O app não está ligado ao servidor (falta o .env.local).'
+const doAuth = (erro) => mensagemDoLogin(erro)
 
-export function buscarPerfil(id) {
-  const p = banco.profiles.find((x) => x.id === id)
-  return p ? ok(p) : falha('Pessoa não encontrada.')
+export async function sessaoAtual() {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.auth.getSession()
+  return { data: data?.session ?? null, erro: doAuth(error) }
 }
 
-// Gestor vê todas as obras; os outros, só as que estão em `membros`.
+// Avisa a cada entrada, saída e retorno do link de senha. Devolve a função que desliga.
+export function aoMudarSessao(aviso) {
+  if (!supabase) return () => {}
+  const { data } = supabase.auth.onAuthStateChange((evento, sessao) => aviso(evento, sessao))
+  return () => data.subscription.unsubscribe()
+}
+
+// A linha de profiles de quem está logado (a RLS só deixa ler a própria).
+export async function buscarMeuPerfil(usuarioId) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('profiles')
+    .select('id, nome, email, role, status, module_permissions').eq('id', usuarioId).maybeSingle()
+  if (error) return { data: null, erro: 'Não foi possível carregar a sua conta. Confira a internet e tente de novo.' }
+  if (!data) return { data: null, erro: 'Conta sem cadastro no app. Fale com o administrador.' }
+  return { data, erro: null }
+}
+
+export async function entrar(email, senha) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha })
+  return { data: data?.session ?? null, erro: doAuth(error) }
+}
+
+// O nome vai junto; papel e situação quem decide é o banco (gatilho do cadastro).
+export async function cadastrar({ nome, email, senha, voltarPara }) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(), password: senha,
+    options: { data: { nome: nome.trim() }, emailRedirectTo: voltarPara },
+  })
+  if (error) return { data: null, erro: doAuth(error) }
+  // Com confirmação de e-mail ligada, não volta sessão: a pessoa precisa abrir o link.
+  return { data: { precisaConfirmar: !data.session }, erro: null }
+}
+
+// `voltarPara`: o endereço do app, para onde o link do e-mail leva.
+export async function pedirLinkDeSenha(email, voltarPara) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: voltarPara })
+  return { data: !error, erro: doAuth(error) }
+}
+
+export async function definirNovaSenha(senha) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { error } = await supabase.auth.updateUser({ password: senha })
+  return { data: !error, erro: doAuth(error) }
+}
+
+export async function sairDaConta() {
+  if (!supabase) return { data: null, erro: null }
+  const { error } = await supabase.auth.signOut()
+  return { data: !error, erro: doAuth(error) }
+}
+
+// ── Equipe: as contas (só o Admin mestre) ─────────────────────
+// A RLS de profiles só deixa o Admin mestre ler e mudar as contas dos outros,
+// e o gatilho do banco recusa qualquer um mudar a própria. A tela só pede.
+const CAMPOS_CONTA = 'id, nome, email, role, status, module_permissions, created_at'
+
+export async function listarContas() {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('profiles').select(CAMPOS_CONTA).order('nome')
+  if (error) return { data: null, erro: 'Não foi possível carregar a equipe. Confira a internet e tente de novo.' }
+  return { data, erro: null }
+}
+
+// Muda papel, situação ou módulos de uma conta. Só essas três colunas saem daqui.
+export async function alterarConta(id, { role, status, module_permissions }) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const campos = Object.fromEntries(Object.entries({ role, status, module_permissions }).filter(([, v]) => v !== undefined))
+  const { data, error } = await supabase.from('profiles').update(campos).eq('id', id).select(CAMPOS_CONTA).maybeSingle()
+  if (error) return { data: null, erro: mensagemDaConta(error) }
+  if (!data) return { data: null, erro: 'Você não tem permissão para mudar esta conta.' }
+  return { data, erro: null }
+}
+
+// ── Pessoas e acesso ──────────────────────────────────────────
+// Gestão (admin e gerente) vê todas as obras; os outros, só as que estão em `membros`.
 export function listarObrasPermitidas(perfil) {
-  if (!perfil || perfil.role === 'Pendente') return ok([])
-  const lista = perfil.role === 'Gestor'
+  if (!perfil || perfil.status !== 'ativo') return ok([])
+  const lista = ehGestao(perfil)
     ? banco.obras
     : banco.obras.filter((o) => banco.membros.some((m) => m.obra_id === o.id && m.profile_id === perfil.id))
   return ok([...lista].sort((a, b) => a.nome.localeCompare(b.nome)))
-}
-
-export function listarUsuarios() {
-  const nomeObra = (id) => banco.obras.find((o) => o.id === id)?.codigo
-  return ok(banco.profiles.map((p) => ({
-    ...p,
-    obras: banco.membros.filter((m) => m.profile_id === p.id).map((m) => nomeObra(m.obra_id)),
-  })))
 }
 
 export function listarEquipeDaObra() {

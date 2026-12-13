@@ -2,6 +2,7 @@
 // Três partes: Vistorias (o checklist aplicado num ambiente), Não conformidades
 // (o tratamento do que deu NC) e Modelos (os checklists; só o gestor edita).
 // A tela muda na hora (otimista) e desfaz se a camada de dados recusar.
+import { pode } from '../lib/permissoes'
 import { useRef, useState } from 'react'
 import {
   listarModelosFvs, salvarModeloFvs, listarVistoriasFvs, criarVistoriaFvs, responderItemFvs,
@@ -36,7 +37,8 @@ export function Fvs({ avisar, perfil }) {
 }
 
 function FvsDaObra({ inicial, avisar, perfil }) {
-  const gestor = perfil.role === 'Gestor'
+  const podeAprovarNC = pode('nao_conformidades.aprovar', perfil)
+  const podeEditarModelo = pode('fvs_modelos.editar', perfil)
   const [parte, setParte] = useState('Vistorias')
   const [modelos, setModelos] = useState(inicial.modelos)
   const [vistorias, setVistorias] = useState(inicial.vistorias)
@@ -117,7 +119,7 @@ function FvsDaObra({ inicial, avisar, perfil }) {
           <RegistrarNC item={folha.item} sugestoes={[...new Set(ncs.map((n) => n.responsavel))]}
             onSalvar={(dados) => registrarNC(folha.vistoria, folha.item, dados)} onFechar={fechar} />
         )}
-        {ncAberta && <DetalheNC nc={ncAberta} gestor={gestor} onMover={moverNC} onFechar={fechar} />}
+        {ncAberta && <DetalheNC nc={ncAberta} gestor={podeAprovarNC} onMover={moverNC} onFechar={fechar} />}
       </>
     )
   }
@@ -142,13 +144,13 @@ function FvsDaObra({ inicial, avisar, perfil }) {
       )}
       {parte === 'Não conformidades' && <ListaNCs ncs={ncs} onAbrir={(nc) => setFolha({ tipo: 'nc', id: nc.id })} />}
       {parte === 'Modelos' && (
-        <Modelos modelos={modelos} gestor={gestor} onNovo={() => setFolha({ tipo: 'modelo' })}
+        <Modelos modelos={modelos} gestor={podeEditarModelo} onNovo={() => setFolha({ tipo: 'modelo' })}
           onAbrir={(m) => setFolha({ tipo: 'modelo', modelo: m })} />
       )}
 
       {folha?.tipo === 'nova-vistoria' && <NovaVistoria modelos={modelos} onCriar={criarVistoria} onFechar={fechar} />}
-      {ncAberta && <DetalheNC nc={ncAberta} gestor={gestor} onMover={moverNC} onFechar={fechar} />}
-      {folha?.tipo === 'modelo' && <FolhaModelo modelo={folha.modelo} gestor={gestor} onSalvar={salvarModelo} onFechar={fechar} />}
+      {ncAberta && <DetalheNC nc={ncAberta} gestor={podeAprovarNC} onMover={moverNC} onFechar={fechar} />}
+      {folha?.tipo === 'modelo' && <FolhaModelo modelo={folha.modelo} gestor={podeEditarModelo} onSalvar={salvarModelo} onFechar={fechar} />}
     </>
   )
 }

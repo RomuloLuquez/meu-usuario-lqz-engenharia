@@ -1,12 +1,13 @@
 // Obras — o cadastro das obras (Gestor). Cada cartão é uma obra só:
 // nenhum lançamento aparece aqui. Tocar numa obra escolhe ela e abre a ficha.
+import { pode } from '../lib/permissoes'
 import { useState } from 'react'
 import { useObra } from '../lib/ObraContext'
 import { SITUACOES_OBRA } from '../lib/situacoes'
 import { dataBR } from '../lib/formato'
 import { Cabecalho, Abas, Bloco, Etiqueta, Vazio, Icon } from '../components'
 
-export function Obras({ goto, avisar }) {
+export function Obras({ goto, avisar, perfil }) {
   const { obras, obraId, trocarObra } = useObra()
   const [filtro, setFiltro] = useState('Em andamento')
   const lista = obras.filter((o) => filtro === 'Todas' || o.situacao === filtro)
@@ -19,7 +20,7 @@ export function Obras({ goto, avisar }) {
   return (
     <>
       <Cabecalho titulo="Obras" sub={`${obras.length} cadastrada${obras.length > 1 ? 's' : ''}`}
-        acao={<button type="button" className="acao-topo" onClick={() => avisar('Cadastro de obra entra no próximo módulo')}><Icon nome="mais1" /> Obra</button>}>
+        acao={pode('obra.criar', perfil) && <button type="button" className="acao-topo" onClick={() => avisar('Cadastro de obra entra no próximo módulo')}><Icon nome="mais1" /> Obra</button>}>
         <Abas abas={[...SITUACOES_OBRA, 'Todas']} atual={filtro} onTrocar={setFiltro} rotulo="Filtrar por situação" />
       </Cabecalho>
       <div className="miolo">

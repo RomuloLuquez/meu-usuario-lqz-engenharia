@@ -1,3 +1,5 @@
+// Primeiro de tudo: marca a volta do link de senha antes do Supabase limpar o endereço.
+import './marcaRecuperacao.js'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'

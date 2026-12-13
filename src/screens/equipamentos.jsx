@@ -1,5 +1,6 @@
 // Equipamentos que estão na obra escolhida.
-// A locadora só aparece para o Gestor (o engenheiro não vê contrato nem valor).
+// O nome da locadora segue o quadro (equipamentos.ver_locadora); valor da locação nenhuma tela mostra.
+import { pode } from '../lib/permissoes'
 import { useState } from 'react'
 import { listarEquipamentos } from '../lib/dados'
 import { dataBR, dataCurta } from '../lib/formato'
@@ -7,7 +8,7 @@ import { Cabecalho, Abas, Bloco, Etiqueta, Carregando, Erro, Vazio } from '../co
 import { useCarga } from '../components/useCarga'
 
 export function Equipamentos({ perfil }) {
-  const ehGestor = perfil.role === 'Gestor'
+  const veLocadora = pode('equipamentos.ver_locadora', perfil)
   const [filtro, setFiltro] = useState('Na obra')
   const { data, erro, carregando } = useCarga(() => listarEquipamentos({ incluirDevolvidos: true }))
   const cabecalho = (
@@ -34,7 +35,7 @@ export function Equipamentos({ perfil }) {
                     <div className="meta">
                       <span>{e.origem}</span>
                       {e.codigo && <span>{e.codigo}</span>}
-                      {ehGestor && e.locadora_nome && <span>{e.locadora_nome}</span>}
+                      {veLocadora && e.locadora_nome && <span>{e.locadora_nome}</span>}
                       {e.data_chegada && <span>na obra desde {dataBR(e.data_chegada)}</span>}
                     </div>
                     <div className="etiquetas">

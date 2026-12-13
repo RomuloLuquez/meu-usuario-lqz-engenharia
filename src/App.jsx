@@ -1,42 +1,30 @@
 // Escolhe a casca certa pelo perfil de quem entrou.
-// Por enquanto o login é "de exemplo" (sem senha): a pessoa escolhe quem é.
-// Na Etapa 7 isto vira supabase.auth + a linha em `profiles`.
-import { useEffect, useState } from 'react'
-import { buscarPerfil } from './lib/dados'
-import Login from './pages/Login'
-import AppGestor from './pages/AppGestor'
-import AppCampo from './pages/AppCampo'
+// Nenhuma tela do app abre sem login: sem sessão, só a tela de entrada.
+// Quem decide a casca é src/lib/acesso.js (cascaDoPerfil).
+import { AuthProvider, useAuth } from './lib/AuthContext'
+import { cascaDoPerfil } from './lib/acesso'
+import Login, { NovaSenha } from './pages/Login'
+import AppPrincipal from './pages/AppPrincipal'
 import AppCliente from './pages/AppCliente'
 import { Aguardando } from './screens/aguardando'
 
-const CHAVE_SESSAO = 'obra-em-dia:usuario-exemplo'
-
 export default function App() {
-  const [usuarioId, setUsuarioId] = useState(() => localStorage.getItem(CHAVE_SESSAO))
-  const [perfil, setPerfil] = useState(null)
+  return <AuthProvider><Portao /></AuthProvider>
+}
 
-  useEffect(() => {
-    if (!usuarioId) { setPerfil(null); return }
-    buscarPerfil(usuarioId).then(({ data, erro }) => {
-      if (erro) { localStorage.removeItem(CHAVE_SESSAO); setUsuarioId(null); return }
-      setPerfil(data)
-    })
-  }, [usuarioId])
+function Portao() {
+  const { carregando, logado, perfil, erro, trocandoSenha, senhaTrocada, recarregarPerfil, sair } = useAuth()
 
-  function entrar(id) {
-    localStorage.setItem(CHAVE_SESSAO, id)
-    setUsuarioId(id)
-  }
-  function sair() {
-    localStorage.removeItem(CHAVE_SESSAO)
-    setUsuarioId(null)
-  }
+  if (carregando) return <div className="entrada"><p style={{ color: '#fff' }}>Carregando…</p></div>
+  if (trocandoSenha) return <NovaSenha onPronto={senhaTrocada} />
+  if (!logado) return <Login />
+  if (!perfil) return <Aguardando motivo="erro" texto={erro} onSair={sair} onTentarDeNovo={recarregarPerfil} />
 
-  if (!usuarioId) return <Login onEntrar={entrar} />
-  if (!perfil) return <div className="entrada"><p style={{ color: '#fff' }}>Carregando…</p></div>
   // `key`: trocar de pessoa remonta tudo, sem herdar obra nem tela da anterior.
-  if (perfil.role === 'Gestor') return <AppGestor key={perfil.id} perfil={perfil} onSair={sair} />
-  if (perfil.role === 'Engenheiro de Campo') return <AppCampo key={perfil.id} perfil={perfil} onSair={sair} />
-  if (perfil.role === 'Cliente') return <AppCliente key={perfil.id} perfil={perfil} onSair={sair} />
-  return <Aguardando onSair={sair} />
+  switch (cascaDoPerfil(perfil)) {
+    case 'app': return <AppPrincipal key={perfil.id} perfil={perfil} onSair={sair} />
+    case 'cliente': return <AppCliente key={perfil.id} perfil={perfil} onSair={sair} />
+    case 'bloqueado': return <Aguardando motivo="bloqueado" onSair={sair} />
+    default: return <Aguardando motivo="aguardando" onSair={sair} onTentarDeNovo={recarregarPerfil} />
+  }
 }

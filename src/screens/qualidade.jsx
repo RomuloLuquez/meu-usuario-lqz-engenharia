@@ -1,6 +1,7 @@
 // Qualidade da obra escolhida: Pendências · FVS · Gemba Walk (+ Relatório).
 // Gestor e engenheiro de campo; o cliente não vê. Nenhum valor em reais aqui.
 // A tela muda na hora (otimista) e desfaz se a camada de dados recusar.
+import { pode } from '../lib/permissoes'
 import { useRef, useState } from 'react'
 import {
   listarPendencias, criarPendencia, moverPendencia, anotarPendencia, excluirPendencia, listarEmpresasParaPendencia,
@@ -119,7 +120,7 @@ function Modulo({ inicial, avisar, perfil }) {
           autor={perfil.nome} onCriar={criar} onFechar={fechar} />
       )}
       {aberta && (
-        <FolhaPendencia p={aberta} podeExcluir={perfil.role === 'Gestor'} onFechar={fechar}
+        <FolhaPendencia p={aberta} podeExcluir={pode('pendencias.apagar', perfil)} onFechar={fechar}
           onMover={mover} onAnotar={anotar} onExcluir={excluir} />
       )}
     </>

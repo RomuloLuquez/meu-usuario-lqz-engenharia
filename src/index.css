@@ -338,11 +338,10 @@ textarea { width: 100%; min-height: 96px; border: 1px solid var(--cinza); border
 .entrada-caixa h1 { margin: 12px 0 4px; font-family: var(--estreita); font-size: 34px; line-height: 1.05 }
 .entrada-caixa .marca { padding: 0 }
 .entrada-caixa p { color: var(--cinza); margin: 0 0 16px }
-.entrada-lista { display: grid; gap: var(--e2) }
-.entrada-lista button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 64px; padding: 10px 14px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--nevoa); text-align: left }
-.entrada-lista button:hover { border-color: var(--musgo); background: var(--info-fundo) }
-.entrada-lista b { font-size: 18px }
-.entrada-lista span { font-size: 15px; color: var(--cinza) }
+.entrada-caixa .campo:first-of-type { margin-top: 0 }
+.entrada-caixa .entrada-aviso { background: var(--crit-fundo); color: var(--crit-texto); margin: var(--e4) 0 0; padding: 10px 12px; border-radius: var(--raio); font-weight: 600 }
+.entrada-acoes { display: grid; gap: var(--e2); margin-top: var(--e4) }
+.entrada-link { min-height: 44px; background: none; border: 0; color: var(--musgo-forte); font-weight: 700; text-decoration: underline; text-underline-offset: 3px }
 
 /* aviso flutuante */
 .aviso { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--barra-altura) + 18px); background: var(--texto); color: var(--branco); padding: 12px 18px; border-radius: var(--raio-g); font-size: 16px; font-weight: 500; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); z-index: 40; max-width: calc(100% - 28px); border-left: 4px solid var(--amarelo) }

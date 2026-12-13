@@ -35,8 +35,10 @@ export const SITUACOES_NC = ['Aberta', 'Encaminhada', 'Corrigida', 'Fechada']
 // Qualidade (Fase 5): Gemba Walk — observações de desperdício (os 7 tipos do Lean, texto exato).
 export const SITUACOES_GEMBA = ['Pendente', 'Em andamento', 'Resolvido']
 export const TIPOS_DESPERDICIO = ['Retrabalho', 'Espera', 'Transporte', 'Movimentação', 'Estoque', 'Superprodução', 'Processo desnecessário']
-export const PERFIS =['Gestor', 'Engenheiro de Campo', 'Cliente', 'Pendente']
-export const PAPEIS_NA_OBRA = ['Engenheiro de Campo', 'Cliente']
+// Contas (Fase 2): papel e situação, texto idêntico ao CHECK de profiles.
+export const PAPEIS = ['admin_master', 'gerente', 'usuario', 'cliente']
+export const ROTULOS_PAPEL = ['Admin mestre', 'Gerente', 'Usuário', 'Cliente']
+export const SITUACOES_CONTA = ['pendente', 'ativo', 'bloqueado']
 
 // Cor da etiqueta. "Em andamento" e "Concluída" mudam de cor conforme o que
 // descrevem (obra ou atividade), por isso a lista vem junto.
