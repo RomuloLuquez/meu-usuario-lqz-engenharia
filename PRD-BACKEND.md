@@ -481,6 +481,9 @@ de `quantidade_mes` das medições `Aprovada` de meses anteriores.
 
 ## Permissões
 
+> **13/12/2026:** quem manda agora é `docs/permissoes/QUEM-PODE-O-QUE.md` (e `quadro.json`). Onde este
+> texto diferir do quadro, vale o quadro; esta seção é reescrita a partir dele na Etapa 7.
+
 Escrito em português. Vira RLS na hora de construir. "Membro da obra" = tem linha em `membros` para
 aquela obra. Conta com `ativo` falso ou role `Pendente` não vê nada em tabela nenhuma.
 Toda tabela leva GRANT só para `authenticated`, e nunca para quem não fez login.

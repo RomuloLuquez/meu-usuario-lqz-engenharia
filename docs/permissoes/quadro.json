@@ -1,0 +1,1077 @@
+{
+  "fonte": "docs/permissoes/QUEM-PODE-O-QUE.md",
+  "atualizado": "2026-12-13",
+  "decidido_por": "Rômulo",
+  "perfis": [
+    "Gestor",
+    "Engenheiro de Campo",
+    "Cliente"
+  ],
+  "valores": [
+    "pode",
+    "só os dele",
+    "só da equipe dele",
+    "só ver",
+    "·",
+    "ninguém"
+  ],
+  "nota": "Pendente e conta bloqueada (ativo = falso) não podem nada. \"pode\" = nas obras liberadas para a pessoa; o Gestor vê todas.",
+  "acoes": {
+    "obra.ver": {
+      "assunto": "Obra",
+      "acao": "Ver · só as obras liberadas (o Gestor vê todas)",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "pode"
+    },
+    "obra.criar": {
+      "assunto": "Obra",
+      "acao": "Criar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "obra.editar": {
+      "assunto": "Obra",
+      "acao": "Editar dados",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "obra.apagar": {
+      "assunto": "Obra",
+      "acao": "Apagar · só a obra vazia, sem nada lançado (com lançamento vira Concluída)",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "obra.mudar_situacao": {
+      "assunto": "Obra",
+      "acao": "Mudar situação (Paralisada, Concluída)",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "obra.percentual_avanco": {
+      "assunto": "Obra",
+      "acao": "% de avanço · o banco calcula",
+      "so_o_dono_decide": false,
+      "Gestor": "ninguém",
+      "Engenheiro de Campo": "ninguém",
+      "Cliente": "ninguém"
+    },
+    "contrato_obra.ver": {
+      "assunto": "Valor do contrato da obra",
+      "acao": "Ver",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "contrato_obra.criar": {
+      "assunto": "Valor do contrato da obra",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "contrato_obra.editar": {
+      "assunto": "Valor do contrato da obra",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "equipe.ver": {
+      "assunto": "Equipe da obra",
+      "acao": "Ver · em quais obras a própria pessoa está",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "só os dele",
+      "Cliente": "só os dele"
+    },
+    "equipe.por_tirar": {
+      "assunto": "Equipe da obra",
+      "acao": "Pôr e tirar pessoa da obra",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "usuarios.ver": {
+      "assunto": "Usuários",
+      "acao": "Ver a lista de contas",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "usuarios.ver_email": {
+      "assunto": "Usuários",
+      "acao": "Ver e-mail de outra pessoa",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "usuarios.liberar": {
+      "assunto": "Usuários",
+      "acao": "Liberar, mudar perfil, bloquear · nunca o próprio",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "usuarios.mudar_perfil": {
+      "assunto": "Usuários",
+      "acao": "Liberar, mudar perfil, bloquear · nunca o próprio",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "usuarios.bloquear": {
+      "assunto": "Usuários",
+      "acao": "Liberar, mudar perfil, bloquear · nunca o próprio",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "usuarios.criar": {
+      "assunto": "Usuários",
+      "acao": "Criar conta · pelo painel de admin",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "usuarios.apagar": {
+      "assunto": "Usuários",
+      "acao": "Apagar · ninguém apaga, bloqueia",
+      "so_o_dono_decide": false,
+      "Gestor": "·",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "meu_perfil.ver": {
+      "assunto": "Meu perfil",
+      "acao": "Ver e editar o próprio nome e a senha",
+      "so_o_dono_decide": false,
+      "Gestor": "só os dele",
+      "Engenheiro de Campo": "só os dele",
+      "Cliente": "só os dele"
+    },
+    "meu_perfil.editar": {
+      "assunto": "Meu perfil",
+      "acao": "Ver e editar o próprio nome e a senha",
+      "so_o_dono_decide": false,
+      "Gestor": "só os dele",
+      "Engenheiro de Campo": "só os dele",
+      "Cliente": "só os dele"
+    },
+    "fornecedores.ver": {
+      "assunto": "Fornecedores",
+      "acao": "Ver ficha completa (CNPJ, telefone, e-mail)",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fornecedores.ver_nome": {
+      "assunto": "Fornecedores",
+      "acao": "Ver só o nome · na Qualidade",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fornecedores.criar": {
+      "assunto": "Fornecedores",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fornecedores.editar": {
+      "assunto": "Fornecedores",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fornecedores.apagar": {
+      "assunto": "Fornecedores",
+      "acao": "Apagar · só sem nada ligado",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "pagamentos.ver": {
+      "assunto": "Pagamentos",
+      "acao": "Ver",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "pagamentos.criar": {
+      "assunto": "Pagamentos",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "pagamentos.editar": {
+      "assunto": "Pagamentos",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "pagamentos.apagar": {
+      "assunto": "Pagamentos",
+      "acao": "Apagar · só sem vínculo",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "pagamentos.dispensar_nota": {
+      "assunto": "Pagamentos",
+      "acao": "Marcar \"Dispensa nota\" · só sem vínculo",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "notas.ver": {
+      "assunto": "Notas fiscais",
+      "acao": "Ver",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "notas.criar": {
+      "assunto": "Notas fiscais",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "notas.editar": {
+      "assunto": "Notas fiscais",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "notas.apagar": {
+      "assunto": "Notas fiscais",
+      "acao": "Apagar · só sem vínculo",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "conciliacao.ver": {
+      "assunto": "Conciliação",
+      "acao": "Ver",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "conciliacao.vincular": {
+      "assunto": "Conciliação",
+      "acao": "Vincular, desfazer vínculo",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "conciliacao.desvincular": {
+      "assunto": "Conciliação",
+      "acao": "Vincular, desfazer vínculo",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "conciliacao.situacao": {
+      "assunto": "Conciliação",
+      "acao": "Situação e valor vinculado · o banco calcula",
+      "so_o_dono_decide": false,
+      "Gestor": "ninguém",
+      "Engenheiro de Campo": "ninguém",
+      "Cliente": "ninguém"
+    },
+    "diario.ver": {
+      "assunto": "Diário",
+      "acao": "Ver",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "diario.criar": {
+      "assunto": "Diário",
+      "acao": "Criar · um por obra por dia",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "diario.editar": {
+      "assunto": "Diário",
+      "acao": "Editar · Campo só o próprio e só até 7 dias depois do dia",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "só os dele",
+      "Cliente": "·"
+    },
+    "diario.apagar": {
+      "assunto": "Diário",
+      "acao": "Apagar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fotos.ver": {
+      "assunto": "Fotos",
+      "acao": "Ver · Cliente só as liberadas a ele",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "pode"
+    },
+    "fotos.criar": {
+      "assunto": "Fotos",
+      "acao": "Criar · nasce escondida do cliente",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fotos.editar_legenda": {
+      "assunto": "Fotos",
+      "acao": "Editar legenda",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fotos.liberar_cliente": {
+      "assunto": "Fotos",
+      "acao": "Liberar ou esconder para o cliente",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "fotos.apagar": {
+      "assunto": "Fotos",
+      "acao": "Apagar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "equipamentos.ver": {
+      "assunto": "Equipamentos",
+      "acao": "Ver",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "equipamentos.ver_locadora": {
+      "assunto": "Equipamentos",
+      "acao": "Ver a locadora",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "equipamentos.criar": {
+      "assunto": "Equipamentos",
+      "acao": "Cadastrar, editar dados",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "equipamentos.editar": {
+      "assunto": "Equipamentos",
+      "acao": "Cadastrar, editar dados",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "equipamentos.mover": {
+      "assunto": "Equipamentos",
+      "acao": "Mover de obra, mudar situação",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "equipamentos.mudar_situacao": {
+      "assunto": "Equipamentos",
+      "acao": "Mover de obra, mudar situação",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "equipamentos.apagar": {
+      "assunto": "Equipamentos",
+      "acao": "Apagar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "servicos.ver": {
+      "assunto": "Serviços (cronograma)",
+      "acao": "Ver · quantidades sem preço",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "servicos.criar": {
+      "assunto": "Serviços (cronograma)",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "servicos.editar": {
+      "assunto": "Serviços (cronograma)",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "servicos.atualizar_percentual": {
+      "assunto": "Serviços (cronograma)",
+      "acao": "Atualizar % realizado · só para mais",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "servicos.apagar": {
+      "assunto": "Serviços (cronograma)",
+      "acao": "Apagar · só se nunca foi medido",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "precos_servicos.ver": {
+      "assunto": "Preço dos serviços",
+      "acao": "Ver, criar, editar",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "precos_servicos.criar": {
+      "assunto": "Preço dos serviços",
+      "acao": "Ver, criar, editar",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "precos_servicos.editar": {
+      "assunto": "Preço dos serviços",
+      "acao": "Ver, criar, editar",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "planejamento.ver": {
+      "assunto": "Planejamento (EAP, calendário, restrições, semana)",
+      "acao": "Ver",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "planejamento.criar": {
+      "assunto": "Planejamento (EAP, calendário, restrições, semana)",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "planejamento.editar": {
+      "assunto": "Planejamento (EAP, calendário, restrições, semana)",
+      "acao": "Criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "planejamento.marcar_feito": {
+      "assunto": "Planejamento (EAP, calendário, restrições, semana)",
+      "acao": "Marcar feito / não feito · com motivo",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "planejamento.arquivar": {
+      "assunto": "Planejamento (EAP, calendário, restrições, semana)",
+      "acao": "Arquivar atividade da EAP",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "planejamento.apagar": {
+      "assunto": "Planejamento (EAP, calendário, restrições, semana)",
+      "acao": "Apagar · só lançamento errado",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "medicao.ver": {
+      "assunto": "Medição do cliente",
+      "acao": "Ver",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "medicao.criar": {
+      "assunto": "Medição do cliente",
+      "acao": "Criar; editar · só em Rascunho",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "medicao.editar": {
+      "assunto": "Medição do cliente",
+      "acao": "Criar; editar · só em Rascunho",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "medicao.enviar": {
+      "assunto": "Medição do cliente",
+      "acao": "Enviar, aprovar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "medicao.aprovar": {
+      "assunto": "Medição do cliente",
+      "acao": "Enviar, aprovar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "medicao.reabrir": {
+      "assunto": "Medição do cliente",
+      "acao": "Mexer depois de Aprovada · ninguém reabre",
+      "so_o_dono_decide": false,
+      "Gestor": "·",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "medicao.apagar": {
+      "assunto": "Medição do cliente",
+      "acao": "Apagar · só em Rascunho",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "empreiteiros.ver": {
+      "assunto": "Empreiteiros (contratos e boletins)",
+      "acao": "Ver",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "empreiteiros.criar": {
+      "assunto": "Empreiteiros (contratos e boletins)",
+      "acao": "Criar; editar · só em Elaboração",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "empreiteiros.editar": {
+      "assunto": "Empreiteiros (contratos e boletins)",
+      "acao": "Criar; editar · só em Elaboração",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "empreiteiros.enviar": {
+      "assunto": "Empreiteiros (contratos e boletins)",
+      "acao": "Enviar, aprovar, concluir",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "empreiteiros.aprovar": {
+      "assunto": "Empreiteiros (contratos e boletins)",
+      "acao": "Enviar, aprovar, concluir",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "empreiteiros.concluir": {
+      "assunto": "Empreiteiros (contratos e boletins)",
+      "acao": "Enviar, aprovar, concluir",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "empreiteiros.lancar_boletim": {
+      "assunto": "Empreiteiros (contratos e boletins)",
+      "acao": "Lançar boletim",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "empreiteiros.apagar": {
+      "assunto": "Empreiteiros (contratos e boletins)",
+      "acao": "Apagar · só sem boletim",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "pedidos.ver": {
+      "assunto": "Materiais: pedidos",
+      "acao": "Ver",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "pedidos.criar": {
+      "assunto": "Materiais: pedidos",
+      "acao": "Criar, mover de coluna, conferir recebimento",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "pedidos.mover": {
+      "assunto": "Materiais: pedidos",
+      "acao": "Criar, mover de coluna, conferir recebimento",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "pedidos.conferir": {
+      "assunto": "Materiais: pedidos",
+      "acao": "Criar, mover de coluna, conferir recebimento",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "pedidos.apagar": {
+      "assunto": "Materiais: pedidos",
+      "acao": "Apagar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "catalogo_materiais.ver": {
+      "assunto": "Catálogo de materiais",
+      "acao": "Ver, criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "catalogo_materiais.criar": {
+      "assunto": "Catálogo de materiais",
+      "acao": "Ver, criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "catalogo_materiais.editar": {
+      "assunto": "Catálogo de materiais",
+      "acao": "Ver, criar, editar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "catalogo_materiais.apagar": {
+      "assunto": "Catálogo de materiais",
+      "acao": "Apagar · só sem uso",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "estoque.ver": {
+      "assunto": "Estoque",
+      "acao": "Ver saldo e histórico",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "estoque.baixa_manual": {
+      "assunto": "Estoque",
+      "acao": "Baixa manual, saldo mínimo",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "estoque.saldo_minimo": {
+      "assunto": "Estoque",
+      "acao": "Baixa manual, saldo mínimo",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "estoque.movimento_automatico": {
+      "assunto": "Estoque",
+      "acao": "Entrada e saída automáticas",
+      "so_o_dono_decide": false,
+      "Gestor": "ninguém",
+      "Engenheiro de Campo": "ninguém",
+      "Cliente": "ninguém"
+    },
+    "estoque.editar_movimento": {
+      "assunto": "Estoque",
+      "acao": "Editar ou apagar movimento",
+      "so_o_dono_decide": false,
+      "Gestor": "·",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "estoque.apagar_movimento": {
+      "assunto": "Estoque",
+      "acao": "Editar ou apagar movimento",
+      "so_o_dono_decide": false,
+      "Gestor": "·",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "pendencias.ver": {
+      "assunto": "Pendências",
+      "acao": "Ver, criar, mover, anotar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "pendencias.criar": {
+      "assunto": "Pendências",
+      "acao": "Ver, criar, mover, anotar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "pendencias.mover": {
+      "assunto": "Pendências",
+      "acao": "Ver, criar, mover, anotar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "pendencias.anotar": {
+      "assunto": "Pendências",
+      "acao": "Ver, criar, mover, anotar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "pendencias.resolver": {
+      "assunto": "Pendências",
+      "acao": "Resolver · exige foto da correção",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "pendencias.apagar": {
+      "assunto": "Pendências",
+      "acao": "Apagar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "fvs_modelos.ver": {
+      "assunto": "Modelos de FVS",
+      "acao": "Ver",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fvs_modelos.criar": {
+      "assunto": "Modelos de FVS",
+      "acao": "Criar, editar · editar cria versão nova",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fvs_modelos.editar": {
+      "assunto": "Modelos de FVS",
+      "acao": "Criar, editar · editar cria versão nova",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fvs_modelos.apagar": {
+      "assunto": "Modelos de FVS",
+      "acao": "Apagar · só sem vistoria feita",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fvs_vistorias.ver": {
+      "assunto": "Vistorias FVS",
+      "acao": "Ver, criar, responder, finalizar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fvs_vistorias.criar": {
+      "assunto": "Vistorias FVS",
+      "acao": "Ver, criar, responder, finalizar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fvs_vistorias.responder": {
+      "assunto": "Vistorias FVS",
+      "acao": "Ver, criar, responder, finalizar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fvs_vistorias.finalizar": {
+      "assunto": "Vistorias FVS",
+      "acao": "Ver, criar, responder, finalizar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "fvs_vistorias.reabrir": {
+      "assunto": "Vistorias FVS",
+      "acao": "Mexer depois de concluída",
+      "so_o_dono_decide": false,
+      "Gestor": "·",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "fvs_vistorias.apagar": {
+      "assunto": "Vistorias FVS",
+      "acao": "Apagar · só em andamento",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "nao_conformidades.ver": {
+      "assunto": "Não conformidades",
+      "acao": "Ver, abrir, encaminhar, marcar corrigida",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "nao_conformidades.criar": {
+      "assunto": "Não conformidades",
+      "acao": "Ver, abrir, encaminhar, marcar corrigida",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "nao_conformidades.encaminhar": {
+      "assunto": "Não conformidades",
+      "acao": "Ver, abrir, encaminhar, marcar corrigida",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "nao_conformidades.marcar_corrigida": {
+      "assunto": "Não conformidades",
+      "acao": "Ver, abrir, encaminhar, marcar corrigida",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "nao_conformidades.aprovar": {
+      "assunto": "Não conformidades",
+      "acao": "Aprovar (fechar) e reprovar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "nao_conformidades.reprovar": {
+      "assunto": "Não conformidades",
+      "acao": "Aprovar (fechar) e reprovar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "nao_conformidades.apagar": {
+      "assunto": "Não conformidades",
+      "acao": "Apagar · nunca, fecha-se",
+      "so_o_dono_decide": false,
+      "Gestor": "·",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "gemba.ver": {
+      "assunto": "Gemba Walk",
+      "acao": "Ver, criar, mover",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "gemba.criar": {
+      "assunto": "Gemba Walk",
+      "acao": "Ver, criar, mover",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "gemba.mover": {
+      "assunto": "Gemba Walk",
+      "acao": "Ver, criar, mover",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "gemba.apagar": {
+      "assunto": "Gemba Walk",
+      "acao": "Apagar",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "painel.ver": {
+      "assunto": "Painel do dia",
+      "acao": "Ver · Campo só as obras dele, sem os contadores da conciliação",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "pode",
+      "Cliente": "·"
+    },
+    "comparativo.ver": {
+      "assunto": "Comparativo das obras",
+      "acao": "Ver",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "relatorios.ver": {
+      "assunto": "Relatórios",
+      "acao": "Ver · mostram custo em R$",
+      "so_o_dono_decide": true,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "historico.ver": {
+      "assunto": "Histórico de mudanças",
+      "acao": "Ver",
+      "so_o_dono_decide": false,
+      "Gestor": "pode",
+      "Engenheiro de Campo": "·",
+      "Cliente": "·"
+    },
+    "historico.criar": {
+      "assunto": "Histórico de mudanças",
+      "acao": "Criar, editar, apagar · só o banco escreve",
+      "so_o_dono_decide": false,
+      "Gestor": "ninguém",
+      "Engenheiro de Campo": "ninguém",
+      "Cliente": "ninguém"
+    },
+    "historico.editar": {
+      "assunto": "Histórico de mudanças",
+      "acao": "Criar, editar, apagar · só o banco escreve",
+      "so_o_dono_decide": false,
+      "Gestor": "ninguém",
+      "Engenheiro de Campo": "ninguém",
+      "Cliente": "ninguém"
+    },
+    "historico.apagar": {
+      "assunto": "Histórico de mudanças",
+      "acao": "Criar, editar, apagar · só o banco escreve",
+      "so_o_dono_decide": false,
+      "Gestor": "ninguém",
+      "Engenheiro de Campo": "ninguém",
+      "Cliente": "ninguém"
+    }
+  }
+}

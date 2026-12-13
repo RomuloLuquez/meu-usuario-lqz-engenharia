@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quem pode o quê · LQZ Engenharia</title>
+<style>
+  :root {
+    --musgo: #5B6B3A; --musgo-claro: #eef1e6; --amarelo: #F5C518; --amarelo-claro: #fff6d1;
+    --texto: #22261c; --suave: #5f6656; --borda: #d8dccf; --fundo: #f7f8f4; --branco: #fff;
+    --vermelho: #a33a2a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--musgo); color: #fff; padding: 16px; }
+  header h1 { margin: 0 0 4px; font-size: 20px; }
+  header p { margin: 0; opacity: .9; font-size: 14px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  h2 { font-size: 17px; margin: 28px 0 8px; color: var(--musgo); }
+  .ajuda { background: var(--branco); border: 1px solid var(--borda); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+  .ajuda ul { margin: 6px 0 0; padding-left: 18px; }
+  .estrela { color: #b8860b; font-weight: 700; }
+  .contador { position: sticky; top: 0; z-index: 5; background: var(--fundo); padding: 8px 0; font-size: 14px; border-bottom: 1px solid var(--borda); }
+  .contador b { color: var(--musgo); }
+  table { width: 100%; border-collapse: collapse; background: var(--branco); border: 1px solid var(--borda); }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--borda); text-align: left; vertical-align: middle; }
+  th { background: var(--musgo-claro); font-size: 13px; }
+  tr.grupo td { background: #f0f2ea; font-weight: 700; color: var(--musgo); }
+  tr.confirmada td { background: #f3f8ec; }
+  td.assunto { font-weight: 600; }
+  select { font: inherit; padding: 4px 6px; border: 1px solid var(--borda); border-radius: 6px; background: #fff; min-width: 110px; }
+  select.mudou { background: var(--amarelo-claro); border-color: var(--amarelo); outline: 2px solid var(--amarelo); }
+  .era { display: block; font-size: 11px; color: var(--suave); }
+  .confirma { width: 22px; height: 22px; accent-color: var(--musgo); }
+  .perfis td, .perfis th { font-size: 14px; }
+  .perfis input { width: 90px; font: inherit; padding: 4px 6px; border: 1px solid var(--borda); border-radius: 6px; }
+  .pergunta { background: var(--branco); border: 1px solid var(--borda); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+  .pergunta h3 { margin: 0 0 4px; font-size: 15px; }
+  .pergunta .rec { margin: 0 0 8px; color: var(--suave); font-size: 14px; }
+  .pergunta .rec b { color: var(--texto); }
+  .escolhas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .escolhas label { border: 1px solid var(--borda); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 14px; background: #fff; }
+  .escolhas input { margin-right: 4px; accent-color: var(--musgo); }
+  textarea { width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--borda); border-radius: 6px; min-height: 40px; }
+  .pergunta.so-voce { border-left: 4px solid #b8860b; }
+  .fim { background: var(--branco); border: 1px solid var(--borda); border-radius: 8px; padding: 14px; margin: 28px 0 40px; }
+  button.copiar { background: var(--musgo); color: #fff; border: 0; border-radius: 8px; padding: 12px 18px; font: 600 16px system-ui, sans-serif; cursor: pointer; width: 100%; }
+  button.copiar:active { transform: translateY(1px); }
+  #aviso { margin: 8px 0 0; font-weight: 600; color: var(--musgo); min-height: 1.4em; }
+  #saida { margin-top: 10px; display: none; min-height: 200px; font: 12px/1.4 ui-monospace, Consolas, monospace; }
+  .rotulo-celular { display: none; }
+
+  /* Celular: cada linha do quadro vira um cartão */
+  @media (max-width: 720px) {
+    main { padding: 12px; }
+    table.quadro thead { display: none; }
+    table.quadro, table.quadro tbody, table.quadro tr, table.quadro td { display: block; width: 100%; }
+    table.quadro { border: 0; background: transparent; }
+    table.quadro tr.grupo td { border-radius: 8px; margin-top: 14px; }
+    table.quadro tr.linha { background: var(--branco); border: 1px solid var(--borda); border-radius: 8px; margin: 8px 0; padding: 6px 4px; }
+    table.quadro tr.linha.confirmada { background: #f3f8ec; }
+    table.quadro tr.linha td { border: 0; padding: 4px 8px; background: transparent; }
+    table.quadro td.assunto { display: none; }
+    table.quadro td.celula { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .rotulo-celular { display: inline; font-size: 13px; color: var(--suave); }
+    table.perfis thead { display: none; }
+    table.perfis, table.perfis tbody, table.perfis tr, table.perfis td { display: block; width: 100%; }
+    table.perfis tr { border-bottom: 1px solid var(--borda); padding: 6px 0; }
+    table.perfis td { border: 0; padding: 2px 10px; }
+    table.perfis td[data-r]::before { content: attr(data-r) ": "; color: var(--suave); font-size: 13px; }
+    select { min-width: 0; width: 150px; }
+    table.quadro td.celula > span:last-child { text-align: right; }
+    .era { display: block; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Quem pode o quê · LQZ Engenharia</h1>
+  <p>Proposta de 13/12/2026. Confira linha por linha, mude o que estiver errado e, no fim, copie o resultado.</p>
+</header>
+<main>
+
+<div class="ajuda">
+  <b>Como usar</b>
+  <ul>
+    <li>Cada célula é um seletor. O que você mudar fica <span style="background:var(--amarelo-claro);padding:0 4px">amarelo</span>, com o valor proposto embaixo.</li>
+    <li>Marque a caixa <b>OK</b> quando a linha estiver certa.</li>
+    <li><span class="estrela">★</span> = dinheiro ou dado pessoal de terceiro: <b>só você decide</b>. A célula traz só a sugestão.</li>
+    <li>O que você marca fica guardado neste navegador. Se fechar e abrir de novo no mesmo navegador, continua lá.</li>
+  </ul>
+  <p style="margin:10px 0 0"><b>Os valores:</b>
+    <b>pode</b> (nas obras liberadas para ele; o Gestor vê todas) ·
+    <b>só os dele</b> (só no que ele mesmo criou) ·
+    <b>só da equipe dele</b> (das pessoas abaixo dele) ·
+    <b>só ver</b> (lê, não mexe) ·
+    <b>·</b> (não pode e não vê o botão) ·
+    <b>ninguém</b> (nem você: o banco faz sozinho).</p>
+</div>
+
+<h2>1. Os perfis</h2>
+<table class="perfis">
+  <thead><tr><th>Perfil</th><th class="opc">No curso</th><th>Quem é</th><th>Pessoas hoje</th><th>Vê quais obras</th></tr></thead>
+  <tbody>
+    <tr><td><b>Gestor</b></td><td data-r="No curso">admin_master</td><td data-r="Quem é">você: dinheiro, contratos, medição e contas</td><td data-r="Pessoas hoje">1</td><td data-r="Vê">todas (toca as 12)</td></tr>
+    <tr><td><b>Engenheiro de Campo</b></td><td data-r="No curso">usuario</td><td data-r="Quem é">o dia a dia do canteiro, no celular</td><td data-r="Pessoas hoje"><input id="qtd-campo" inputmode="numeric" placeholder="quantos?"></td><td data-r="Vê">só as liberadas para ele</td></tr>
+    <tr><td><b>Cliente</b></td><td data-r="No curso">(a mais)</td><td data-r="Quem é">dono da obra: síndico, prefeitura</td><td data-r="Pessoas hoje"><input id="qtd-cliente" inputmode="numeric" placeholder="quantos?"></td><td data-r="Vê">só a dele</td></tr>
+  </tbody>
+</table>
+<p style="font-size:14px;color:var(--suave)">Sem perfil "gerente": ninguém fica entre você e o campo. Situações: Pendente (conta nova, não vê nada), ativo e bloqueado (perde o acesso; o que lançou fica com o nome dele).</p>
+
+<h2>2. O quadro</h2>
+<div class="contador" id="contador"></div>
+<table class="quadro">
+  <thead><tr><th>Assunto</th><th>Ação</th><th>Gestor</th><th>Eng. Campo</th><th>Cliente</th><th>OK</th></tr></thead>
+  <tbody id="corpo"></tbody>
+</table>
+
+<h2>3. As perguntas</h2>
+<div id="perguntas"></div>
+
+<div class="fim">
+  <button type="button" class="copiar" id="copiar">Copiar o resultado</button>
+  <p id="aviso"></p>
+  <textarea id="saida" readonly></textarea>
+</div>
+
+</main>
+<script>
+const VALORES = ['pode', 'só os dele', 'só da equipe dele', 'só ver', '·', 'ninguém']
+const PERFIS = ['Gestor', 'Eng. Campo', 'Cliente']
+
+// [assunto, ação, Gestor, Campo, Cliente, só você decide?]
+const LINHAS = [
+  ['Obra', 'Ver', 'pode', 'pode', 'pode'],
+  ['Obra', 'Criar', 'pode', '·', '·'],
+  ['Obra', 'Editar dados', 'pode', '·', '·'],
+  ['Obra', 'Apagar · só sem nada lançado', 'pode', '·', '·'],
+  ['Obra', 'Mudar situação (Paralisada, Concluída)', 'pode', '·', '·'],
+  ['Obra', '% de avanço · o banco calcula', 'ninguém', 'ninguém', 'ninguém'],
+  ['Valor do contrato da obra', 'Ver', 'pode', '·', '·', 1],
+  ['Valor do contrato da obra', 'Criar, editar', 'pode', '·', '·', 1],
+  ['Equipe da obra', 'Ver · em quais obras a pessoa está', 'pode', 'só os dele', 'só os dele'],
+  ['Equipe da obra', 'Pôr e tirar pessoa da obra', 'pode', '·', '·'],
+  ['Usuários', 'Ver a lista de contas', 'pode', '·', '·'],
+  ['Usuários', 'Ver e-mail de outra pessoa', 'pode', '·', '·', 1],
+  ['Usuários', 'Liberar, mudar perfil, bloquear · nunca o próprio', 'pode', '·', '·'],
+  ['Usuários', 'Criar conta · pelo painel de admin', 'pode', '·', '·'],
+  ['Usuários', 'Apagar · bloqueia, não apaga', '·', '·', '·'],
+  ['Meu perfil', 'Ver e editar o próprio nome e a senha', 'só os dele', 'só os dele', 'só os dele'],
+  ['Fornecedores', 'Ver ficha completa (CNPJ, telefone, e-mail)', 'pode', '·', '·', 1],
+  ['Fornecedores', 'Ver só o nome · na Qualidade', 'pode', 'pode', '·'],
+  ['Fornecedores', 'Criar, editar', 'pode', '·', '·'],
+  ['Fornecedores', 'Apagar · só sem nada ligado', 'pode', '·', '·'],
+  ['Pagamentos', 'Ver', 'pode', '·', '·', 1],
+  ['Pagamentos', 'Criar, editar', 'pode', '·', '·'],
+  ['Pagamentos', 'Apagar · só sem vínculo', 'pode', '·', '·'],
+  ['Pagamentos', 'Marcar "Dispensa nota" · só sem vínculo', 'pode', '·', '·'],
+  ['Notas fiscais', 'Ver', 'pode', '·', '·', 1],
+  ['Notas fiscais', 'Criar, editar', 'pode', '·', '·'],
+  ['Notas fiscais', 'Apagar · só sem vínculo', 'pode', '·', '·'],
+  ['Conciliação', 'Ver', 'pode', '·', '·'],
+  ['Conciliação', 'Vincular, desfazer vínculo', 'pode', '·', '·'],
+  ['Conciliação', 'Situação e valor vinculado · o banco calcula', 'ninguém', 'ninguém', 'ninguém'],
+  ['Diário', 'Ver', 'pode', 'pode', '·'],
+  ['Diário', 'Criar · um por obra por dia', 'pode', 'pode', '·'],
+  ['Diário', 'Editar · Campo só até 7 dias depois do dia', 'pode', 'só os dele', '·'],
+  ['Diário', 'Apagar', 'pode', '·', '·'],
+  ['Fotos', 'Ver · Cliente só as visíveis a ele', 'pode', 'pode', 'pode'],
+  ['Fotos', 'Criar', 'pode', 'pode', '·'],
+  ['Fotos', 'Editar legenda e "visível ao cliente"', 'pode', '·', '·'],
+  ['Fotos', 'Apagar', 'pode', '·', '·'],
+  ['Equipamentos', 'Ver', 'pode', 'pode', '·'],
+  ['Equipamentos', 'Ver a locadora', 'pode', '·', '·', 1],
+  ['Equipamentos', 'Cadastrar, editar dados', 'pode', '·', '·'],
+  ['Equipamentos', 'Mover de obra, mudar situação', 'pode', 'pode', '·'],
+  ['Equipamentos', 'Apagar', 'pode', '·', '·'],
+  ['Serviços (cronograma)', 'Ver · quantidades sem preço', 'pode', 'pode', '·'],
+  ['Serviços (cronograma)', 'Criar, editar', 'pode', '·', '·'],
+  ['Serviços (cronograma)', 'Atualizar % realizado · só para mais', 'pode', 'pode', '·'],
+  ['Serviços (cronograma)', 'Apagar · só se nunca foi medido', 'pode', '·', '·'],
+  ['Preço dos serviços', 'Ver, criar, editar', 'pode', '·', '·', 1],
+  ['Planejamento (EAP, calendário, restrições, semana)', 'Ver', 'pode', 'pode', '·'],
+  ['Planejamento (EAP, calendário, restrições, semana)', 'Criar, editar', 'pode', 'pode', '·'],
+  ['Planejamento (EAP, calendário, restrições, semana)', 'Marcar feito / não feito · com motivo', 'pode', 'pode', '·'],
+  ['Planejamento (EAP, calendário, restrições, semana)', 'Arquivar atividade da EAP', 'pode', 'pode', '·'],
+  ['Planejamento (EAP, calendário, restrições, semana)', 'Apagar · só lançamento errado', 'pode', '·', '·'],
+  ['Medição do cliente', 'Ver', 'pode', '·', '·', 1],
+  ['Medição do cliente', 'Criar; editar · só em Rascunho', 'pode', '·', '·'],
+  ['Medição do cliente', 'Enviar, aprovar', 'pode', '·', '·'],
+  ['Medição do cliente', 'Mexer depois de Aprovada', '·', '·', '·'],
+  ['Medição do cliente', 'Apagar · só em Rascunho', 'pode', '·', '·'],
+  ['Empreiteiros (contratos e boletins)', 'Ver', 'pode', '·', '·', 1],
+  ['Empreiteiros (contratos e boletins)', 'Criar; editar · só em Elaboração', 'pode', '·', '·'],
+  ['Empreiteiros (contratos e boletins)', 'Enviar, aprovar, concluir', 'pode', '·', '·'],
+  ['Empreiteiros (contratos e boletins)', 'Lançar boletim', 'pode', '·', '·'],
+  ['Empreiteiros (contratos e boletins)', 'Apagar · só sem boletim', 'pode', '·', '·'],
+  ['Materiais: pedidos', 'Ver', 'pode', '·', '·'],
+  ['Materiais: pedidos', 'Criar, mover de coluna, conferir recebimento', 'pode', '·', '·'],
+  ['Materiais: pedidos', 'Apagar', 'pode', '·', '·'],
+  ['Catálogo de materiais', 'Ver, criar, editar', 'pode', '·', '·'],
+  ['Catálogo de materiais', 'Apagar · só sem uso', 'pode', '·', '·'],
+  ['Estoque', 'Ver saldo e histórico', 'pode', '·', '·'],
+  ['Estoque', 'Baixa manual, saldo mínimo', 'pode', '·', '·'],
+  ['Estoque', 'Entrada e saída automáticas', 'ninguém', 'ninguém', 'ninguém'],
+  ['Estoque', 'Editar ou apagar movimento', '·', '·', '·'],
+  ['Pendências', 'Ver, criar, mover, anotar', 'pode', 'pode', '·'],
+  ['Pendências', 'Resolver · exige foto da correção', 'pode', 'pode', '·'],
+  ['Pendências', 'Apagar', 'pode', '·', '·'],
+  ['Modelos de FVS', 'Ver', 'pode', 'pode', '·'],
+  ['Modelos de FVS', 'Criar, editar · editar cria versão nova', 'pode', '·', '·'],
+  ['Modelos de FVS', 'Apagar · só sem vistoria feita', 'pode', '·', '·'],
+  ['Vistorias FVS', 'Ver, criar, responder, finalizar', 'pode', 'pode', '·'],
+  ['Vistorias FVS', 'Mexer depois de concluída', '·', '·', '·'],
+  ['Vistorias FVS', 'Apagar · só em andamento', 'pode', '·', '·'],
+  ['Não conformidades', 'Ver, abrir, encaminhar, marcar corrigida', 'pode', 'pode', '·'],
+  ['Não conformidades', 'Aprovar (fechar) e reprovar', 'pode', '·', '·'],
+  ['Não conformidades', 'Apagar · nunca, fecha-se', '·', '·', '·'],
+  ['Gemba Walk', 'Ver, criar, mover', 'pode', 'pode', '·'],
+  ['Gemba Walk', 'Apagar', 'pode', '·', '·'],
+  ['Painel do dia', 'Ver', 'pode', '·', '·'],
+  ['Comparativo das obras', 'Ver', 'pode', '·', '·'],
+  ['Relatórios', 'Ver · mostram custo em R$', 'pode', '·', '·', 1],
+  ['Histórico de mudanças', 'Ver', 'pode', '·', '·'],
+  ['Histórico de mudanças', 'Criar, editar, apagar', 'ninguém', 'ninguém', 'ninguém'],
+]
+
+// [id, grupo, pergunta, recomendação, só você decide?, opções]
+const SIM_NAO = ['Concordo', 'Discordo']
+const PERGUNTAS = [
+  ['p1', 'Dinheiro e dado pessoal', 'Quem vê valor em R$ (contrato, pagamento, nota, preço, medição, empreiteiro, relatórios)?', 'Só o Gestor.', 1],
+  ['p2', 'Dinheiro e dado pessoal', 'O Engenheiro de Campo vê as quantidades do cronograma (ex.: "Pintura 4.500 m²"), sem preço?', 'Sim, vê a quantidade, nunca o preço.', 1],
+  ['p3', 'Dinheiro e dado pessoal', 'Quem vê dado de terceiro (CNPJ, telefone e e-mail de fornecedor; e-mail de outros usuários)?', 'Só o Gestor. O Campo vê só o nome da empresa, na Qualidade.', 1],
+  ['p4', 'Dinheiro e dado pessoal', 'O Cliente vê o diário ou o cronograma?', 'Não. Vê só o % de avanço e as fotos liberadas.', 1],
+  ['p5', 'Dinheiro e dado pessoal', 'A foto nasce visível ao cliente ou escondida?', 'Escondida; você libera as que quiser. Foto de problema não chega ao cliente sem você ver.', 1],
+  ['p6', 'Dinheiro e dado pessoal', 'O Engenheiro de Campo vê Materiais (pedidos e estoque)?', 'Não, por enquanto (como no plano).', 1],
+  ['p7', 'Dinheiro e dado pessoal', 'Existe rascunho que só o autor vê, até mandar?', 'Não. O diário vale a partir do momento em que é salvo.', 0],
+  ['p8', 'Apagar', 'Apagar é de vez ou esconder?', 'De vez só o que não tem nada ligado (o banco recusa e a tela diz o que está ligado). Obra, fornecedor e usuário nunca se apagam: obra vira Concluída, usuário é bloqueado. Nada sai em cascata.', 0],
+  ['p9', 'Apagar', 'O que outro módulo usa (empresa, pessoa, obra) pode sumir? Quem decide?', 'Só o Gestor, e só sem nada ligado.', 0],
+  ['p10', 'Apagar', 'Foto e anexo saem junto com o registro, ou travam o apagar?', 'Saem junto, só quando o próprio registro pode ser apagado; senão, travam.', 0],
+  ['p11', 'Assinar e travar', 'O que se assina (o dia, a semana, o relatório)?', 'Nada na v1. As travas já existentes fazem o papel: diário fecha para o Campo depois de 7 dias, medição Aprovada trava, vistoria Concluída trava.', 0],
+  ['p12', 'Assinar e travar', 'Quem reabre a medição Aprovada?', 'Ninguém. Correção entra na medição do mês seguinte.', 0],
+  ['p13', 'Assinar e travar', 'O que acontece com o que nasceu depois de travado (serviço fora do planejado)?', 'Entra como atividade nova, sem mexer no que já está travado.', 0],
+  ['p14', 'Quem dá poder a quem', 'Quem cria login, muda perfil e bloqueia?', 'Só o Gestor. Ninguém muda o próprio perfil, e o app nunca fica sem um Gestor ativo.', 0],
+  ['p15', 'Quem dá poder a quem', '"Só os dele": e o que já existia antes, sem dono?', 'O diário já guarda o autor. Os dados de exemplo antigos ficam sem dono e só o Gestor alcança.', 0],
+  ['p16', 'Obra', 'Quem vê todas as obras, e por quê?', 'Só o Gestor, porque toca as 12.', 0],
+  ['p17', 'Obra', 'Obra Concluída: quem ainda vê, e fica só para leitura?', 'Continua visível para quem já via, só para leitura.', 0],
+  ['p18', 'Obra', 'Quem abre obra nova sem ninguém mexer no banco?', 'O Gestor, pelo próprio app.', 0],
+  ['p19', 'Histórico', 'Criar um histórico de mudanças (quem mudou, o quê, quando)?', 'Sim, simples, para pagamentos, notas, medição e diário. Ninguém apaga, nem você.', 0],
+  ['p20', 'Telas', 'Botão que a pessoa não pode usar não aparece, e o menu bate com o "Ver"?', 'Sim. O menu de hoje já bate com este quadro.', 0],
+  ['p21', 'Telas', 'A barreira é o banco, não a tela?', 'Sim. Hoje só a tela esconde botões; com o banco, cada regra deste quadro vira regra do banco.', 0],
+]
+
+const CHAVE = 'lqz-quem-pode-o-que-v1'
+let estado = { celulas: {}, ok: {}, resp: {}, obs: {}, qtd: {} }
+try { const s = JSON.parse(localStorage.getItem(CHAVE) || 'null'); if (s) estado = Object.assign(estado, s) } catch (e) { /* sem memória: segue do zero */ }
+function guardar() { try { localStorage.setItem(CHAVE, JSON.stringify(estado)) } catch (e) { /* sem memória */ } }
+
+const corpo = document.getElementById('corpo')
+let grupoAnterior = null
+LINHAS.forEach((l, i) => {
+  const [assunto, acao, , , , so] = l
+  if (assunto !== grupoAnterior) {
+    const tg = document.createElement('tr'); tg.className = 'grupo'
+    tg.innerHTML = `<td colspan="6">${so ? '' : ''}${assunto}</td>`
+    corpo.appendChild(tg); grupoAnterior = assunto
+  }
+  const tr = document.createElement('tr'); tr.className = 'linha'; tr.dataset.i = i
+  const tdA = document.createElement('td'); tdA.className = 'assunto'; tdA.textContent = assunto
+  const tdB = document.createElement('td'); tdB.innerHTML = (so ? '<span class="estrela" title="só você decide">★ </span>' : '') + '<b></b>'
+  tdB.querySelector('b').textContent = acao
+  tr.append(tdA, tdB)
+  PERFIS.forEach((p, k) => {
+    const td = document.createElement('td'); td.className = 'celula'
+    const rot = document.createElement('span'); rot.className = 'rotulo-celular'; rot.textContent = p
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', `${assunto} · ${acao} · ${p}`)
+    VALORES.forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o) })
+    const proposto = l[2 + k]
+    const id = `${i}-${k}`
+    sel.value = estado.celulas[id] ?? proposto
+    const era = document.createElement('span'); era.className = 'era'
+    const pintar = () => {
+      const mudou = sel.value !== proposto
+      sel.classList.toggle('mudou', mudou)
+      era.textContent = mudou ? `proposto: ${proposto}` : ''
+    }
+    sel.addEventListener('change', () => {
+      if (sel.value === proposto) delete estado.celulas[id]; else estado.celulas[id] = sel.value
+      guardar(); pintar(); contar()
+    })
+    pintar()
+    const caixa = document.createElement('span'); caixa.append(sel, era)
+    td.append(rot, caixa); tr.appendChild(td)
+  })
+  const tdOk = document.createElement('td'); tdOk.className = 'celula'
+  const rotOk = document.createElement('span'); rotOk.className = 'rotulo-celular'; rotOk.textContent = 'Linha certa'
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'confirma'; cb.setAttribute('aria-label', `Confirmar: ${assunto} · ${acao}`)
+  cb.checked = !!estado.ok[i]
+  tr.classList.toggle('confirmada', cb.checked)
+  cb.addEventListener('change', () => { estado.ok[i] = cb.checked; tr.classList.toggle('confirmada', cb.checked); guardar(); contar() })
+  tdOk.append(rotOk, cb); tr.appendChild(tdOk)
+  corpo.appendChild(tr)
+})
+
+const caixaP = document.getElementById('perguntas')
+let grupoP = null
+PERGUNTAS.forEach(([id, grupo, texto, rec, so], n) => {
+  if (grupo !== grupoP) { const h = document.createElement('h3'); h.textContent = grupo; h.style.margin = '18px 0 8px'; caixaP.appendChild(h); grupoP = grupo }
+  const div = document.createElement('div'); div.className = 'pergunta' + (so ? ' so-voce' : '')
+  div.innerHTML = `<h3>${n + 1}. ${so ? '<span class="estrela">★ só você decide · </span>' : ''}<span class="t"></span></h3>
+    <p class="rec">Minha recomendação: <b class="r"></b></p>
+    <div class="escolhas"></div>
+    <textarea placeholder="Sua resposta ou observação (opcional se concorda)"></textarea>`
+  div.querySelector('.t').textContent = texto
+  div.querySelector('.r').textContent = rec
+  const esc = div.querySelector('.escolhas')
+  SIM_NAO.forEach(op => {
+    const lab = document.createElement('label')
+    const r = document.createElement('input'); r.type = 'radio'; r.name = id; r.value = op
+    r.checked = estado.resp[id] === op
+    r.addEventListener('change', () => { estado.resp[id] = op; guardar(); contar() })
+    lab.append(r, document.createTextNode(op)); esc.appendChild(lab)
+  })
+  const ta = div.querySelector('textarea')
+  ta.value = estado.obs[id] ?? ''
+  ta.addEventListener('input', () => { estado.obs[id] = ta.value; guardar() })
+  caixaP.appendChild(div)
+})
+
+;['campo', 'cliente'].forEach(k => {
+  const inp = document.getElementById('qtd-' + k)
+  inp.value = estado.qtd[k] ?? ''
+  inp.addEventListener('input', () => { estado.qtd[k] = inp.value; guardar() })
+})
+
+function contar() {
+  const ok = LINHAS.filter((_, i) => estado.ok[i]).length
+  const mud = Object.keys(estado.celulas).length
+  const resp = PERGUNTAS.filter(p => estado.resp[p[0]]).length
+  document.getElementById('contador').innerHTML =
+    `Linhas confirmadas: <b>${ok} de ${LINHAS.length}</b> · Células mudadas: <b>${mud}</b> · Perguntas respondidas: <b>${resp} de ${PERGUNTAS.length}</b>`
+}
+contar()
+
+function montarTexto() {
+  const hoje = new Date()
+  const data = `${String(hoje.getDate()).padStart(2, '0')}/${String(hoje.getMonth() + 1).padStart(2, '0')}/${hoje.getFullYear()}`
+  const out = []
+  out.push(`QUEM PODE O QUÊ · LQZ Engenharia · resultado de ${data}`)
+  out.push('')
+  out.push(`Pessoas hoje: Gestor 1 · Engenheiro de Campo ${estado.qtd.campo || '[não respondido]'} · Cliente ${estado.qtd.cliente || '[não respondido]'}`)
+  out.push('')
+  out.push('QUADRO (assunto | ação | Gestor | Eng. Campo | Cliente | confirmado)')
+  const mudancas = []
+  LINHAS.forEach((l, i) => {
+    const vals = PERFIS.map((p, k) => estado.celulas[`${i}-${k}`] ?? l[2 + k])
+    PERFIS.forEach((p, k) => {
+      const v = estado.celulas[`${i}-${k}`]
+      if (v !== undefined) mudancas.push(`${l[0]} | ${l[1]} | ${p}: era "${l[2 + k]}", ficou "${v}"`)
+    })
+    out.push(`${l[5] ? '★ ' : ''}${l[0]} | ${l[1]} | ${vals.join(' | ')} | ${estado.ok[i] ? 'OK' : 'não confirmado'}`)
+  })
+  out.push('')
+  out.push(`O QUE EU MUDEI (${mudancas.length})`)
+  if (mudancas.length) mudancas.forEach(m => out.push('- ' + m)); else out.push('- nada')
+  out.push('')
+  out.push('RESPOSTAS')
+  PERGUNTAS.forEach(([id, , texto, rec, so], n) => {
+    const r = estado.resp[id] || 'não respondida'
+    const o = (estado.obs[id] || '').trim()
+    out.push(`${n + 1}. ${so ? '★ ' : ''}${texto}`)
+    out.push(`   Recomendação: ${rec}`)
+    out.push(`   Resposta: ${r}${o ? ' · ' + o : ''}`)
+  })
+  return out.join('\n')
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  const texto = montarTexto()
+  const saida = document.getElementById('saida')
+  const aviso = document.getElementById('aviso')
+  saida.value = texto
+  let foi = false
+  try { await navigator.clipboard.writeText(texto); foi = true } catch (e) { /* tenta o jeito antigo */ }
+  if (!foi) {
+    saida.style.display = 'block'; saida.select()
+    try { foi = document.execCommand('copy') } catch (e) { foi = false }
+  }
+  if (foi) aviso.textContent = 'Copiado! Agora cole aqui no chat do Claude (Ctrl+V).'
+  else { saida.style.display = 'block'; saida.select(); aviso.textContent = 'Não consegui copiar sozinho: o texto está selecionado abaixo. Copie com Ctrl+C (no celular: segure e "Copiar").' }
+})
+</script>
+</body>
+</html>

@@ -252,6 +252,9 @@ mais de uma ao mesmo tempo? **sim** — você em todas; o engenheiro de campo po
 
 ### Matriz de permissões
 
+> **Substituída em 13/12/2026** por `docs/permissoes/QUEM-PODE-O-QUE.md`, que manda onde houver
+> diferença (ex.: o Engenheiro de Campo agora vê Materiais e Fornecedores; a foto nasce escondida).
+
 | Ação | Gestor | Engenheiro de Campo | Cliente |
 |---|---|---|---|
 | Obras que enxerga | todas | só as dele | só a dele |

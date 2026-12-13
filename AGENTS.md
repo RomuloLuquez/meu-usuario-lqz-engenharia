@@ -66,7 +66,8 @@ Consequências práticas:
 3. **Arquivo grande não é problema; arquivo confuso é.** Quebre quando o arquivo
    passar a ter *dois motivos para mudar*.
 4. **O Engenheiro de Campo nunca vê valor em reais nem contrato**, em tela nenhuma
-   (nem locadora de equipamento). O Cliente nunca vê custo, diário nem cronograma.
+   (o nome e a ficha da locadora ele vê; o valor da locação, não). O Cliente nunca vê
+   custo, diário nem cronograma. O resto de quem pode o quê está no quadro (seção abaixo).
 
 ## Régua de verificação
 
@@ -122,6 +123,20 @@ comando.
   `0.3` e deixaria um pagamento "Parcial" para sempre.
 - **No Windows, se `npm` der erro de "execução de scripts desabilitada"**, use
   `npm.cmd`. Nunca mexer na política de execução do Windows.
+
+## Quem pode o quê
+
+`docs/permissoes/QUEM-PODE-O-QUE.md` (decidido pelo Rômulo em 13/12/2026) e a cópia para máquina
+`docs/permissoes/quadro.json` (chave `assunto.acao`, ex.: `diario.apagar`).
+
+1. **O quadro manda nas permissões do app.** Vale sobre a matriz do `PLANO-DO-PROJETO.md` e as
+   permissões do `PRD-BACKEND.md` onde forem diferentes.
+2. **Pedido com papel ou permissão diferente do quadro:** siga o quadro e avise o Rômulo da
+   diferença **antes de construir**. Só muda o quadro com o ok dele.
+3. **Mudar uma permissão é mudar junto**, no mesmo lote: o quadro, o JSON, o código
+   (`src/lib/permissoes.js`), a regra do banco (RLS, em migration) e o teste de permissões, com
+   uma linha em "8. Mudar depois" do quadro: data, quem decidiu e por quê.
+4. Dinheiro e dado pessoal de terceiro (★ no quadro) nunca se decidem por padrão: só o Rômulo decide.
 
 ## Higiene de código (vale para toda mudança)
 
