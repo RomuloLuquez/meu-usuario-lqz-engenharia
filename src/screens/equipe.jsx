@@ -1,22 +1,27 @@
 // Equipe — só o Admin mestre: aprovar contas, bloquear, trocar papel e ligar módulos por pessoa.
 // A tela só pede; quem garante é o banco (RLS de profiles + gatilho que trava a própria conta).
 import { useEffect, useState } from 'react'
-import { listarContas, alterarConta } from '../lib/dados'
+import { listarContas, alterarConta, listarMembros, incluirNaObra, tirarDaObra } from '../lib/dados'
+import { useObra } from '../lib/ObraContext'
 import { PAPEIS, ROTULOS_PAPEL } from '../lib/situacoes'
 import { rotuloDoPapel } from '../lib/acesso'
 import { MODULOS, moduloVisivel, moduloPadrao, comModulo } from '../lib/permissoes'
 import { Cabecalho, Bloco, Etiqueta, Carregando, Erro, Vazio } from '../components'
-import { useCarga } from '../components/useCarga'
+import { useCarga, juntar } from '../components/useCarga'
 import { Folha } from './materiais'
 
 const COR_PAPEL = { admin_master: 'info', gerente: 'ok', usuario: 'neutra', cliente: 'aten' }
 
 export function Equipe({ perfil, avisar }) {
-  const carga = useCarga(() => listarContas())
+  const carga = useCarga(() => juntar({ contas: listarContas(), membros: listarMembros() }))
+  const { obras } = useObra()
   const [contas, setContas] = useState(null)
+  const [membros, setMembros] = useState(null)
   const [abertaId, setAbertaId] = useState(null)
   const [salvando, setSalvando] = useState(null)
-  useEffect(() => { if (carga.data) setContas(carga.data) }, [carga.data])
+  useEffect(() => {
+    if (carga.data) { setContas(carga.data.contas); setMembros(carga.data.membros) }
+  }, [carga.data])
 
   const cabecalho = <Cabecalho titulo="Equipe" sub="Quem entra no app e o que cada um vê" />
   if (carga.carregando || (!contas && !carga.erro)) return <>{cabecalho}<Carregando /></>
@@ -36,6 +41,25 @@ export function Equipe({ perfil, avisar }) {
     }
     setContas((lista) => lista.map((c) => (c.id === data.id ? data : c)))
     if (aviso) avisar(aviso)
+  }
+
+  // Pôr ou tirar a pessoa de uma obra. Muda na hora; se o banco recusar, desfaz e avisa.
+  async function alternarObra(conta, obra, incluir) {
+    setSalvando(conta.id)
+    if (incluir) {
+      const provisorio = { id: `novo-${obra.id}`, obra_id: obra.id, profile_id: conta.id }
+      setMembros((lista) => [...lista, provisorio])
+      const { data, erro } = await incluirNaObra(conta.id, obra.id)
+      setMembros((lista) => (erro ? lista.filter((m) => m !== provisorio) : lista.map((m) => (m === provisorio ? data : m))))
+      avisar(erro ?? `${conta.nome || conta.email} incluído em ${obra.codigo}`)
+    } else {
+      const membro = membros.find((m) => m.obra_id === obra.id && m.profile_id === conta.id)
+      setMembros((lista) => lista.filter((m) => m !== membro))
+      const { erro } = await tirarDaObra(membro.id)
+      if (erro) setMembros((lista) => [...lista, membro])
+      avisar(erro ?? `${conta.nome || conta.email} saiu de ${obra.codigo}`)
+    }
+    setSalvando(null)
   }
 
   const pendentes = contas.filter((c) => c.status === 'pendente')
@@ -78,15 +102,15 @@ export function Equipe({ perfil, avisar }) {
           {ativos.length === 0 ? <Vazio icone="usuarios" titulo="Ninguém ativo" texto="" /> : ativos.map(linha)}
         </Bloco>
         {bloqueados.length > 0 && <Bloco titulo="Bloqueados" direita={`${bloqueados.length}`}>{bloqueados.map(linha)}</Bloco>}
-        <p className="nota-rodape">Em quais obras cada pessoa trabalha: chega quando as obras passarem a vir do banco.</p>
       </div>
       {aberta && <FolhaConta conta={aberta} euMesmo={aberta.id === perfil.id} salvando={salvando === aberta.id}
-        onMudar={mudar} onFechar={() => setAbertaId(null)} />}
+        onMudar={mudar} onFechar={() => setAbertaId(null)}
+        obras={obras ?? []} obrasDaPessoa={membros.filter((m) => m.profile_id === aberta.id).map((m) => m.obra_id)} onAlternarObra={alternarObra} />}
     </>
   )
 }
 
-function FolhaConta({ conta, euMesmo, salvando, onMudar, onFechar }) {
+function FolhaConta({ conta, euMesmo, salvando, onMudar, onFechar, obras, obrasDaPessoa, onAlternarObra }) {
   const nome = conta.nome || conta.email
   if (euMesmo) {
     return (
@@ -123,6 +147,20 @@ function FolhaConta({ conta, euMesmo, salvando, onMudar, onFechar }) {
               onClick={() => onMudar(conta, { status: 'bloqueado' }, `${nome} bloqueado: não entra mais no app`)}>Bloquear</button>
           )}
         </div>
+      </div>
+
+      <div className="campo">
+        <span className="rotulo">Obras de {nome.split(' ')[0]}</span>
+        {conta.role === 'admin_master' || conta.role === 'gerente'
+          ? <p className="dica-campo">{rotuloDoPapel(conta.role)} vê todas as obras.</p>
+          : obras.length === 0 ? <p className="dica-campo">Nenhuma obra cadastrada.</p>
+            : obras.map((o) => (
+              <label key={o.id} className="marcar-linha">
+                <input type="checkbox" checked={obrasDaPessoa.includes(o.id)} disabled={salvando}
+                  onChange={(e) => onAlternarObra(conta, o, e.target.checked)} />
+                <span>{o.codigo} · {o.nome}</span>
+              </label>
+            ))}
       </div>
 
       <div className="campo">

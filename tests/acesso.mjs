@@ -1,5 +1,5 @@
 // Regras de acesso (src/lib/acesso.js). Node puro.
-import { cascaDoPerfil, ehGestao, rotuloDoPapel, errosDoCadastro, errosDoLogin, errosDaNovaSenha, mensagemDoLogin, mensagemDaConta } from '../src/lib/acesso.js'
+import { cascaDoPerfil, rotuloDoPapel, errosDoCadastro, errosDoLogin, errosDaNovaSenha, mensagemDoLogin, mensagemDaConta } from '../src/lib/acesso.js'
 
 let ok = 0
 let tot = 0
@@ -18,7 +18,6 @@ conferir('gerente ativo vai para o app', cascaDoPerfil({ role: 'gerente', status
 conferir('usuário ativo vai para o mesmo app', cascaDoPerfil({ role: 'usuario', status: 'ativo' }), 'app')
 conferir('cliente ativo vai para o cliente', cascaDoPerfil({ role: 'cliente', status: 'ativo' }), 'cliente')
 conferir('papel desconhecido não entra', cascaDoPerfil({ role: 'Gestor', status: 'ativo' }), 'aguardando')
-conferir('gestão: admin e gerente', [ehGestao({ role: 'admin_master' }), ehGestao({ role: 'gerente' }), ehGestao({ role: 'usuario' }), ehGestao(null)], [true, true, false, false])
 conferir('rótulo do papel', rotuloDoPapel('admin_master'), 'Admin mestre')
 
 // Formulários
@@ -40,7 +39,8 @@ conferir('sem erro, sem mensagem', mensagemDoLogin(null), null)
 
 // Erros da tela Equipe
 conferir('recusa do gatilho passa em português', mensagemDaConta({ code: '42501', message: 'Ninguém muda o próprio papel, situação ou módulos.' }), 'Ninguém muda o próprio papel, situação ou módulos.')
-conferir('falta de GRANT não vaza inglês', mensagemDaConta({ code: '42501', message: 'permission denied for table profiles' }), 'Você não tem permissão para mudar esta conta.')
+conferir('falta de GRANT não vaza inglês', mensagemDaConta({ code: '42501', message: 'permission denied for table profiles' }), 'Você não tem permissão para fazer isso.')
+conferir('regra de linha (RLS) não vaza inglês', mensagemDaConta({ code: '42501', message: 'new row violates row-level security policy for table "membros"' }), 'Você não tem permissão para fazer isso.')
 conferir('CHECK recusado', mensagemDaConta({ code: '23514', message: 'violates check' }), 'Papel ou situação inválidos.')
 conferir('sem internet na Equipe', mensagemDaConta({ message: 'TypeError: Failed to fetch' }).startsWith('Sem conexão'), true)
 

@@ -19,10 +19,10 @@
 // ============================================================
 import * as mock from './mockData.js'
 import { supabase } from './supabase.js'
-import { mensagemDoLogin, mensagemDaConta, ehGestao } from './acesso.js'
+import { mensagemDoLogin, mensagemDaConta } from './acesso.js'
 import { hojeIso, arredondar, centavos, momentoLocal } from './formato.js'
 import { falta, situacaoDoPagamento, situacaoDaNota, pagamentoPendente, notaPendente, motivoParaNaoVincular } from './conciliacao.js'
-import { alertaDeDevolucao } from './obras.js'
+import { alertaDeDevolucao, ponteDasObras } from './obras.js'
 import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade, quantidadeNoAlmoxarifado } from './materiais.js'
 import { saldoDosMovimentos, insumoCritico, saidaNaEntrega, motivoParaNaoBaixar } from './estoque.js'
 import {
@@ -73,7 +73,12 @@ const novoId = (prefixo) => `${prefixo}-${Date.now().toString(36)}${Math.random(
 
 // ── Obra escolhida ────────────────────────────────────────────
 let obraAtualId = null
-export function definirObraAtual(id) { obraAtualId = id }
+// Fase 4: a obra escolhida é do banco (obraAtualBanco). Os módulos que ainda leem o exemplo
+// usam obraAtualId, o id da mesma obra no exemplo, achado pela ponte (mesmo código).
+let obraAtualBanco = null
+let ponte = new Map()
+export function definirObraAtual(id) { obraAtualBanco = id; obraAtualId = ponte.get(id) ?? id }
+const idNoBanco = (idExemplo) => [...ponte].find(([, e]) => e === idExemplo)?.[0] ?? idExemplo
 
 const SEM_OBRA = 'Nenhuma obra escolhida.'
 const daObra = (lista) => lista.filter((x) => x.obra_id === obraAtualId)
@@ -165,27 +170,59 @@ export async function alterarConta(id, { role, status, module_permissions }) {
   return { data, erro: null }
 }
 
-// ── Pessoas e acesso ──────────────────────────────────────────
-// Gestão (admin e gerente) vê todas as obras; os outros, só as que estão em `membros`.
-export function listarObrasPermitidas(perfil) {
-  if (!perfil || perfil.status !== 'ativo') return ok([])
-  const lista = ehGestao(perfil)
-    ? banco.obras
-    : banco.obras.filter((o) => banco.membros.some((m) => m.obra_id === o.id && m.profile_id === perfil.id))
-  return ok([...lista].sort((a, b) => a.nome.localeCompare(b.nome)))
+// ── Obras (do banco desde a Fase 4) ───────────────────────────
+// A RLS decide quais obras voltam: Admin mestre e Gerente, todas; os outros, as de membros.
+const CAMPOS_OBRA = 'id, codigo, nome, tipo, situacao, contratante, endereco, data_inicio, data_prevista_termino, percentual_avanco'
+const ERRO_OBRAS = 'Não foi possível carregar as obras. Confira a internet e tente de novo.'
+
+export async function listarObrasPermitidas(perfil) {
+  if (!perfil || perfil.status !== 'ativo') return { data: [], erro: null }
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('obras').select(CAMPOS_OBRA).order('nome')
+  if (error) return { data: null, erro: ERRO_OBRAS }
+  ponte = ponteDasObras(data, banco.obras)
+  return { data, erro: null }
 }
 
-export function listarEquipeDaObra() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.membros).map((m) => ({
-    ...m, nome: banco.profiles.find((p) => p.id === m.profile_id)?.nome ?? '—',
-  })))
+export async function buscarObraAtual() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('obras').select(CAMPOS_OBRA).eq('id', obraAtualBanco).maybeSingle()
+  if (error) return { data: null, erro: ERRO_OBRAS }
+  return data ? { data, erro: null } : falha(SEM_OBRA)
 }
 
-// ── Obra ──────────────────────────────────────────────────────
-export function buscarObraAtual() {
-  const o = banco.obras.find((x) => x.id === obraAtualId)
-  return o ? ok(o) : falha(SEM_OBRA)
+// Quem está na obra escolhida (ficha da obra). Só id, nome e papel: o e-mail é só do admin.
+export async function listarEquipeDaObra() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.rpc('equipe_da_obra', { p_obra: obraAtualBanco })
+  if (error) return { data: null, erro: 'Não foi possível carregar a equipe da obra.' }
+  return { data: data.map((m) => ({ id: m.membro_id, profile_id: m.profile_id, nome: m.nome, role: m.role })), erro: null }
+}
+
+// ── Obras de cada pessoa (tela Equipe, só o Admin mestre) ─────
+export async function listarMembros() {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('membros').select('id, obra_id, profile_id')
+  if (error) return { data: null, erro: 'Não foi possível carregar quem está em cada obra.' }
+  return { data, erro: null }
+}
+
+export async function incluirNaObra(profileId, obraId) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('membros').insert({ profile_id: profileId, obra_id: obraId })
+    .select('id, obra_id, profile_id').single()
+  if (error) return { data: null, erro: error.code === '23505' ? 'Esta pessoa já está nesta obra.' : mensagemDaConta(error) }
+  return { data, erro: null }
+}
+
+export async function tirarDaObra(membroId) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('membros').delete().eq('id', membroId).select('id')
+  if (error) return { data: null, erro: mensagemDaConta(error) }
+  if (!data.length) return { data: null, erro: 'Você não tem permissão para tirar pessoas da obra.' }
+  return { data: true, erro: null }
 }
 
 // Só o gestor chama (no banco, a RLS de obras_contratos garante).
@@ -1031,14 +1068,16 @@ export const listarCatalogoDeMateriais = () => ok([...banco.materiais].sort((a, 
 // nunca um laço chamando o banco obra por obra). Só o gestor.
 export function comparativoDasObras() {
   const hoje = hojeIso()
-  return ok(banco.obras.map((o) => {
+  // Só as obras que a pessoa vê: a ponte guarda as que o banco devolveu (RLS) e têm par no exemplo.
+  const liberadas = new Set(ponte.values())
+  return ok(banco.obras.filter((o) => liberadas.has(o.id)).map((o) => {
     const doObra = (lista) => lista.filter((x) => x.obra_id === o.id)
     const diario = doObra(banco.diarios).find((d) => d.data === hoje)
     const pags = doObra(banco.pagamentos).map(montarPagamento).filter(pagamentoPendente)
     const notas = doObra(banco.notas).map(montarNota).filter(notaPendente)
     const equip = doObra(banco.equipamentos).filter((e) => e.situacao !== 'Devolvido')
     return {
-      id: o.id, codigo: o.codigo, nome: o.nome, tipo: o.tipo, situacao: o.situacao,
+      id: idNoBanco(o.id), codigo: o.codigo, nome: o.nome, tipo: o.tipo, situacao: o.situacao,
       avanco: o.percentual_avanco,
       valor_contrato: banco.contratos.find((c) => c.obra_id === o.id)?.valor_contrato ?? 0,
       diario_hoje: Boolean(diario),

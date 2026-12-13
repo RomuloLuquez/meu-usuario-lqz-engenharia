@@ -1,5 +1,6 @@
 // Obra (com abas) — a ficha da obra escolhida. Gestor.
-import { telaPermitida } from '../lib/permissoes'
+import { telaPermitida, pode } from '../lib/permissoes'
+import { rotuloDoPapel } from '../lib/acesso'
 import { useState } from 'react'
 import { useObra } from '../lib/ObraContext'
 import {
@@ -112,9 +113,10 @@ export function Obra({ goto, perfil, aba: abaInicial }) {
   } else {
     conteudo = (
       <Bloco titulo="Equipe da obra">
-        {d.equipe.length === 0 ? <div className="bloco-corpo">Ninguém incluído nesta obra ainda.</div>
+        {!pode('equipe.ver', perfil) ? <div className="bloco-corpo">Quem está na equipe da obra aparece para o Admin mestre e o Gerente.</div>
+          : d.equipe.length === 0 ? <div className="bloco-corpo">Ninguém incluído nesta obra ainda.</div>
           : d.equipe.map((m) => (
-            <div key={m.id} className="linha-item"><div className="corpo"><div className="titulo">{m.nome}</div></div><Etiqueta cor="info">{m.papel}</Etiqueta></div>
+            <div key={m.id} className="linha-item"><div className="corpo"><div className="titulo">{m.nome}</div></div><Etiqueta cor="info">{rotuloDoPapel(m.role)}</Etiqueta></div>
           ))}
       </Bloco>
     )

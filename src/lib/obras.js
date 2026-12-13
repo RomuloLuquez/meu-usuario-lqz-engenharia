@@ -42,3 +42,11 @@ export function servicoAtrasado(servico, hoje) {
   const previsto = previstoParaHoje(servico, hoje)
   return previsto !== null && servico.percentual_realizado < previsto
 }
+
+// Ponte provisória da Fase 4: as obras vêm do banco, mas os módulos que ainda leem o
+// exemplo guardam a obra pelo id do exemplo. Liga as duas pelo código (APTO302, EMLR).
+// Devolve um Map id do banco -> id do exemplo. Sai junto com o mockData.
+export function ponteDasObras(obrasDoBanco, obrasDoExemplo) {
+  const porCodigo = new Map((obrasDoExemplo ?? []).map((o) => [o.codigo, o.id]))
+  return new Map((obrasDoBanco ?? []).filter((o) => porCodigo.has(o.codigo)).map((o) => [o.id, porCodigo.get(o.codigo)]))
+}

@@ -14,10 +14,6 @@ export function cascaDoPerfil(perfil) {
   return 'aguardando'
 }
 
-// Admin mestre e Gerente veem todas as obras; o resto, só as de `membros`.
-// O que cada um pode fazer está em permissoes.js.
-export const ehGestao = (perfil) => perfil?.role === 'admin_master' || perfil?.role === 'gerente'
-
 export const rotuloDoPapel = (role) => ROTULOS_PAPEL[PAPEIS.indexOf(role)] ?? role
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -66,7 +62,7 @@ export function mensagemDoLogin(erro) {
 export function mensagemDaConta(erro) {
   if (!erro) return null
   const texto = erro.message ?? ''
-  if (erro.code === '42501') return /permission denied/i.test(texto) ? 'Você não tem permissão para mudar esta conta.' : texto
+  if (erro.code === '42501') return /permission denied|row-level security/i.test(texto) ? 'Você não tem permissão para fazer isso.' : texto
   if (erro.code === '23514') return 'Papel ou situação inválidos.'
   if (/fetch|network/i.test(texto)) return 'Sem conexão com o servidor. Nada foi mudado; confira a internet e tente de novo.'
   return 'Não foi possível salvar agora. Nada foi mudado; tente de novo em instantes.'
