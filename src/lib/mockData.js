@@ -51,12 +51,6 @@ export const mockObras = [
   },
 ]
 
-// Só o gestor lê (tabela separada no banco, para a RLS esconder o valor).
-export const mockContratos = [
-  { id: 'c1', obra_id: 'o-apto302', valor_contrato: 86000, observacao: null },
-  { id: 'c2', obra_id: 'o-emlr', valor_contrato: 540000, observacao: 'aditivo de prazo em 10/2026' },
-]
-
 export const mockMembros = [
   { id: 'm1', obra_id: 'o-apto302', profile_id: 'u-josue', papel: 'Engenheiro de Campo' },
   { id: 'm2', obra_id: 'o-emlr', profile_id: 'u-josue', papel: 'Engenheiro de Campo' },
@@ -76,39 +70,6 @@ export const mockFornecedores = [
   { id: 'f-pintura', nome: 'Pinturas Tom Certo', documento: '88.999.000/0001-07', telefone: '(00) 3333-0707', email: null },
   { id: 'f-hidraulica', nome: 'Hidráulica Gota', documento: '33.444.555/0001-08', telefone: null, email: null },
   { id: 'f-marmoraria', nome: 'Marmoraria Pedra Lisa', documento: '99.000.111/0001-09', telefone: null, email: null },
-]
-
-// `situacao` e `valor_vinculado` são calculados (no banco, por gatilho).
-// No mock, dados.js recalcula a partir de mockVinculos.
-export const mockPagamentos = [
-  // Apartamento
-  { id: 'p1', obra_id: 'o-apto302', fornecedor_id: 'f-tintas', data_pagamento: dia(-2), valor: 2340, forma: 'PIX', categoria: 'Material', descricao: 'Tinta acrílica e massa corrida', comprovante_caminho: 'o-apto302/p1.jpg', dispensa_motivo: null },
-  { id: 'p2', obra_id: 'o-apto302', fornecedor_id: 'f-eletrica', data_pagamento: dia(-11), valor: 760, forma: 'PIX', categoria: 'Material', descricao: 'Tomadas e disjuntores', comprovante_caminho: 'o-apto302/p2.jpg', dispensa_motivo: null },
-  { id: 'p3', obra_id: 'o-apto302', fornecedor_id: 'f-gesso', data_pagamento: dia(-26), valor: 2800, forma: 'PIX', categoria: 'Serviço terceirizado', descricao: 'Forro de gesso da sala', comprovante_caminho: 'o-apto302/p3.jpg', dispensa_motivo: null },
-  // Escola
-  { id: 'p4', obra_id: 'o-emlr', fornecedor_id: 'f-pedra', data_pagamento: dia(-3), valor: 8900, forma: 'Boleto', categoria: 'Material', descricao: 'Telhas e madeiramento', comprovante_caminho: 'o-emlr/p4.pdf', dispensa_motivo: null },
-  { id: 'p5', obra_id: 'o-emlr', fornecedor_id: 'f-locadora', data_pagamento: dia(-4), valor: 1500, forma: 'PIX', categoria: 'Equipamento', descricao: 'Locação de andaime', comprovante_caminho: 'o-emlr/p5.jpg', dispensa_motivo: null },
-  { id: 'p6', obra_id: 'o-emlr', fornecedor_id: 'f-gesso', data_pagamento: dia(-8), valor: 4200, forma: 'Transferência', categoria: 'Serviço terceirizado', descricao: 'Forro das salas 1 a 4', comprovante_caminho: 'o-emlr/p6.pdf', dispensa_motivo: null },
-  { id: 'p7', obra_id: 'o-emlr', fornecedor_id: 'f-pedra', data_pagamento: dia(-9), valor: 3150, forma: 'Boleto', categoria: 'Material', descricao: 'Cimento e areia', comprovante_caminho: 'o-emlr/p7.pdf', dispensa_motivo: null },
-  { id: 'p8', obra_id: 'o-emlr', fornecedor_id: null, data_pagamento: dia(-16), valor: 1200, forma: 'Dinheiro', categoria: 'Mão de obra', descricao: 'Diárias de servente', comprovante_caminho: 'o-emlr/p8.jpg', dispensa_motivo: 'diárias de servente pagas com recibo' },
-]
-
-export const mockNotas = [
-  // Apartamento
-  { id: 'n1', obra_id: 'o-apto302', fornecedor_id: 'f-tintas', numero: '2231', data_emissao: dia(-5), valor: 2340, recebida_por: 'WhatsApp', arquivo_caminho: 'o-apto302/n1.pdf' },
-  { id: 'n2', obra_id: 'o-apto302', fornecedor_id: 'f-eletrica', numero: '3120', data_emissao: dia(-11), valor: 760, recebida_por: 'E-mail', arquivo_caminho: 'o-apto302/n2.pdf' },
-  // Escola
-  { id: 'n3', obra_id: 'o-emlr', fornecedor_id: 'f-pedra', numero: '10452', data_emissao: dia(-3), valor: 8900, recebida_por: 'E-mail', arquivo_caminho: 'o-emlr/n3.pdf' },
-  { id: 'n4', obra_id: 'o-emlr', fornecedor_id: 'f-locadora', numero: '887', data_emissao: dia(-5), valor: 1000, recebida_por: 'E-mail', arquivo_caminho: 'o-emlr/n4.pdf' },
-  { id: 'n5', obra_id: 'o-emlr', fornecedor_id: 'f-gesso', numero: '559', data_emissao: dia(-8), valor: 4200, recebida_por: 'Em mãos', arquivo_caminho: 'o-emlr/n5.pdf' },
-  { id: 'n6', obra_id: 'o-emlr', fornecedor_id: 'f-pedra', numero: '10398', data_emissao: dia(-10), valor: 3150, recebida_por: 'E-mail', arquivo_caminho: 'o-emlr/n6.pdf' },
-]
-
-export const mockVinculos = [
-  { id: 'v1', obra_id: 'o-apto302', pagamento_id: 'p2', nota_id: 'n2', valor: 760, created_at: dia(-10) },
-  { id: 'v2', obra_id: 'o-emlr', pagamento_id: 'p4', nota_id: 'n3', valor: 8900, created_at: dia(-3) },
-  { id: 'v3', obra_id: 'o-emlr', pagamento_id: 'p5', nota_id: 'n4', valor: 1000, created_at: dia(-4) },
-  { id: 'v4', obra_id: 'o-emlr', pagamento_id: 'p6', nota_id: 'n5', valor: 4200, created_at: dia(-7) },
 ]
 
 // Cronograma: só a Escola tem. O Apartamento mostra o estado vazio.
@@ -349,7 +310,7 @@ export const mockMovimentos = [
 ]
 
 // ── Contratos de empreiteiros e suas medições ────────────────────
-// Não confundir com mockContratos (o valor da obra com o cliente) nem com
+// Não confundir com o contrato da obra (o valor com o cliente, no banco) nem com
 // mockMedicoes (a medição do cliente). Aqui é o que a obra paga a quem executa.
 // Apartamento: um em cada coluna; Gesso (Global, R$ 30.000,00, 1 boletim de
 // R$ 12.000,00 = 40%) e Drywall (Por escopo, R$ 30.000,00, 2 boletins de

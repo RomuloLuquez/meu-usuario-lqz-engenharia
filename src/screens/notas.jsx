@@ -61,7 +61,7 @@ export function Nota({ id, goto }) {
             <div><span className="rotulo">Valor total</span><b>{reais(n.valor)}</b></div>
             <div><span className="rotulo">Falta vincular</span><b>{reais(n.falta)}</b></div>
             <div><span className="rotulo">Recebida por</span><b>{n.recebida_por ?? '—'}</b></div>
-            <div><span className="rotulo">Arquivo</span><b>{n.arquivo_caminho.split('/').pop()}</b></div>
+            <div><span className="rotulo">Arquivo</span><b>{n.arquivo_caminho?.split('/').pop() ?? '—'}</b></div>
           </div>
         </Bloco>
         <Bloco titulo="Pagamentos vinculados">

@@ -20,8 +20,8 @@
 import * as mock from './mockData.js'
 import { supabase } from './supabase.js'
 import { mensagemDoLogin, mensagemDaConta } from './acesso.js'
-import { hojeIso, arredondar, centavos, momentoLocal } from './formato.js'
-import { falta, situacaoDoPagamento, situacaoDaNota, pagamentoPendente, notaPendente, motivoParaNaoVincular } from './conciliacao.js'
+import { hojeIso, paraIso, arredondar, centavos, momentoLocal } from './formato.js'
+import { pagamentoPendente, notaPendente, montarPagamento, montarNota, mensagemDoDinheiro } from './conciliacao.js'
 import { alertaDeDevolucao, ponteDasObras } from './obras.js'
 import { motivoParaNaoSalvarDiario, mensagemDoDiario, caminhoDaFoto, mensagemDaFoto } from './diario.js'
 import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade, quantidadeNoAlmoxarifado } from './materiais.js'
@@ -52,9 +52,8 @@ const [GEMBA_PENDENTE, , GEMBA_RESOLVIDO] = SITUACOES_GEMBA
 
 // Cópia mexível do mock, para salvar durante a sessão (some ao recarregar).
 const banco = structuredClone({
-  profiles: mock.mockProfiles, obras: mock.mockObras, contratos: mock.mockContratos,
+  profiles: mock.mockProfiles, obras: mock.mockObras,
   membros: mock.mockMembros, fornecedores: mock.mockFornecedores,
-  pagamentos: mock.mockPagamentos, notas: mock.mockNotas, vinculos: mock.mockVinculos,
   servicos: mock.mockServicos, precos: mock.mockServicosPrecos,
   atividades: mock.mockAtividades, medicoes: mock.mockMedicoes,
   materiais: mock.mockMateriais, pedidos: mock.mockPedidos, pedidoHistorico: mock.mockPedidoHistorico,
@@ -225,100 +224,139 @@ export async function tirarDaObra(membroId) {
   return { data: true, erro: null }
 }
 
-// Só o gestor chama (no banco, a RLS de obras_contratos garante).
-export function buscarContratoDaObra() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(banco.contratos.find((c) => c.obra_id === obraAtualId) ?? null)
-}
-
-// ── Financeiro ────────────────────────────────────────────────
+// Nome do fornecedor no cadastro de exemplo: módulos que ainda não vieram para o banco.
 const nomeFornecedor = (id) => banco.fornecedores.find((f) => f.id === id)?.nome ?? 'Sem fornecedor'
-const somaVinculos = (campo, id) => arredondar(
-  banco.vinculos.filter((v) => v[campo] === id).reduce((s, v) => s + v.valor, 0))
 
-function montarPagamento(p) {
-  const vinculado = somaVinculos('pagamento_id', p.id)
-  return {
-    ...p, fornecedor_nome: nomeFornecedor(p.fornecedor_id), valor_vinculado: vinculado,
-    falta: falta(p.valor, vinculado),
-    situacao: situacaoDoPagamento({ valor: p.valor, vinculado, dispensa: Boolean(p.dispensa_motivo) }),
-  }
+// ── Dinheiro: contrato, pagamentos, notas e vínculos (do banco desde a Fase 4) ──
+// A RLS decide quem vê (módulo de dinheiro ligado) e quem grava; o gatilho do banco garante
+// que a soma dos vínculos nunca passa do valor, em centavos. A situação é calculada aqui, a partir
+// dos vínculos, pela mesma regra de src/lib/conciliacao.js.
+const ERRO_DINHEIRO = 'Não foi possível carregar pagamentos e notas. Confira a internet e tente de novo.'
+const CAMPOS_PAGAMENTO = 'id, obra_id, fornecedor_id, data_pagamento, valor, forma, categoria, descricao, comprovante_caminho, dispensa_motivo'
+const CAMPOS_NOTA = 'id, obra_id, fornecedor_id, numero, data_emissao, valor, recebida_por, arquivo_caminho'
+const CAMPOS_VINCULO = 'id, obra_id, pagamento_id, nota_id, valor, created_at'
+
+// Nome de quem recebeu, sem CNPJ nem telefone (a ficha completa é do módulo Fornecedores).
+async function nomesDosFornecedores() {
+  const { data, error } = await supabase.rpc('nomes_dos_fornecedores')
+  if (error) return { data: null, error }
+  const nome = new Map(data.map((f) => [f.id, f.nome]))
+  return { data: (id) => nome.get(id) ?? 'Sem fornecedor', error: null }
 }
 
-function montarNota(n) {
-  const vinculado = somaVinculos('nota_id', n.id)
-  return {
-    ...n, fornecedor_nome: nomeFornecedor(n.fornecedor_id), valor_vinculado: vinculado,
-    falta: falta(n.valor, vinculado), situacao: situacaoDaNota({ valor: n.valor, vinculado }),
-  }
+// Tudo de dinheiro da obra escolhida, já montado: pagamentos, notas e vínculos.
+async function dinheiroDaObra() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const daObraNoBanco = (tabela, campos) => todasAsLinhas(() =>
+    supabase.from(tabela).select(campos).eq('obra_id', obraAtualBanco).order('id'))
+  const [pags, notas, vincs, nomes] = await Promise.all([
+    daObraNoBanco('pagamentos', CAMPOS_PAGAMENTO), daObraNoBanco('notas_fiscais', CAMPOS_NOTA),
+    daObraNoBanco('pagamento_notas', CAMPOS_VINCULO), nomesDosFornecedores(),
+  ])
+  if (pags.error || notas.error || vincs.error || nomes.error) return { data: null, erro: ERRO_DINHEIRO }
+  const vinculos = vincs.data.map((v) => ({ ...v, valor: Number(v.valor) }))
+  return { data: {
+    pagamentos: pags.data.map((p) => montarPagamento(p, vinculos, nomes.data)),
+    notas: notas.data.map((n) => montarNota(n, vinculos, nomes.data)),
+    vinculos,
+  }, erro: null }
 }
 
-export function listarPagamentos({ situacao, soPendentes } = {}) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  let lista = daObra(banco.pagamentos).map(montarPagamento)
+// Contrato da obra: só quem tem módulo de dinheiro recebe (RLS de obras_contratos).
+export async function buscarContratoDaObra() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('obras_contratos').select('id, obra_id, valor_contrato, observacao')
+    .eq('obra_id', obraAtualBanco).maybeSingle()
+  if (error) return { data: null, erro: ERRO_DINHEIRO }
+  return { data: data && { ...data, valor_contrato: Number(data.valor_contrato) }, erro: null }
+}
+
+export async function listarPagamentos({ situacao, soPendentes } = {}) {
+  const lido = await dinheiroDaObra()
+  if (lido.erro) return lido
+  let lista = lido.data.pagamentos
   if (soPendentes) lista = lista.filter(pagamentoPendente)
   if (situacao) lista = lista.filter((p) => p.situacao === situacao)
   const ordem = soPendentes ? 1 : -1 // pendentes: mais antigos primeiro
   return ok(lista.sort((a, b) => ordem * a.data_pagamento.localeCompare(b.data_pagamento)))
 }
 
-export function listarNotas({ situacao, soPendentes } = {}) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  let lista = daObra(banco.notas).map(montarNota)
+export async function listarNotas({ situacao, soPendentes } = {}) {
+  const lido = await dinheiroDaObra()
+  if (lido.erro) return lido
+  let lista = lido.data.notas
   if (soPendentes) lista = lista.filter(notaPendente)
   if (situacao) lista = lista.filter((n) => n.situacao === situacao)
   const ordem = soPendentes ? 1 : -1
   return ok(lista.sort((a, b) => ordem * a.data_emissao.localeCompare(b.data_emissao)))
 }
 
-export function buscarPagamento(id) {
-  const p = daObra(banco.pagamentos).find((x) => x.id === id)
+export async function buscarPagamento(id) {
+  const lido = await dinheiroDaObra()
+  if (lido.erro) return lido
+  const { pagamentos, notas, vinculos } = lido.data
+  const p = pagamentos.find((x) => x.id === id)
   if (!p) return falha('Pagamento não encontrado nesta obra.')
-  const vinculos = banco.vinculos.filter((v) => v.pagamento_id === id).map((v) => {
-    const n = banco.notas.find((x) => x.id === v.nota_id)
+  return ok({ ...p, vinculos: vinculos.filter((v) => v.pagamento_id === id).map((v) => {
+    const n = notas.find((x) => x.id === v.nota_id)
     return { ...v, rotulo: `Nota ${n?.numero}`, data: n?.data_emissao }
-  })
-  return ok({ ...montarPagamento(p), vinculos })
+  }) })
 }
 
-export function buscarNota(id) {
-  const n = daObra(banco.notas).find((x) => x.id === id)
+export async function buscarNota(id) {
+  const lido = await dinheiroDaObra()
+  if (lido.erro) return lido
+  const { pagamentos, notas, vinculos } = lido.data
+  const n = notas.find((x) => x.id === id)
   if (!n) return falha('Nota não encontrada nesta obra.')
-  const vinculos = banco.vinculos.filter((v) => v.nota_id === id).map((v) => {
-    const p = banco.pagamentos.find((x) => x.id === v.pagamento_id)
-    return { ...v, rotulo: `Pagamento — ${p?.descricao ?? nomeFornecedor(p?.fornecedor_id)}`, data: p?.data_pagamento }
-  })
-  return ok({ ...montarNota(n), vinculos })
+  return ok({ ...n, vinculos: vinculos.filter((v) => v.nota_id === id).map((v) => {
+    const p = pagamentos.find((x) => x.id === v.pagamento_id)
+    return { ...v, rotulo: `Pagamento — ${p?.descricao ?? p?.fornecedor_nome}`, data: p?.data_pagamento }
+  }) })
 }
 
-export function resumoDaConciliacao() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const pags = daObra(banco.pagamentos).map(montarPagamento).filter(pagamentoPendente)
-  const notas = daObra(banco.notas).map(montarNota).filter(notaPendente)
+// O mês do vínculo é o do relógio do Brasil, não o do UTC gravado no banco.
+const diaLocal = (momento) => paraIso(new Date(momento))
+
+export async function resumoDaConciliacao() {
+  const lido = await dinheiroDaObra()
+  if (lido.erro) return lido
+  const pags = lido.data.pagamentos.filter(pagamentoPendente)
+  const notas = lido.data.notas.filter(notaPendente)
   const inicioMes = hojeIso().slice(0, 8) + '01'
-  const conciliadoNoMes = daObra(banco.vinculos)
-    .filter((v) => v.created_at >= inicioMes).reduce((s, v) => s + v.valor, 0)
+  const conciliadoNoMes = lido.data.vinculos
+    .filter((v) => diaLocal(v.created_at) >= inicioMes).reduce((s, v) => s + centavos(v.valor), 0) / 100
   return ok({
-    pagamentosSemNota: pags.length, valorPagamentosSemNota: arredondar(pags.reduce((s, p) => s + p.falta, 0)),
-    notasSemPagamento: notas.length, valorNotasSemPagamento: arredondar(notas.reduce((s, n) => s + n.falta, 0)),
-    conciliadoNoMes: arredondar(conciliadoNoMes),
+    pagamentosSemNota: pags.length, valorPagamentosSemNota: pags.reduce((s, p) => s + centavos(p.falta), 0) / 100,
+    notasSemPagamento: notas.length, valorNotasSemPagamento: notas.reduce((s, n) => s + centavos(n.falta), 0) / 100,
+    conciliadoNoMes,
   })
 }
 
-export function vincular(pagamentoId, notaId, valor) {
-  const p = daObra(banco.pagamentos).find((x) => x.id === pagamentoId)
-  const n = daObra(banco.notas).find((x) => x.id === notaId)
-  const motivo = motivoParaNaoVincular(p && montarPagamento(p), n && montarNota(n), valor)
-  if (motivo) return falha(motivo)
-  banco.vinculos.push({ id: novoId('v'), obra_id: obraAtualId, pagamento_id: pagamentoId, nota_id: notaId, valor: centavos(valor) / 100, created_at: hojeIso() })
+export async function vincular(pagamentoId, notaId, valor) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  if (!pagamentoId || !notaId) return falha('Escolha um pagamento e uma nota.')
+  if (!(centavos(valor) > 0)) return falha('O valor do vínculo precisa ser maior que zero.')
+  const { data: { user } } = await supabase.auth.getUser()
+  const { error } = await supabase.from('pagamento_notas').insert({
+    obra_id: obraAtualBanco, pagamento_id: pagamentoId, nota_id: notaId,
+    valor: centavos(valor) / 100, created_by: user?.id,
+  })
+  if (error) return { data: null, erro: mensagemDoDinheiro(error) }
   return ok(true)
 }
 
-export function dispensarNota(pagamentoId, motivo) {
-  const p = daObra(banco.pagamentos).find((x) => x.id === pagamentoId)
-  if (!p) return falha('Pagamento não encontrado nesta obra.')
+export async function dispensarNota(pagamentoId, motivo) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   if (!motivo?.trim()) return falha('Escreva o motivo da dispensa.')
-  p.dispensa_motivo = motivo.trim()
+  const { data, error } = await supabase.from('pagamentos').update({ dispensa_motivo: motivo.trim() })
+    .eq('id', pagamentoId).eq('obra_id', obraAtualBanco).select('id')
+  if (error) return { data: null, erro: mensagemDoDinheiro(error) }
+  if (!data.length) return falha('Você não tem permissão para fazer isso nesta obra.')
   return ok(true)
 }
 
@@ -908,7 +946,9 @@ export async function resumoDoPainel(semanaInicio) {
   if (lidos.erro) return lidos
   const equipamentos = lidos.data
   const atividades = daObra(banco.atividades).filter((a) => a.semana_inicio === semanaInicio)
-  const conciliacao = (await resumoDaConciliacao()).data
+  const lidaConciliacao = await resumoDaConciliacao()
+  if (lidaConciliacao.erro) return lidaConciliacao
+  const conciliacao = lidaConciliacao.data
   const obra = banco.obras.find((o) => o.id === obraAtualId)
   return ok({
     diario,
@@ -1186,18 +1226,27 @@ export async function comparativoDasObras() {
   const emObra = await todasAsLinhas(() => supabase.from('equipamentos')
     .select('id, obra_id, origem, situacao, devolver_ate').not('obra_id', 'is', null).neq('situacao', 'Devolvido').order('id'))
   if (emObra.error) return { data: null, erro: ERRO_EQUIPAMENTOS }
+  // Dinheiro de todas as obras que a pessoa vê (a RLS filtra): uma consulta por tabela, nunca por obra.
+  const todas = (tabela, campos) => todasAsLinhas(() => supabase.from(tabela).select(campos).order('id'))
+  const [pagsT, notasT, vincsT, contratos] = await Promise.all([
+    todas('pagamentos', 'id, obra_id, fornecedor_id, valor, dispensa_motivo'), todas('notas_fiscais', 'id, obra_id, fornecedor_id, valor'),
+    todas('pagamento_notas', 'obra_id, pagamento_id, nota_id, valor'), todas('obras_contratos', 'id, obra_id, valor_contrato'),
+  ])
+  if (pagsT.error || notasT.error || vincsT.error || contratos.error) return { data: null, erro: ERRO_DINHEIRO }
+  const semNome = () => null
   // Só as obras que a pessoa vê: a ponte guarda as que o banco devolveu (RLS) e têm par no exemplo.
   const liberadas = new Set(ponte.values())
   return ok(banco.obras.filter((o) => liberadas.has(o.id)).map((o) => {
-    const doObra = (lista) => lista.filter((x) => x.obra_id === o.id)
+    const doObra = (lista) => lista.filter((x) => x.obra_id === idNoBanco(o.id))
     const diario = doDia.data.find((d) => d.obra_id === idNoBanco(o.id))
-    const pags = doObra(banco.pagamentos).map(montarPagamento).filter(pagamentoPendente)
-    const notas = doObra(banco.notas).map(montarNota).filter(notaPendente)
+    const vincs = doObra(vincsT.data)
+    const pags = doObra(pagsT.data).map((p) => montarPagamento(p, vincs, semNome)).filter(pagamentoPendente)
+    const notas = doObra(notasT.data).map((n) => montarNota(n, vincs, semNome)).filter(notaPendente)
     const equip = emObra.data.filter((e) => e.obra_id === idNoBanco(o.id))
     return {
       id: idNoBanco(o.id), codigo: o.codigo, nome: o.nome, tipo: o.tipo, situacao: o.situacao,
       avanco: o.percentual_avanco,
-      valor_contrato: banco.contratos.find((c) => c.obra_id === o.id)?.valor_contrato ?? 0,
+      valor_contrato: Number(doObra(contratos.data)[0]?.valor_contrato ?? 0),
       diario_hoje: Boolean(diario),
       efetivo_hoje: diario ? diario.efetivo_proprio + diario.efetivo_terceiros : null,
       pagamentos_sem_nota: pags.length, notas_sem_pagamento: notas.length,

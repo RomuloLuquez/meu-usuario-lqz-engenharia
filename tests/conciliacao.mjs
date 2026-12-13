@@ -1,6 +1,6 @@
 // Regras da conciliação (src/lib/conciliacao.js). Node puro: `node tests/conciliacao.mjs`.
 import {
-  falta, situacaoDoPagamento, situacaoDaNota, valorSugeridoDoVinculo, motivoParaNaoVincular, ordenarNotas,
+  falta, situacaoDoPagamento, montarPagamento, montarNota, mensagemDoDinheiro, somaDosVinculos, situacaoDaNota, valorSugeridoDoVinculo, motivoParaNaoVincular, ordenarNotas,
 } from '../src/lib/conciliacao.js'
 
 let ok = 0
@@ -52,6 +52,27 @@ conferir('sem pagamento: mais antigas primeiro, sem sugestão',
   ordenarNotas(notas, null).map((n) => `${n.id}:${n.sugestao}`), ['n2:false', 'n3:false', 'n1:false'])
 conferir('pagamento sem fornecedor não sugere nada',
   ordenarNotas(notas, { fornecedor_id: null, falta: 100 }).some((n) => n.sugestao), false)
+
+// Montar a partir das linhas do banco (valor vem como número ou texto)
+const vincs = [
+  { pagamento_id: 'p1', nota_id: 'n1', valor: 0.1 }, { pagamento_id: 'p1', nota_id: 'n2', valor: '0.2' },
+  { pagamento_id: 'p2', nota_id: 'n2', valor: 100 },
+]
+const nomeDe = (id) => (id === 'f1' ? 'Casa do Cimento' : 'Sem fornecedor')
+conferir('soma dos vínculos em centavos', somaDosVinculos(vincs, 'pagamento_id', 'p1'), 0.3)
+const pm = montarPagamento({ id: 'p1', valor: '0.30', fornecedor_id: 'f1', dispensa_motivo: null }, vincs, nomeDe)
+conferir('pagamento montado fica Conciliado', [pm.situacao, pm.falta, pm.valor, pm.fornecedor_nome], ['Conciliado', 0, 0.3, 'Casa do Cimento'])
+const nm = montarNota({ id: 'n2', valor: 500, fornecedor_id: null }, vincs, nomeDe)
+conferir('nota montada fica Parcial com a falta certa', [nm.situacao, nm.falta, nm.fornecedor_nome], ['Parcial', 399.8, 'Sem fornecedor'])
+conferir('nota sem vínculo é Sem pagamento', montarNota({ id: 'n9', valor: 10 }, vincs, nomeDe).situacao, 'Sem pagamento')
+
+// Mensagens do banco
+conferir('trava do banco passa o texto', mensagemDoDinheiro({ code: '23514', message: 'O valor passa do que falta vincular na nota.' }), 'O valor passa do que falta vincular na nota.')
+conferir('RLS vira frase de permissão', mensagemDoDinheiro({ code: '42501', message: 'new row violates row-level security policy' }), 'Você não tem permissão para fazer isso nesta obra.')
+conferir('42501 nosso passa o texto', mensagemDoDinheiro({ code: '42501', message: 'Só o Admin mestre e o Gerente marcam "Dispensa nota".' }), 'Só o Admin mestre e o Gerente marcam "Dispensa nota".')
+conferir('vínculo repetido', mensagemDoDinheiro({ code: '23505', message: 'duplicate key' }), 'Este pagamento já está vinculado a esta nota.')
+conferir('sem internet', mensagemDoDinheiro({ message: 'TypeError: Failed to fetch' }).startsWith('Sem conexão'), true)
+conferir('sem erro, sem mensagem', mensagemDoDinheiro(null), null)
 
 console.log(`${ok}/${tot} — conciliacao`)
 process.exit(ok === tot ? 0 : 1)

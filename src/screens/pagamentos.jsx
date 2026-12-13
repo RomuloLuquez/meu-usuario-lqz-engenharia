@@ -63,7 +63,7 @@ export function Pagamento({ id, goto }) {
             <div><span className="rotulo">Forma</span><b>{p.forma}</b></div>
             <div><span className="rotulo">Categoria</span><b>{p.categoria}</b></div>
             <div><span className="rotulo">Descrição</span><b>{p.descricao ?? '—'}</b></div>
-            <div><span className="rotulo">Comprovante</span><b>{p.comprovante_caminho.split('/').pop()}</b></div>
+            <div><span className="rotulo">Comprovante</span><b>{p.comprovante_caminho?.split('/').pop() ?? '—'}</b></div>
             {p.dispensa_motivo && <div><span className="rotulo">Motivo da dispensa</span><b>{p.dispensa_motivo}</b></div>}
           </div>
         </Bloco>
