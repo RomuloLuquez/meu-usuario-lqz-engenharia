@@ -111,41 +111,6 @@ export const mockVinculos = [
   { id: 'v4', obra_id: 'o-emlr', pagamento_id: 'p6', nota_id: 'n5', valor: 4200, created_at: dia(-7) },
 ]
 
-export const mockDiarios = [
-  // Apartamento: lançou o de hoje.
-  { id: 'd1', obra_id: 'o-apto302', data: HOJE, autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 4, efetivo_terceiros: 2, atividades: 'Massa corrida na sala e cozinha', ocorrencias: null },
-  { id: 'd2', obra_id: 'o-apto302', data: dia(-1), autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 4, efetivo_terceiros: 0, atividades: 'Gesso no teto da sala', ocorrencias: null },
-  { id: 'd5', obra_id: 'o-apto302', data: dia(-2), autor_id: 'u-josue', clima: 'Nublado', efetivo_proprio: 3, efetivo_terceiros: 2, atividades: 'Fiação nova da cozinha e caixas de tomada', ocorrencias: null },
-  { id: 'd6', obra_id: 'o-apto302', data: dia(-3), autor_id: 'u-josue', clima: 'Chuva', efetivo_proprio: 2, efetivo_terceiros: 0, atividades: 'Lixamento das paredes da suíte', ocorrencias: 'Infiltração na janela da sala com a chuva; vedação pedida ao condomínio' },
-  { id: 'd7', obra_id: 'o-apto302', data: dia(-4), autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 4, efetivo_terceiros: 1, atividades: 'Regularização do contrapiso da área de serviço', ocorrencias: null },
-  { id: 'd8', obra_id: 'o-apto302', data: dia(-5), autor_id: 'u-josue', clima: 'Nublado', efetivo_proprio: 3, efetivo_terceiros: 3, atividades: 'Retirada do revestimento antigo do banheiro social', ocorrencias: 'Entrega do porcelanato atrasou um dia' },
-  // Histórico do Apartamento (2 a 5 semanas atrás, só dias úteis), para os
-  // Relatórios terem clima e efetivo para mostrar. Semana -4 parou com chuva.
-  { id: 'd9', obra_id: 'o-apto302', data: naSemana(-11), autor_id: 'u-josue', clima: 'Nublado', efetivo_proprio: 4, efetivo_terceiros: 1, atividades: 'Drywall do quarto 2 e tratamento de juntas', ocorrencias: null },
-  { id: 'd10', obra_id: 'o-apto302', data: naSemana(-13), autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 5, efetivo_terceiros: 2, atividades: 'Reboco das paredes da cozinha', ocorrencias: null },
-  { id: 'd11', obra_id: 'o-apto302', data: naSemana(-14), autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 4, efetivo_terceiros: 2, atividades: 'Pontos de água da cozinha', ocorrencias: null },
-  { id: 'd12', obra_id: 'o-apto302', data: naSemana(-17), autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 4, efetivo_terceiros: 2, atividades: 'Estrutura do drywall da sala', ocorrencias: null },
-  { id: 'd13', obra_id: 'o-apto302', data: naSemana(-19), autor_id: 'u-josue', clima: 'Nublado', efetivo_proprio: 4, efetivo_terceiros: 0, atividades: 'Chapisco da cozinha', ocorrencias: 'Drywall Prumo Certo não veio' },
-  { id: 'd14', obra_id: 'o-apto302', data: naSemana(-21), autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 3, efetivo_terceiros: 3, atividades: 'Rasgos para a fiação nova', ocorrencias: null },
-  { id: 'd15', obra_id: 'o-apto302', data: naSemana(-25), autor_id: 'u-josue', clima: 'Nublado', efetivo_proprio: 3, efetivo_terceiros: 1, atividades: 'Limpeza depois da chuva e regularização do contrapiso', ocorrencias: null },
-  { id: 'd16', obra_id: 'o-apto302', data: naSemana(-27), autor_id: 'u-josue', clima: 'Chuva forte', efetivo_proprio: 0, efetivo_terceiros: 0, atividades: 'Sem serviço', ocorrencias: 'Sem trabalho: material não pôde subir com a chuva' },
-  { id: 'd17', obra_id: 'o-apto302', data: naSemana(-28), autor_id: 'u-josue', clima: 'Chuva', efetivo_proprio: 2, efetivo_terceiros: 0, atividades: 'Proteção das janelas e lixamento interno', ocorrencias: 'Água entrou pela janela da sala' },
-  { id: 'd18', obra_id: 'o-apto302', data: naSemana(-35), autor_id: 'u-josue', clima: 'Sol', efetivo_proprio: 4, efetivo_terceiros: 1, atividades: 'Contrapiso da sala', ocorrencias: null },
-  // Escola: NÃO lançou o de hoje (o painel tem que mostrar "Falta").
-  { id: 'd3', obra_id: 'o-emlr', data: dia(-1), autor_id: 'u-camila', clima: 'Nublado', efetivo_proprio: 8, efetivo_terceiros: 5, atividades: 'Troca do telhado do bloco B', ocorrencias: null },
-  { id: 'd4', obra_id: 'o-emlr', data: dia(-2), autor_id: 'u-camila', clima: 'Chuva forte', efetivo_proprio: 0, efetivo_terceiros: 0, atividades: 'Sem serviço', ocorrencias: 'Sem trabalho por causa da chuva' },
-]
-
-// Sem imagem de verdade ainda: `cor` só desenha o quadradinho no mock.
-export const mockFotos = [
-  { id: 'ft1', obra_id: 'o-apto302', diario_id: 'd1', autor_id: 'u-josue', caminho: 'o-apto302/ft1.jpg', legenda: 'Massa corrida — sala', visivel_cliente: true, data: HOJE, cor: '#8FA5AE' },
-  { id: 'ft2', obra_id: 'o-apto302', diario_id: 'd1', autor_id: 'u-josue', caminho: 'o-apto302/ft2.jpg', legenda: 'Cozinha', visivel_cliente: true, data: HOJE, cor: '#A3B4A0' },
-  { id: 'ft3', obra_id: 'o-apto302', diario_id: 'd2', autor_id: 'u-josue', caminho: 'o-apto302/ft3.jpg', legenda: 'Gesso do teto', visivel_cliente: true, data: dia(-1), cor: '#B7A58F' },
-  { id: 'ft4', obra_id: 'o-emlr', diario_id: 'd3', autor_id: 'u-camila', caminho: 'o-emlr/ft4.jpg', legenda: 'Telhado bloco B', visivel_cliente: true, data: dia(-1), cor: '#7E9AA0' },
-  { id: 'ft5', obra_id: 'o-emlr', diario_id: 'd3', autor_id: 'u-camila', caminho: 'o-emlr/ft5.jpg', legenda: 'Madeiramento', visivel_cliente: true, data: dia(-1), cor: '#9C8F7E' },
-  { id: 'ft6', obra_id: 'o-emlr', diario_id: 'd3', autor_id: 'u-camila', caminho: 'o-emlr/ft6.jpg', legenda: 'Entulho no pátio', visivel_cliente: false, data: dia(-1), cor: '#8A8F93' },
-]
-
 export const mockEquipamentos = [
   { id: 'e1', obra_id: 'o-apto302', nome: 'Escada extensível 7 m', codigo: 'ESC-02', origem: 'Próprio', fornecedor_id: null, situacao: 'Em uso', data_chegada: dia(-40), devolver_ate: null, observacao: null },
   { id: 'e2', obra_id: 'o-emlr', nome: 'Betoneira 400 L', codigo: 'BET-01', origem: 'Próprio', fornecedor_id: null, situacao: 'Em uso', data_chegada: dia(-57), devolver_ate: null, observacao: null },

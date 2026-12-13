@@ -1,6 +1,6 @@
 // Painel do dia — tela inicial do Gestor. Mostra SÓ a obra escolhida.
 // Para ver as obras lado a lado existe a tela Comparativo das obras.
-import { pode, telaPermitida } from '../lib/permissoes'
+import { pode, telaPermitida, moduloVisivel } from '../lib/permissoes'
 import { resumoDoPainel, buscarObraAtual } from '../lib/dados'
 import { dataPorExtenso, dataCurta, hojeIso, reais, segundaDaSemana } from '../lib/formato'
 import { Cabecalho, Numero, Bloco, Etiqueta, Carregando, Erro, Icon } from '../components'
@@ -22,8 +22,10 @@ export function Painel({ goto, perfil }) {
 
   const r = data.resumo
   const c = r.conciliacao
+  // Sem o módulo Diário, o banco não devolve o diário: não dá para dizer que falta.
+  const veDiario = moduloVisivel(perfil, 'diario')
   const pendencias = []
-  if (!r.diario) pendencias.push({ chave: 'diario', texto: 'Diário de hoje não lançado', cor: 'crit', tela: 'diario-hoje' })
+  if (veDiario && !r.diario) pendencias.push({ chave: 'diario', texto: 'Diário de hoje não lançado', cor: 'crit', tela: 'diario-hoje' })
   r.alertasLocacao.forEach((e) => pendencias.push({
     chave: e.id, tela: 'equipamentos',
     texto: `${e.nome}: ${e.alerta === 'vencida' ? 'devolução venceu' : 'devolver até'} ${dataCurta(e.devolver_ate)}`,
@@ -50,10 +52,12 @@ export function Painel({ goto, perfil }) {
         </button>}
 
         <div className="numeros" style={{ marginTop: 12 }}>
+          {veDiario && <>
           <Numero rotulo="Diário de hoje" valor={r.diario ? 'Lançado' : 'Falta'} cor={r.diario ? 'ok' : 'crit'}
             extra={r.diario ? r.diario.clima : 'toque para lançar'} onClick={() => goto('diario-hoje')} />
           <Numero rotulo="Efetivo hoje" valor={r.efetivo ?? '—'} cor="info"
             extra={r.diario ? `${r.diario.efetivo_proprio} próprios + ${r.diario.efetivo_terceiros} terceiros` : 'sem diário'} />
+          </>}
           <Numero rotulo="Equipamentos" valor={r.equipamentosNaObra}
             cor={r.alertasLocacao.some((e) => e.alerta === 'vencida') ? 'crit' : r.alertasLocacao.length ? 'aten' : ''}
             extra={r.alertasLocacao.length ? `${r.alertasLocacao.length} ${r.alertasLocacao.length > 1 ? "locações" : "locação"} com alerta` : `${r.equipamentosEmUso} em uso`}

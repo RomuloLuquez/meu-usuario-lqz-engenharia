@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { buscarDiarioDoDia, salvarDiario, listarAtividadesDaSemana, mudarSituacaoDaAtividade } from '../lib/dados'
 import { CLIMAS } from '../lib/situacoes'
+import { pode } from '../lib/permissoes'
 import { dataPorExtenso, diaDaSemana, dataCurta, hojeIso, segundaDaSemana } from '../lib/formato'
 import { Cabecalho, Bloco, Etiqueta, Carregando, Erro, Icon } from '../components'
 import { useCarga, juntar } from '../components/useCarga'
@@ -37,11 +38,17 @@ function Formulario({ diario, hoje, perfil, avisar, aoSalvar }) {
   const [terceiros, setTerceiros] = useState(diario?.efetivo_terceiros ?? 0)
   const [atividades, setAtividades] = useState(diario?.atividades ?? '')
   const [ocorrencias, setOcorrencias] = useState(diario?.ocorrencias ?? '')
+  const [salvando, setSalvando] = useState(false)
+  // Diário que outra pessoa lançou: o Usuário só lê. Quem garante é o banco; a tela só avisa antes.
+  const podeSalvar = !diario || pode('diario.editar', perfil, diario.created_by)
 
   async function salvar() {
+    if (salvando) return
+    setSalvando(true)
     const { erro } = await salvarDiario({
-      data: hoje, clima, efetivo_proprio: proprio, efetivo_terceiros: terceiros, atividades, ocorrencias,
-    }, perfil.id)
+      id: diario?.id, data: hoje, clima, efetivo_proprio: proprio, efetivo_terceiros: terceiros, atividades, ocorrencias,
+    })
+    setSalvando(false)
     if (erro) { avisar(erro); return }
     avisar('Diário de hoje salvo')
     aoSalvar()
@@ -82,7 +89,9 @@ function Formulario({ diario, hoje, perfil, avisar, aoSalvar }) {
             <button type="button" className="add-foto" onClick={() => avisar('A câmera entra no módulo Campo')}><Icon nome="camera" />Tirar foto</button>
           </div>
         </div>
-        <div className="acoes"><button type="button" className="btn principal cheio" onClick={salvar}>Salvar diário</button></div>
+        {podeSalvar
+          ? <div className="acoes"><button type="button" className="btn principal cheio" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar diário'}</button></div>
+          : <p className="dica-campo">Este diário foi lançado por outra pessoa. Só quem lançou, o Gerente ou o Admin mestre podem mudar.</p>}
       </div>
     </Bloco>
   )

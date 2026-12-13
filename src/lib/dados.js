@@ -23,6 +23,7 @@ import { mensagemDoLogin, mensagemDaConta } from './acesso.js'
 import { hojeIso, arredondar, centavos, momentoLocal } from './formato.js'
 import { falta, situacaoDoPagamento, situacaoDaNota, pagamentoPendente, notaPendente, motivoParaNaoVincular } from './conciliacao.js'
 import { alertaDeDevolucao, ponteDasObras } from './obras.js'
+import { motivoParaNaoSalvarDiario, mensagemDoDiario } from './diario.js'
 import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade, quantidadeNoAlmoxarifado } from './materiais.js'
 import { saldoDosMovimentos, insumoCritico, saidaNaEntrega, motivoParaNaoBaixar } from './estoque.js'
 import {
@@ -54,7 +55,7 @@ const banco = structuredClone({
   profiles: mock.mockProfiles, obras: mock.mockObras, contratos: mock.mockContratos,
   membros: mock.mockMembros, fornecedores: mock.mockFornecedores,
   pagamentos: mock.mockPagamentos, notas: mock.mockNotas, vinculos: mock.mockVinculos,
-  diarios: mock.mockDiarios, fotos: mock.mockFotos, equipamentos: mock.mockEquipamentos,
+  equipamentos: mock.mockEquipamentos,
   servicos: mock.mockServicos, precos: mock.mockServicosPrecos,
   atividades: mock.mockAtividades, medicoes: mock.mockMedicoes,
   materiais: mock.mockMateriais, pedidos: mock.mockPedidos, pedidoHistorico: mock.mockPedidoHistorico,
@@ -322,40 +323,81 @@ export function dispensarNota(pagamentoId, motivo) {
   return ok(true)
 }
 
-// ── Campo ─────────────────────────────────────────────────────
-export function listarDiarios() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const autor = (id) => banco.profiles.find((p) => p.id === id)?.nome ?? '—'
-  return ok(daObra(banco.diarios)
-    .map((d) => ({ ...d, autor_nome: autor(d.autor_id), fotos: banco.fotos.filter((f) => f.diario_id === d.id).length }))
-    .sort((a, b) => b.data.localeCompare(a.data)))
+// ── Campo: diário e fotos (do banco desde a Fase 4) ──────────
+// A RLS decide: quem vê a obra e tem o módulo Diário lê; o Usuário edita só o dele, até 7 dias.
+const CAMPOS_DIARIO = 'id, obra_id, data, clima, efetivo_proprio, efetivo_terceiros, atividades, ocorrencias, created_by'
+const CAMPOS_FOTO = 'id, obra_id, diario_id, caminho, legenda, visivel_cliente, data, cor'
+const ERRO_DIARIO = 'Não foi possível carregar o diário. Confira a internet e tente de novo.'
+
+// O Supabase devolve no máximo 1.000 linhas por pedido, sem avisar. Lê em páginas até acabar.
+// montar() cria o pedido de novo a cada página (o mesmo pedido não pode ser usado duas vezes).
+const PAGINA = 1000
+async function todasAsLinhas(montar) {
+  const linhas = []
+  for (let de = 0; ; de += PAGINA) {
+    const { data, error } = await montar().range(de, de + PAGINA - 1)
+    if (error) return { data: null, error }
+    linhas.push(...data)
+    if (data.length < PAGINA) return { data: linhas, error: null }
+  }
 }
 
-export function buscarDiarioDoDia(data) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const d = daObra(banco.diarios).find((x) => x.data === data)
-  if (!d) return ok(null)
-  return ok({ ...d, fotos: banco.fotos.filter((f) => f.diario_id === d.id) })
+export async function listarDiarios() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  // fotos(count): o banco conta as fotos de cada diário; nada de trazer todas só para contar.
+  const [diarios, autores] = await Promise.all([
+    todasAsLinhas(() => supabase.from('diarios').select(`${CAMPOS_DIARIO}, fotos(count)`)
+      .eq('obra_id', obraAtualBanco).order('data', { ascending: false })),
+    supabase.rpc('autores_dos_diarios', { p_obra: obraAtualBanco }),
+  ])
+  if (diarios.error || autores.error) return { data: null, erro: ERRO_DIARIO }
+  const nome = new Map(autores.data.map((a) => [a.id, a.nome]))
+  return { data: diarios.data.map(({ fotos, ...d }) => ({
+    ...d, autor_nome: nome.get(d.created_by) ?? '—', fotos: fotos[0]?.count ?? 0,
+  })), erro: null }
 }
 
-export function salvarDiario(dados, autorId) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  if (!dados.atividades?.trim()) return falha('Escreva as atividades do dia.')
-  const existente = daObra(banco.diarios).find((x) => x.data === dados.data)
+export async function buscarDiarioDoDia(data) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data: d, error } = await supabase.from('diarios').select(CAMPOS_DIARIO)
+    .eq('obra_id', obraAtualBanco).eq('data', data).maybeSingle()
+  if (error) return { data: null, erro: ERRO_DIARIO }
+  if (!d) return { data: null, erro: null }
+  const fotos = await supabase.from('fotos').select(CAMPOS_FOTO).eq('diario_id', d.id).order('created_at')
+  if (fotos.error) return { data: null, erro: ERRO_DIARIO }
+  return { data: { ...d, fotos: fotos.data }, erro: null }
+}
+
+// Grava o diário do dia: cria se ainda não existe (id vazio), senão edita o que já está lá.
+export async function salvarDiario(dados) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const motivo = motivoParaNaoSalvarDiario(dados)
+  if (motivo) return falha(motivo)
   const campos = {
     clima: dados.clima, efetivo_proprio: dados.efetivo_proprio, efetivo_terceiros: dados.efetivo_terceiros,
     atividades: dados.atividades.trim(), ocorrencias: dados.ocorrencias?.trim() || null,
   }
-  if (existente) Object.assign(existente, campos)
-  else banco.diarios.push({ id: novoId('d'), obra_id: obraAtualId, data: dados.data, autor_id: autorId, ...campos })
-  return ok(true)
+  const pedido = dados.id
+    ? supabase.from('diarios').update(campos).eq('id', dados.id).select('id')
+    : supabase.from('diarios').insert({ ...campos, obra_id: obraAtualBanco, data: dados.data }).select('id')
+  const { data, error } = await pedido
+  if (error) return { data: null, erro: mensagemDoDiario(error) }
+  if (!data.length) return falha('Você só pode editar o diário que lançou, até 7 dias depois do dia.')
+  return { data: true, erro: null }
 }
 
-export function listarFotos({ soVisiveisAoCliente } = {}) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  let lista = daObra(banco.fotos)
-  if (soVisiveisAoCliente) lista = lista.filter((f) => f.visivel_cliente)
-  return ok([...lista].sort((a, b) => b.data.localeCompare(a.data)))
+export async function listarFotos({ soVisiveisAoCliente } = {}) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await todasAsLinhas(() => {
+    const consulta = supabase.from('fotos').select(CAMPOS_FOTO).eq('obra_id', obraAtualBanco)
+    return (soVisiveisAoCliente ? consulta.eq('visivel_cliente', true) : consulta).order('data', { ascending: false }).order('id')
+  })
+  if (error) return { data: null, erro: 'Não foi possível carregar as fotos.' }
+  return { data, erro: null }
 }
 
 export function listarEquipamentos({ incluirDevolvidos = false } = {}) {
@@ -795,7 +837,12 @@ export function darBaixa(dados) {
 export async function resumoDoPainel(semanaInicio) {
   if (!obraAtualId) return falha(SEM_OBRA)
   const hoje = hojeIso()
-  const diario = daObra(banco.diarios).find((d) => d.data === hoje) ?? null
+  let diario = null
+  if (supabase && obraAtualBanco) {
+    const lido = await supabase.from('diarios').select(CAMPOS_DIARIO).eq('obra_id', obraAtualBanco).eq('data', hoje).maybeSingle()
+    if (lido.error) return { data: null, erro: ERRO_DIARIO }
+    diario = lido.data
+  }
   const equipamentos = (await listarEquipamentos()).data
   const atividades = daObra(banco.atividades).filter((a) => a.semana_inicio === semanaInicio)
   const conciliacao = (await resumoDaConciliacao()).data
@@ -1066,13 +1113,17 @@ export const listarCatalogoDeMateriais = () => ok([...banco.materiais].sort((a, 
 // ── Comparativo: a ÚNICA consulta que junta obras ──────────────
 // Uma consulta agregada, uma linha por obra (no Supabase vira uma view/rpc,
 // nunca um laço chamando o banco obra por obra). Só o gestor.
-export function comparativoDasObras() {
+export async function comparativoDasObras() {
   const hoje = hojeIso()
+  // Diário de hoje de todas as obras que a pessoa vê: uma consulta só (a RLS filtra).
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const doDia = await supabase.from('diarios').select('obra_id, efetivo_proprio, efetivo_terceiros').eq('data', hoje)
+  if (doDia.error) return { data: null, erro: ERRO_DIARIO }
   // Só as obras que a pessoa vê: a ponte guarda as que o banco devolveu (RLS) e têm par no exemplo.
   const liberadas = new Set(ponte.values())
   return ok(banco.obras.filter((o) => liberadas.has(o.id)).map((o) => {
     const doObra = (lista) => lista.filter((x) => x.obra_id === o.id)
-    const diario = doObra(banco.diarios).find((d) => d.data === hoje)
+    const diario = doDia.data.find((d) => d.obra_id === idNoBanco(o.id))
     const pags = doObra(banco.pagamentos).map(montarPagamento).filter(pagamentoPendente)
     const notas = doObra(banco.notas).map(montarNota).filter(notaPendente)
     const equip = doObra(banco.equipamentos).filter((e) => e.situacao !== 'Devolvido')
