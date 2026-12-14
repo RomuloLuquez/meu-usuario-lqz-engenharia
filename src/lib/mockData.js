@@ -64,55 +64,6 @@ export const mockFornecedores = [
   { id: 'f-marmoraria', nome: 'Marmoraria Pedra Lisa', documento: '99.000.111/0001-09', telefone: null, email: null },
 ]
 
-// ── Contratos de empreiteiros e suas medições ────────────────────
-// Não confundir com o contrato da obra (o valor com o cliente, no banco) nem com
-// a medição do cliente (no banco). Aqui é o que a obra paga a quem executa.
-// Apartamento: um em cada coluna; Gesso (Global, R$ 30.000,00, 1 boletim de
-// R$ 12.000,00 = 40%) e Drywall (Por escopo, R$ 30.000,00, 2 boletins de
-// R$ 9.200,00 e R$ 9.000,00 = R$ 18.200,00, 60,7%) ativos; Elétrica concluída
-// com 100% medido. Escola: pintura ativa sem boletim e forro em aprovação.
-export const mockContratosEmpreiteiro = [
-  { id: 'ce1', obra_id: 'o-apto302', fornecedor_id: 'f-gesso', descricao: 'Forro e sancas de gesso', situacao: 'Aprovado / Ativo', tipo_valor: 'Global', valor_global: 30000 },
-  { id: 'ce2', obra_id: 'o-apto302', fornecedor_id: 'f-drywall', descricao: 'Paredes de drywall da sala e dos quartos', situacao: 'Aprovado / Ativo', tipo_valor: 'Por escopo', valor_global: null },
-  { id: 'ce3', obra_id: 'o-apto302', fornecedor_id: 'f-pintura', descricao: 'Pintura interna completa', situacao: 'Em Elaboração', tipo_valor: null, valor_global: null },
-  { id: 'ce4', obra_id: 'o-apto302', fornecedor_id: 'f-marmoraria', descricao: 'Bancadas de granito da cozinha e dos banheiros', situacao: 'Em Elaboração', tipo_valor: null, valor_global: null },
-  { id: 'ce5', obra_id: 'o-apto302', fornecedor_id: 'f-hidraulica', descricao: 'Troca dos ramais dos banheiros', situacao: 'Enviado p/ Aprovação', tipo_valor: null, valor_global: null },
-  { id: 'ce6', obra_id: 'o-apto302', fornecedor_id: 'f-eletrica', descricao: 'Troca do quadro de distribuição', situacao: 'Concluído', tipo_valor: 'Global', valor_global: 4800 },
-  { id: 'ce7', obra_id: 'o-emlr', fornecedor_id: 'f-pintura', descricao: 'Pintura das salas de aula', situacao: 'Aprovado / Ativo', tipo_valor: 'Por escopo', valor_global: null },
-  { id: 'ce8', obra_id: 'o-emlr', fornecedor_id: 'f-gesso', descricao: 'Forro do refeitório', situacao: 'Enviado p/ Aprovação', tipo_valor: null, valor_global: null },
-]
-
-// Itens dos contratos Por escopo. Drywall: 16.000 + 8.000 + 6.000 = R$ 30.000,00.
-// Pintura da escola: 21.600 + 2.600 = R$ 24.200,00.
-export const mockItensContratoEmpreiteiro = [
-  { id: 'ie1', obra_id: 'o-apto302', contrato_id: 'ce2', descricao: 'Placas de drywall', unidade: 'm²', quantidade: 200, preco_unitario: 80, ordem: 1 },
-  { id: 'ie2', obra_id: 'o-apto302', contrato_id: 'ce2', descricao: 'Tratamento de juntas', unidade: 'm²', quantidade: 200, preco_unitario: 40, ordem: 2 },
-  { id: 'ie3', obra_id: 'o-apto302', contrato_id: 'ce2', descricao: 'Tabica', unidade: 'm', quantidade: 50, preco_unitario: 120, ordem: 3 },
-  { id: 'ie4', obra_id: 'o-emlr', contrato_id: 'ce7', descricao: 'Pintura acrílica das paredes', unidade: 'm²', quantidade: 1200, preco_unitario: 18, ordem: 1 },
-  { id: 'ie5', obra_id: 'o-emlr', contrato_id: 'ce7', descricao: 'Pintura das portas', unidade: 'un', quantidade: 40, preco_unitario: 65, ordem: 2 },
-]
-
-// Boletins numerados por contrato. `valor` só no Global; no Por escopo o valor
-// sai das linhas (quantidade × preço do item).
-export const mockBoletinsEmpreiteiro = [
-  { id: 'be1', obra_id: 'o-apto302', contrato_id: 'ce1', numero: 1, data: dia(-10), valor: 12000 },
-  { id: 'be2', obra_id: 'o-apto302', contrato_id: 'ce2', numero: 1, data: dia(-20), valor: null },
-  { id: 'be3', obra_id: 'o-apto302', contrato_id: 'ce2', numero: 2, data: dia(-6), valor: null },
-  { id: 'be4', obra_id: 'o-apto302', contrato_id: 'ce6', numero: 1, data: dia(-40), valor: 2400 },
-  { id: 'be5', obra_id: 'o-apto302', contrato_id: 'ce6', numero: 2, data: dia(-25), valor: 2400 },
-]
-
-// Boletim 1 do drywall: 80×80 + 40×40 + 10×120 = R$ 9.200,00.
-// Boletim 2: 60×80 + 60×40 + 15×120 = R$ 9.000,00.
-export const mockLinhasBoletimEmpreiteiro = [
-  { id: 'lb1', obra_id: 'o-apto302', boletim_id: 'be2', item_id: 'ie1', quantidade: 80 },
-  { id: 'lb2', obra_id: 'o-apto302', boletim_id: 'be2', item_id: 'ie2', quantidade: 40 },
-  { id: 'lb3', obra_id: 'o-apto302', boletim_id: 'be2', item_id: 'ie3', quantidade: 10 },
-  { id: 'lb4', obra_id: 'o-apto302', boletim_id: 'be3', item_id: 'ie1', quantidade: 60 },
-  { id: 'lb5', obra_id: 'o-apto302', boletim_id: 'be3', item_id: 'ie2', quantidade: 60 },
-  { id: 'lb6', obra_id: 'o-apto302', boletim_id: 'be3', item_id: 'ie3', quantidade: 15 },
-]
-
 // ── Qualidade (Fase 5) ────────────────────────────────────────
 // "Foto" de exemplo: um desenho com legenda, para a grade não ficar sem imagem.
 // Foto de verdade só entra quando o banco (e o Storage) forem ligados.

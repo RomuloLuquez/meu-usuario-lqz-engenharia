@@ -5,7 +5,7 @@
 import { pode } from '../lib/permissoes'
 import { useState } from 'react'
 import {
-  listarContratosEmpreiteiro, criarContratoEmpreiteiro, moverContratoEmpreiteiro, listarFornecedores,
+  listarContratosEmpreiteiro, criarContratoEmpreiteiro, moverContratoEmpreiteiro, listarNomesDosFornecedores,
   buscarFichaEmpreiteiro, criarBoletimEmpreiteiro,
 } from '../lib/dados'
 import { SITUACOES_CONTRATO_EMPREITEIRO, TIPOS_VALOR_CONTRATO, UNIDADES_ITEM_CONTRATO } from '../lib/situacoes'
@@ -24,7 +24,7 @@ const porcento = (n) => `${Number(n).toLocaleString('pt-BR', { maximumFractionDi
 
 export function Empreiteiros({ avisar, goto, perfil }) {
   const { data, erro, carregando, recarregar } = useCarga(() => juntar({
-    contratos: listarContratosEmpreiteiro(), fornecedores: listarFornecedores(),
+    contratos: listarContratosEmpreiteiro(), fornecedores: listarNomesDosFornecedores(),
   }))
   if (carregando) return <><Cabecalho titulo={TITULO} /><Carregando /></>
   if (erro) {

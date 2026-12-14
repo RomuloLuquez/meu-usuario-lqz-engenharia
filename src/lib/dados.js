@@ -35,7 +35,7 @@ import {
 import {
   errosDoNovoContrato, motivoDoValor, motivoParaNaoMover as motivoParaNaoMoverContrato, pedeValorAoMover,
   lerNumero, totalDoContrato, medidoDoContrato, percentualMedido, medidoPorInteiro, GLOBAL,
-  quantidadeMedidaDoItem, valorDoBoletim, proximoNumeroDoBoletim, motivoDoBoletim, resumoDoBoletim,
+  quantidadeMedidaDoItem, valorDoBoletim, motivoDoBoletim, resumoDoBoletim,
 } from './empreiteiros.js'
 import { motivoParaNaoSalvarPendencia, motivoParaNaoMoverPendencia, proximoNumero, anexarObservacao } from './qualidade.js'
 import {
@@ -55,8 +55,6 @@ const [GEMBA_PENDENTE, , GEMBA_RESOLVIDO] = SITUACOES_GEMBA
 const banco = structuredClone({
   profiles: mock.mockProfiles, obras: mock.mockObras,
   membros: mock.mockMembros, fornecedores: mock.mockFornecedores,
-  contratosEmpreiteiro: mock.mockContratosEmpreiteiro, itensContratoEmpreiteiro: mock.mockItensContratoEmpreiteiro,
-  boletinsEmpreiteiro: mock.mockBoletinsEmpreiteiro, linhasBoletimEmpreiteiro: mock.mockLinhasBoletimEmpreiteiro,
   pendencias: mock.mockPendencias,
   modelosFvs: mock.mockModelosFvs, vistoriasFvs: mock.mockVistoriasFvs, naoConformidades: mock.mockNaoConformidades,
   observacoesGemba: mock.mockObservacoesGemba,
@@ -219,9 +217,6 @@ export async function tirarDaObra(membroId) {
   if (!data.length) return { data: null, erro: 'Você não tem permissão para tirar pessoas da obra.' }
   return { data: true, erro: null }
 }
-
-// Nome do fornecedor no cadastro de exemplo: módulos que ainda não vieram para o banco.
-const nomeFornecedor = (id) => banco.fornecedores.find((f) => f.id === id)?.nome ?? 'Sem fornecedor'
 
 // ── Dinheiro: contrato, pagamentos, notas e vínculos (do banco desde a Fase 4) ──
 // A RLS decide quem vê (módulo de dinheiro ligado) e quem grava; o gatilho do banco garante
@@ -744,54 +739,95 @@ export async function listarMedicoes() {
   return ok(data)
 }
 
-// ── Contratos de empreiteiros (só o gestor) ───────────────────
+// ── Contratos de empreiteiros (do banco desde a Fase 4) ───────
 // O que a obra paga a quem executa. Não é a medição do cliente (listarMedicoes).
 // Total, medido e % não são guardados: saem dos itens e dos boletins (src/lib/empreiteiros.js).
-function contextoDoContrato(c) {
-  const itens = daObra(banco.itensContratoEmpreiteiro).filter((i) => i.contrato_id === c.id)
-    .sort((a, b) => a.ordem - b.ordem)
-  const boletins = daObra(banco.boletinsEmpreiteiro).filter((b) => b.contrato_id === c.id)
+// A RLS decide quem vê (módulo Empreiteiros ou Relatórios) e quem grava (só a gestão). Ativar o
+// contrato e lançar o boletim são uma função só no banco cada, numa transação.
+const ERRO_EMPREITEIROS = 'Não foi possível carregar os contratos de empreiteiros. Confira a internet e tente de novo.'
+const CAMPOS_CONTRATO_EMP = 'id, obra_id, fornecedor_id, descricao, situacao, tipo_valor, valor_global'
+const numeroOuNulo = (v) => (v === null || v === undefined ? null : Number(v))
+
+// Contratos da obra (ou só um, com `contratoId`) com itens, boletins, linhas e o nome do fornecedor.
+async function lerEmpreiteiros(contratoId) {
+  const doContrato = (consulta, campo) => (contratoId ? consulta.eq(campo, contratoId) : consulta)
+  const [contratos, itens, boletins, linhas, nomes] = await Promise.all([
+    todasAsLinhas(() => doContrato(supabase.from('empreiteiro_contratos').select(CAMPOS_CONTRATO_EMP)
+      .eq('obra_id', obraAtualBanco), 'id').order('created_at').order('id')),
+    todasAsLinhas(() => doContrato(supabase.from('empreiteiro_itens')
+      .select('id, contrato_id, descricao, unidade, quantidade, preco_unitario, ordem').eq('obra_id', obraAtualBanco), 'contrato_id')
+      .order('ordem').order('id')),
+    todasAsLinhas(() => doContrato(supabase.from('empreiteiro_boletins').select('id, contrato_id, numero, data, valor')
+      .eq('obra_id', obraAtualBanco), 'contrato_id').order('id')),
+    todasAsLinhas(() => supabase.from('empreiteiro_boletim_linhas').select('id, boletim_id, item_id, quantidade')
+      .eq('obra_id', obraAtualBanco).order('id')),
+    nomesDosFornecedores(),
+  ])
+  if ([contratos, itens, boletins, linhas, nomes].some((r) => r.error)) return { data: null, erro: ERRO_EMPREITEIROS }
+  return {
+    data: {
+      contratos: contratos.data.map((c) => ({ ...c, valor_global: numeroOuNulo(c.valor_global) })),
+      itens: itens.data.map((i) => ({ ...i, quantidade: Number(i.quantidade), preco_unitario: Number(i.preco_unitario) })),
+      boletins: boletins.data.map((b) => ({ ...b, valor: numeroOuNulo(b.valor) })),
+      linhas: linhas.data.map((l) => ({ ...l, quantidade: Number(l.quantidade) })),
+      nomeDoFornecedor: nomes.data,
+    },
+    erro: null,
+  }
+}
+
+function contextoDoContrato(c, lido) {
+  const itens = lido.itens.filter((i) => i.contrato_id === c.id).sort((a, b) => a.ordem - b.ordem)
+  const boletins = lido.boletins.filter((b) => b.contrato_id === c.id)
   const ids = boletins.map((b) => b.id)
-  const linhas = daObra(banco.linhasBoletimEmpreiteiro).filter((l) => ids.includes(l.boletim_id))
+  const linhas = lido.linhas.filter((l) => ids.includes(l.boletim_id))
   return { itens, boletins, linhas }
 }
 
-function montarContratoEmpreiteiro(c) {
-  const ctx = contextoDoContrato(c)
+function montarContratoEmpreiteiro(c, lido) {
+  const ctx = contextoDoContrato(c, lido)
   const total = totalDoContrato(c, ctx.itens)
   const medido = medidoDoContrato(c, ctx.boletins, ctx.linhas, ctx.itens)
   return {
-    ...c, fornecedor_nome: nomeFornecedor(c.fornecedor_id), itens: ctx.itens,
+    ...c, fornecedor_nome: lido.nomeDoFornecedor(c.fornecedor_id), itens: ctx.itens,
     total, medido, percentual: percentualMedido(medido, total), saldo: arredondar(total - medido),
     qtd_boletins: ctx.boletins.length, medido_por_inteiro: medidoPorInteiro(c, ctx),
   }
 }
 
-export function listarContratosEmpreiteiro() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.contratosEmpreiteiro).map(montarContratoEmpreiteiro))
+export async function listarContratosEmpreiteiro() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lido = await lerEmpreiteiros()
+  if (lido.erro) return lido
+  return ok(lido.data.contratos.map((c) => montarContratoEmpreiteiro(c, lido.data)))
 }
 
 // Nasce em "Em Elaboração", sem valor (o valor entra ao ativar).
-export function criarContratoEmpreiteiro(dados) {
-  if (!obraAtualId) return falha(SEM_OBRA)
+export async function criarContratoEmpreiteiro(dados) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = Object.values(errosDoNovoContrato(dados))[0]
   if (motivo) return falha(motivo)
-  if (!banco.fornecedores.some((f) => f.id === dados.fornecedor_id)) return falha('Empreiteiro não está no cadastro de fornecedores.')
-  const contrato = {
-    id: novoId('ce'), obra_id: obraAtualId, fornecedor_id: dados.fornecedor_id, descricao: dados.descricao.trim(),
-    situacao: 'Em Elaboração', tipo_valor: null, valor_global: null,
+  const gravado = await supabase.from('empreiteiro_contratos')
+    .insert({ obra_id: obraAtualBanco, fornecedor_id: dados.fornecedor_id, descricao: dados.descricao.trim() })
+    .select(CAMPOS_CONTRATO_EMP).single()
+  if (gravado.error) {
+    return { data: null, erro: mensagemDoBanco(gravado.error, { naoExiste: 'Empreiteiro não está no cadastro de fornecedores.' }) }
   }
-  banco.contratosEmpreiteiro.push(contrato)
-  return ok(montarContratoEmpreiteiro(contrato))
+  const lido = await lerEmpreiteiros(gravado.data.id)
+  if (lido.erro) return lido
+  return ok(montarContratoEmpreiteiro(lido.data.contratos[0], lido.data))
 }
 
 // Leva o contrato para a coluna vizinha. Indo para "Aprovado / Ativo", `valor`
-// traz o cadastro do valor ({ tipo_valor, valor_global, itens }), que substitui
-// o anterior. No Supabase, uma função só, numa transação.
-export function moverContratoEmpreiteiro(id, para, valor = null) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const c = daObra(banco.contratosEmpreiteiro).find((x) => x.id === id)
+// traz o cadastro do valor ({ tipo_valor, valor_global, itens }), que substitui o anterior.
+export async function moverContratoEmpreiteiro(id, para, valor = null) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lido = await lerEmpreiteiros(id)
+  if (lido.erro) return lido
+  const c = lido.data.contratos[0]
   if (!c) return falha('Contrato não encontrado nesta obra.')
   const pedeValor = pedeValorAoMover(c, para)
   if (pedeValor) {
@@ -803,37 +839,45 @@ export function moverContratoEmpreiteiro(id, para, valor = null) {
     ? { ...c, tipo_valor: valor.tipo_valor, valor_global: valor.tipo_valor === GLOBAL ? lerNumero(valor.valor_global) : null }
     : c
   const itensNovos = pedeValor && valor.tipo_valor !== GLOBAL
-    ? valor.itens.map((i, n) => ({
-      id: novoId('ie'), obra_id: obraAtualId, contrato_id: c.id, descricao: i.descricao.trim(), unidade: i.unidade,
-      quantidade: lerNumero(i.quantidade), preco_unitario: lerNumero(i.preco_unitario), ordem: n + 1,
+    ? valor.itens.map((i) => ({
+      descricao: i.descricao.trim(), unidade: i.unidade, quantidade: lerNumero(i.quantidade), preco_unitario: lerNumero(i.preco_unitario),
     }))
     : null
-  const ctx = contextoDoContrato(c)
+  const ctx = contextoDoContrato(c, lido.data)
   const motivo = motivoParaNaoMoverContrato(novo, para, pedeValor ? { ...ctx, itens: itensNovos ?? [] } : ctx)
   if (motivo) return falha(motivo)
   if (pedeValor) {
-    banco.itensContratoEmpreiteiro = banco.itensContratoEmpreiteiro.filter((i) => i.contrato_id !== c.id)
-    if (itensNovos) banco.itensContratoEmpreiteiro.push(...itensNovos)
-    c.tipo_valor = novo.tipo_valor
-    c.valor_global = novo.valor_global
+    const { error } = await supabase.rpc('ativar_contrato_empreiteiro', {
+      p_contrato: c.id, p_tipo: novo.tipo_valor, p_valor_global: novo.valor_global, p_itens: itensNovos ?? [],
+    })
+    if (error) return { data: null, erro: mensagemDoBanco(error) }
+  } else {
+    const { data, error } = await supabase.from('empreiteiro_contratos').update({ situacao: para })
+      .eq('id', c.id).eq('obra_id', obraAtualBanco).select('id')
+    if (error) return { data: null, erro: mensagemDoBanco(error) }
+    if (!data.length) return falha('Só o Admin mestre e o Gerente mudam contratos de empreiteiros.')
   }
-  c.situacao = para
-  return ok(montarContratoEmpreiteiro(c))
+  const depois = await lerEmpreiteiros(id)
+  if (depois.erro) return depois
+  return ok(montarContratoEmpreiteiro(depois.data.contratos[0], depois.data))
 }
 
 // Ficha de medição de um contrato: o contrato, os itens com o já medido de
 // cada um e os boletins, do mais recente para o mais antigo.
-export function buscarFichaEmpreiteiro(id) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const c = daObra(banco.contratosEmpreiteiro).find((x) => x.id === id)
+export async function buscarFichaEmpreiteiro(id) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lido = await lerEmpreiteiros(id)
+  if (lido.erro) return lido
+  const c = lido.data.contratos[0]
   if (!c) return falha('Contrato não encontrado nesta obra.')
-  return ok(montarFicha(c))
+  return ok(montarFicha(c, lido.data))
 }
 
-function montarFicha(c) {
-  const ctx = contextoDoContrato(c)
+function montarFicha(c, lido) {
+  const ctx = contextoDoContrato(c, lido)
   return {
-    contrato: montarContratoEmpreiteiro(c),
+    contrato: montarContratoEmpreiteiro(c, lido),
     itens: ctx.itens.map((i) => ({ ...i, qtd_medida: quantidadeMedidaDoItem(i.id, ctx.linhas) })),
     boletins: ctx.boletins
       .map((b) => ({ ...b, valor: valorDoBoletim(c, b, ctx.linhas, ctx.itens, ctx.boletins) }))
@@ -841,31 +885,28 @@ function montarFicha(c) {
   }
 }
 
-// Grava um boletim novo (nº seguinte do contrato). `entrada` é a mesma da
-// tela (src/lib/empreiteiros.js, errosDoBoletim): quem confere é a regra, aqui também.
-// No Supabase, uma função só, numa transação (boletim + linhas).
-export function criarBoletimEmpreiteiro(id, entrada) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const c = daObra(banco.contratosEmpreiteiro).find((x) => x.id === id)
+// Grava um boletim novo (o banco dá o nº seguinte). `entrada` é a mesma da
+// tela (src/lib/empreiteiros.js, errosDoBoletim): quem confere é a regra, aqui também, e o banco de novo.
+export async function criarBoletimEmpreiteiro(id, entrada) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lido = await lerEmpreiteiros(id)
+  if (lido.erro) return lido
+  const c = lido.data.contratos[0]
   if (!c) return falha('Contrato não encontrado nesta obra.')
-  const ficha = montarFicha(c)
+  const ficha = montarFicha(c, lido.data)
   const motivo = motivoDoBoletim(ficha.contrato, ficha.itens, entrada, hojeIso())
   if (motivo) return falha(motivo)
   const resumo = resumoDoBoletim(ficha.contrato, ficha.itens, entrada)
-  const boletim = {
-    id: novoId('be'), obra_id: obraAtualId, contrato_id: c.id,
-    numero: proximoNumeroDoBoletim(contextoDoContrato(c).boletins), data: entrada.data,
-    valor: c.tipo_valor === GLOBAL ? resumo.valor : null,
-  }
-  banco.boletinsEmpreiteiro.push(boletim)
-  if (c.tipo_valor !== GLOBAL) {
-    for (const [itemId, l] of Object.entries(resumo.linhas)) {
-      if (l && l.quantidade > 0) {
-        banco.linhasBoletimEmpreiteiro.push({ id: novoId('lb'), obra_id: obraAtualId, boletim_id: boletim.id, item_id: itemId, quantidade: l.quantidade })
-      }
-    }
-  }
-  return ok(montarFicha(c))
+  const linhas = c.tipo_valor === GLOBAL ? [] : Object.entries(resumo.linhas)
+    .filter(([, l]) => l && l.quantidade > 0).map(([itemId, l]) => ({ item_id: itemId, quantidade: l.quantidade }))
+  const { error } = await supabase.rpc('lancar_boletim_empreiteiro', {
+    p_contrato: c.id, p_data: entrada.data, p_valor: c.tipo_valor === GLOBAL ? resumo.valor : null, p_linhas: linhas,
+  })
+  if (error) return { data: null, erro: mensagemDoBanco(error) }
+  const depois = await lerEmpreiteiros(id)
+  if (depois.erro) return depois
+  return ok(montarFicha(depois.data.contratos[0], depois.data))
 }
 
 // ── Materiais: pedidos (do banco desde a Fase 4) ──────────────
@@ -1053,19 +1094,19 @@ export async function resumoDoPainel(semanaInicio) {
 // ── Relatórios (BI): só o gestor ──────────────────────────────
 // Uma busca só com as listas da obra escolhida que os painéis usam. As contas
 // ficam em src/lib/bi.js. Tem valor em reais (contratos de empreiteiros):
-// no Supabase, a RLS dessas tabelas já fecha para quem não é gestor.
+// a RLS dessas tabelas devolve lista vazia para quem não tem Empreiteiros nem Relatórios.
 export async function dadosDoBi() {
   if (!obraAtualId) return falha(SEM_OBRA)
   const obra = banco.obras.find((o) => o.id === obraAtualId)
-  const [eap, calendario, atividades] = await Promise.all([listarEap(), buscarCalendario(), lerAtividades()])
-  const comErro = [eap, calendario, atividades].find((r) => r.erro)
+  const [eap, calendario, atividades, contratos] = await Promise.all([listarEap(), buscarCalendario(), lerAtividades(), listarContratosEmpreiteiro()])
+  const comErro = [eap, calendario, atividades, contratos].find((r) => r.erro)
   if (comErro) return comErro
   return ok({
     obra,
     eap: eap.data,
     calendario: calendario.data,
     atividades: atividades.data,
-    contratos: daObra(banco.contratosEmpreiteiro).map(montarContratoEmpreiteiro),
+    contratos: contratos.data,
   })
 }
 
@@ -1308,11 +1349,11 @@ export async function listarCatalogoDeMateriais() {
   return ok(lidos.data.sort((a, b) => a.nome.localeCompare(b.nome)))
 }
 
-// Fornecedores para o pedido: só id e nome, do banco (a ficha completa é do módulo Fornecedores).
-export async function listarFornecedoresDoPedido() {
+// Fornecedores para escolher (pedido de material, contrato de empreiteiro): só id e nome, do banco (a ficha completa é do módulo Fornecedores).
+export async function listarNomesDosFornecedores() {
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const { data, error } = await supabase.rpc('nomes_dos_fornecedores')
-  if (error) return { data: null, erro: ERRO_MATERIAIS }
+  if (error) return { data: null, erro: 'Não foi possível carregar os fornecedores. Confira a internet e tente de novo.' }
   return ok([...data].sort((a, b) => a.nome.localeCompare(b.nome)))
 }
 
