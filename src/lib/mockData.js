@@ -45,17 +45,3 @@ export const mockMembros = [
   { id: 'm4', obra_id: 'o-apto302', profile_id: 'u-marta', papel: 'Cliente' },
   { id: 'm5', obra_id: 'o-emlr', profile_id: 'u-secretaria', papel: 'Cliente' },
 ]
-
-// Cadastro COMPARTILHADO entre as obras: não tem obra_id (decisão de 06/12/2026).
-export const mockFornecedores = [
-  { id: 'f-pedra', nome: 'Depósito Pedra Branca', documento: '11.222.333/0001-01', telefone: '(00) 3333-0101', email: 'vendas@pedrabranca.exemplo' },
-  { id: 'f-tintas', nome: 'Tintas Arco-Íris', documento: '44.555.666/0001-02', telefone: '(00) 3333-0202', email: null },
-  { id: 'f-locadora', nome: 'Locadora Sobe e Desce', documento: '77.888.999/0001-03', telefone: '(00) 3333-0303', email: 'contato@sobeedesce.exemplo' },
-  { id: 'f-gesso', nome: 'Gesso Fino Acabamentos', documento: '22.333.444/0001-04', telefone: null, email: null },
-  { id: 'f-eletrica', nome: 'Elétrica Faísca', documento: '55.666.777/0001-05', telefone: '(00) 3333-0505', email: null },
-  { id: 'f-drywall', nome: 'Drywall Prumo Certo', documento: '66.777.888/0001-06', telefone: '(00) 3333-0606', email: null },
-  { id: 'f-pintura', nome: 'Pinturas Tom Certo', documento: '88.999.000/0001-07', telefone: '(00) 3333-0707', email: null },
-  { id: 'f-hidraulica', nome: 'Hidráulica Gota', documento: '33.444.555/0001-08', telefone: null, email: null },
-  { id: 'f-marmoraria', nome: 'Marmoraria Pedra Lisa', documento: '99.000.111/0001-09', telefone: null, email: null },
-]
-

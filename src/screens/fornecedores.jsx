@@ -14,7 +14,7 @@ export function Fornecedores() {
       {cabecalho}
       <div className="miolo">
         {data.length === 0
-          ? <Vazio icone="fornecedor" titulo="Nenhum fornecedor cadastrado" texto="Eles também podem ser criados direto no lançamento do pagamento." />
+          ? <Vazio icone="fornecedor" titulo="Nenhum fornecedor cadastrado" texto="O cadastro de fornecedores ainda está vazio." />
           : (
             <Bloco titulo={`${data.length} fornecedores`}>
               {data.map((f) => (

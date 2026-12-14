@@ -53,7 +53,7 @@ const [, VISTORIA_CONCLUIDA] = SITUACOES_VISTORIA_FVS
 // Cópia mexível do mock, para salvar durante a sessão (some ao recarregar).
 const banco = structuredClone({
   profiles: mock.mockProfiles, obras: mock.mockObras,
-  membros: mock.mockMembros, fornecedores: mock.mockFornecedores,
+  membros: mock.mockMembros,
 })
 
 const ok = (data) => Promise.resolve({ data: structuredClone(data), erro: null })
@@ -1503,7 +1503,13 @@ export async function excluirObservacaoGemba(id) {
 }
 
 // ── Cadastros compartilhados ──────────────────────────────────
-export const listarFornecedores = () => ok([...banco.fornecedores].sort((a, b) => a.nome.localeCompare(b.nome)))
+// Fornecedores com a ficha completa (CNPJ, telefone, e-mail): só quem tem o módulo Fornecedores (a RLS filtra).
+export async function listarFornecedores() {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lidos = await todasAsLinhas(() => supabase.from('fornecedores').select('id, nome, documento, telefone, email').order('nome').order('id'))
+  if (lidos.error) return falha('Não foi possível carregar os fornecedores. Confira a internet e tente de novo.')
+  return ok(lidos.data.sort((a, b) => a.nome.localeCompare(b.nome)))
+}
 // Catálogo de materiais (compartilhado entre as obras; do banco).
 export async function listarCatalogoDeMateriais() {
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
