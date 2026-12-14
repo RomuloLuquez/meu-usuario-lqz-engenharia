@@ -59,7 +59,7 @@ function Entrar({ email, setEmail, irPara }) {
   return (
     <form onSubmit={enviar} noValidate>
       <h1>Entrar</h1>
-      <p>Use o e-mail e a senha da sua conta.</p>
+      <p>Use o e-mail e a senha da sua conta da LQZ.</p>
       <Campo id="email" rotulo="E-mail" type="email" autoComplete="email" inputMode="email"
         value={email} onChange={(e) => setEmail(e.target.value)} erro={erros.email} />
       <Campo id="senha" rotulo="Senha" type="password" autoComplete="current-password"
