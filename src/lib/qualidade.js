@@ -68,9 +68,6 @@ export function ordenarPendencias(lista, hoje) {
   return [...lista].sort((a, b) => peso(a) - peso(b) || (a.prazo ?? '').localeCompare(b.prazo ?? '') || a.numero - b.numero)
 }
 
-// Numeração por obra: #1, #2... o maior que existe + 1 (nunca repete um número em uso).
-export const proximoNumero = (lista) => lista.reduce((m, p) => Math.max(m, p.numero ?? 0), 0) + 1
-
 export function errosDaPendencia({ descricao, local, responsavel, prazo, data_vistoria } = {}) {
   const erros = {}
   if (!descricao?.trim()) erros.descricao = 'Descreva o problema.'
@@ -125,3 +122,10 @@ export function notasDasObservacoes(historico) {
     return m ? { quando: m[1], texto: m[2] } : { quando: null, texto: l }
   })
 }
+
+// ── Fotos da Qualidade (bucket privado "qualidade") ─────────
+// Caminho no bucket: <obra_id>/<id>.jpg (a pasta é a obra; o banco confere).
+export const caminhoDaFotoDaQualidade = (obraId, id) => `${obraId}/${id}.jpg`
+
+// Foto guardada no bucket (e não foto de exemplo `data:` nem prévia local `blob:`).
+export const ehCaminhoDeFoto = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^/]+$/.test(v)

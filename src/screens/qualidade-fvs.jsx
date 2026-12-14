@@ -17,6 +17,7 @@ import { hojeIso, dataBR, dataHoraCurta } from '../lib/formato'
 import { Bloco, Etiqueta, Numero, Carregando, Vazio, Icon } from '../components'
 import { useCarga, juntar } from '../components/useCarga'
 import { Folha } from './materiais'
+import { CampoFotos } from './qualidade-foto'
 
 const PARTES = ['Vistorias', 'Não conformidades', 'Modelos']
 
@@ -52,7 +53,7 @@ function FvsDaObra({ inicial, avisar, perfil }) {
   const trocaNC = (id, nova) => setNcs((ns) => ns.map((x) => (x.id === id ? nova : x)))
 
   async function criarVistoria(dados) {
-    const { data: v, erro } = await criarVistoriaFvs(dados, perfil.id)
+    const { data: v, erro } = await criarVistoriaFvs(dados)
     if (erro) return erro
     setVistorias((vs) => [v, ...vs])
     fechar()
@@ -70,7 +71,7 @@ function FvsDaObra({ inicial, avisar, perfil }) {
 
   // Devolve o erro (a folha continua aberta, com o que foi digitado) ou null.
   async function registrarNC(v, item, dados) {
-    const { data, erro } = await registrarNaoConformidade(v.id, item.id, dados, perfil.id)
+    const { data, erro } = await registrarNaoConformidade(v.id, item.id, dados)
     if (erro) return `Não conformidade não salva: ${erro}`
     trocaVistoria(data.vistoria)
     setNcs((ns) => [...ns, data.nc])
@@ -89,7 +90,7 @@ function FvsDaObra({ inicial, avisar, perfil }) {
   // Enquanto grava, só a situação muda; a linha do tempo vem da camada de dados.
   async function moverNC(nc, para, dados) {
     trocaNC(nc.id, { ...nc, situacao: para, salvando: true })
-    const { data: salva, erro } = await moverNaoConformidade(nc.id, para, dados, perfil.id)
+    const { data: salva, erro } = await moverNaoConformidade(nc.id, para, dados)
     if (erro) { trocaNC(nc.id, nc); return erro }
     trocaNC(nc.id, salva)
     avisar(`${nc.codigo}: ${salva.timeline.at(-1).texto}`)
@@ -333,29 +334,6 @@ function Checklist({ v, ncs, onVoltar, onResponder, onPedirNC, onAbrirNC, onFina
       )}
       {travada && <p className="nota-rodape">Concluída em {dataBR(v.data_conclusao)}. A vistoria fica só para leitura; as NCs seguem na lista de não conformidades.</p>}
     </>
-  )
-}
-
-// ── Fotos (prévia local; sem upload por enquanto) ────────────
-function CampoFotos({ id, fotos, onMudar }) {
-  return (
-    <div className="campo">
-      <span className="rotulo">Fotos</span>
-      {fotos.length > 0 && (
-        <div className="fotos">
-          {fotos.map((f, n) => (
-            <div key={f} className="foto">
-              <img src={f} alt={`Foto ${n + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              <button type="button" className="tirar-foto" aria-label={`Tirar a foto ${n + 1}`} onClick={() => onMudar(fotos.filter((x) => x !== f))}>×</button>
-            </div>
-          ))}
-        </div>
-      )}
-      <label className="btn cheio foto-botao" htmlFor={id}><Icon nome="camera" />{fotos.length ? 'Mais uma foto' : 'Tirar foto'}</label>
-      <input id={id} className="foto-input" type="file" accept="image/*" capture="environment" multiple
-        onChange={(e) => { const novas = [...(e.target.files ?? [])].map((f) => URL.createObjectURL(f)); onMudar([...fotos, ...novas]); e.target.value = '' }} />
-      <span className="dica-campo">Por enquanto as fotos ficam só nesta sessão; passam a ser guardadas quando o banco for ligado.</span>
-    </div>
   )
 }
 

@@ -1,7 +1,7 @@
 // Regras da FVS (src/lib/fvs.js). Node puro.
 import {
-  numerarItens, proximoCodigoDeModelo, errosDoModelo, limparGrupos, progressoDaVistoria, conformidadeGeral,
-  errosDaNovaVistoria, motivoParaNaoResponder, motivoParaNaoFinalizar, proximoCodigoDeNC, errosDaNC,
+  numerarItens, errosDoModelo, limparGrupos, progressoDaVistoria, conformidadeGeral,
+  errosDaNovaVistoria, motivoParaNaoResponder, motivoParaNaoFinalizar, errosDaNC,
   passosDaNC, motivoParaNaoMoverNC, textoDaTimeline, diasEmAberto, ordenarNCs, contadoresDaFvs, modeloMudou,
 } from '../src/lib/fvs.js'
 import { momentoLocal, dataHoraCurta } from '../src/lib/formato.js'
@@ -22,8 +22,6 @@ const grupos = [
 
 // Numeração
 conferir('numera por grupo e pula grupo vazio', numerarItens(grupos).map((i) => i.numero), ['1.1', '1.2', '2.1', '2.2', '2.3'])
-conferir('próximo código de modelo', proximoCodigoDeModelo([{ codigo: 'FVS-01' }, { codigo: 'FVS-07' }]), 'FVS-08')
-conferir('primeiro código de modelo', proximoCodigoDeModelo([]), 'FVS-01')
 
 // Modelo
 conferir('modelo completo: sem erro', errosDoModelo({ nome: 'X', categoria: 'Acabamento', grupos }), {})
@@ -66,8 +64,6 @@ conferir('finalizar tudo respondido: pode', motivoParaNaoFinalizar({ ...aberta, 
 conferir('finalizar duas vezes: não', motivoParaNaoFinalizar(v1), 'Esta vistoria já foi concluída.')
 
 // NC
-conferir('próximo código de NC', proximoCodigoDeNC([{ codigo: 'NC-001' }, { codigo: 'NC-009' }]), 'NC-010')
-conferir('primeira NC', proximoCodigoDeNC([]), 'NC-001')
 conferir('NC: obrigatórios', Object.keys(errosDaNC({ descricao: '', severidade: 'Gravíssima', responsavel: '' })), ['descricao', 'severidade', 'responsavel'])
 conferir('botões de Corrigida', passosDaNC('Corrigida').map((p) => p.rotulo), ['Aprovar e fechar', 'Reprovar'])
 conferir('fechada não tem botão', passosDaNC('Fechada'), [])

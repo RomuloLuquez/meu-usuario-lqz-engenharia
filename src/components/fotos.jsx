@@ -15,7 +15,7 @@ export function Foto({ foto, legenda, children }) {
 }
 
 // Reduz a foto no aparelho: lado maior até 1.600 px, JPEG. Respeita a foto em pé do celular.
-async function reduzir(arquivo) {
+export async function reduzirFoto(arquivo) {
   const imagem = await createImageBitmap(arquivo, { imageOrientation: 'from-image' })
   const { largura, altura } = tamanhoReduzido(imagem.width, imagem.height)
   const tela = document.createElement('canvas')
@@ -41,7 +41,7 @@ export function TirarFoto({ diarioId, avisar, aoEscolher }) {
     setEnviando(true)
     let reduzida
     try {
-      reduzida = await reduzir(arquivo)
+      reduzida = await reduzirFoto(arquivo)
     } catch {
       setEnviando(false)
       avisar('Não consegui abrir esta foto. Tire de novo pela câmera.')

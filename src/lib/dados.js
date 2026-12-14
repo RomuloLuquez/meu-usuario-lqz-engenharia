@@ -20,7 +20,7 @@
 import * as mock from './mockData.js'
 import { supabase } from './supabase.js'
 import { mensagemDoLogin, mensagemDaConta } from './acesso.js'
-import { hojeIso, paraIso, arredondar, centavos, momentoLocal } from './formato.js'
+import { hojeIso, paraIso, arredondar, centavos } from './formato.js'
 import { pagamentoPendente, notaPendente, montarPagamento, montarNota, mensagemDoDinheiro } from './conciliacao.js'
 import { alertaDeDevolucao, ponteDasObras } from './obras.js'
 import { motivoParaNaoSalvarDiario, mensagemDoDiario, caminhoDaFoto, mensagemDaFoto } from './diario.js'
@@ -37,32 +37,27 @@ import {
   lerNumero, totalDoContrato, medidoDoContrato, percentualMedido, medidoPorInteiro, GLOBAL,
   quantidadeMedidaDoItem, valorDoBoletim, motivoDoBoletim, resumoDoBoletim,
 } from './empreiteiros.js'
-import { motivoParaNaoSalvarPendencia, motivoParaNaoMoverPendencia, proximoNumero, anexarObservacao } from './qualidade.js'
 import {
-  motivoParaNaoSalvarModelo, limparGrupos, proximoCodigoDeModelo, errosDaNovaVistoria, motivoParaNaoResponder,
-  motivoParaNaoFinalizar, motivoParaNaoAbrirNC, proximoCodigoDeNC, motivoParaNaoMoverNC, textoDaTimeline, numerarItens, modeloMudou,
+  motivoParaNaoSalvarPendencia, motivoParaNaoMoverPendencia, anexarObservacao, caminhoDaFotoDaQualidade, ehCaminhoDeFoto,
+} from './qualidade.js'
+import {
+  motivoParaNaoSalvarModelo, limparGrupos, errosDaNovaVistoria, motivoParaNaoResponder,
+  motivoParaNaoFinalizar, motivoParaNaoAbrirNC, motivoParaNaoMoverNC, textoDaTimeline, numerarItens, modeloMudou,
 } from './fvs.js'
 import { motivoParaNaoSalvarObservacao, motivoParaNaoMoverObservacao } from './gemba.js'
-import { SITUACOES_PENDENCIA, SITUACOES_VISTORIA_FVS, SITUACOES_NC, SITUACOES_GEMBA } from './situacoes.js'
+import { SITUACOES_VISTORIA_FVS } from './situacoes.js'
 
-// Situações da Qualidade, pela lista oficial (texto idêntico ao CHECK do banco).
-const [PENDENCIA_ABERTA, , PENDENCIA_RESOLVIDA] = SITUACOES_PENDENCIA
-const [VISTORIA_EM_ANDAMENTO, VISTORIA_CONCLUIDA] = SITUACOES_VISTORIA_FVS
-const [NC_ABERTA, , , NC_FECHADA] = SITUACOES_NC
-const [GEMBA_PENDENTE, , GEMBA_RESOLVIDO] = SITUACOES_GEMBA
+// Texto idêntico ao CHECK do banco.
+const [, VISTORIA_CONCLUIDA] = SITUACOES_VISTORIA_FVS
 
 // Cópia mexível do mock, para salvar durante a sessão (some ao recarregar).
 const banco = structuredClone({
   profiles: mock.mockProfiles, obras: mock.mockObras,
   membros: mock.mockMembros, fornecedores: mock.mockFornecedores,
-  pendencias: mock.mockPendencias,
-  modelosFvs: mock.mockModelosFvs, vistoriasFvs: mock.mockVistoriasFvs, naoConformidades: mock.mockNaoConformidades,
-  observacoesGemba: mock.mockObservacoesGemba,
 })
 
 const ok = (data) => Promise.resolve({ data: structuredClone(data), erro: null })
 const falha = (erro) => Promise.resolve({ data: null, erro })
-const novoId = (prefixo) => `${prefixo}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
 // ── Obra escolhida ────────────────────────────────────────────
 let obraAtualId = null
@@ -74,7 +69,6 @@ export function definirObraAtual(id) { obraAtualBanco = id; obraAtualId = ponte.
 const idNoBanco = (idExemplo) => [...ponte].find(([, e]) => e === idExemplo)?.[0] ?? idExemplo
 
 const SEM_OBRA = 'Nenhuma obra escolhida.'
-const daObra = (lista) => lista.filter((x) => x.obra_id === obraAtualId)
 
 // ── Login (Supabase Auth, desde a Fase 2) ─────────────────────
 // Devolvem { data, erro } como o resto; o erro já vem em português.
@@ -1110,232 +1104,401 @@ export async function dadosDoBi() {
   })
 }
 
-// ── Qualidade: pendências da vistoria rápida (Fase 5) ─────────
-// Gestor e engenheiro de campo. A empresa que corrige vem do cadastro de
-// fornecedores, mas o campo só recebe o NOME (nunca documento nem telefone):
-// no Supabase, uma view só com id e nome, porque o campo não lê `fornecedores`.
-function montarPendencia(p) {
-  return {
-    ...p,
-    empresa_nome: banco.fornecedores.find((f) => f.id === p.empresa_id)?.nome ?? null,
-    vistoriado_por: banco.profiles.find((x) => x.id === p.vistoriado_por_id)?.nome ?? null,
+// ── Qualidade: pendências, FVS e Gemba (do banco desde a Fase 4) ──
+// Quem vê e lança: Admin mestre, Gerente e Usuário com o módulo Qualidade, na obra que veem.
+// Apagar, aprovar e reprovar NC: só a gestão (o banco recusa os outros).
+// Número da pendência, código do modelo e da NC, data de resolução e linha do tempo: o banco dá.
+// Fotos: bucket privado "qualidade". A tela entrega a prévia local (blob:) já reduzida; aqui ela
+// sobe, e a linha guarda o caminho. Na leitura, cada caminho vira um endereço que vale 1 hora.
+const ERRO_QUALIDADE = 'Não foi possível carregar a Qualidade. Confira a internet e tente de novo.'
+const CAMPOS_PENDENCIA = 'id, obra_id, numero, descricao, local, pavimento, empresa_id, prazo, responsavel, data_vistoria, '
+  + 'vistoriado_por_id, situacao, foto_url, foto_evidencia_url, data_resolucao, observacoes'
+const CAMPOS_MODELO_FVS = 'id, codigo, nome, categoria, versao, grupos'
+const CAMPOS_VISTORIA = 'id, obra_id, modelo_id, modelo_codigo, modelo_nome, modelo_versao, ambiente, data, inspetor_id, '
+  + 'situacao, data_conclusao, grupos, respostas'
+const CAMPOS_NC = 'id, obra_id, codigo, vistoria_id, item_id, titulo, descricao, solucao, severidade, responsavel, fotos, '
+  + 'situacao, data_abertura, data_fechamento, timeline, fvs_vistorias(ambiente, modelo_codigo, modelo_nome)'
+const CAMPOS_GEMBA = 'id, obra_id, data, local, descricao, causa_raiz, acao, desperdicios, responsavel, prazo, situacao, '
+  + 'foto_url, data_resolucao, created_by'
+
+// Quem vistoriou, inspecionou ou observou: só id e nome (função do banco; nunca o perfil inteiro).
+async function nomesDaQualidade() {
+  const { data, error } = await supabase.rpc('nomes_da_qualidade', { p_obra: obraAtualBanco })
+  if (error) return { data: null, error }
+  const nome = new Map(data.map((p) => [p.id, p.nome]))
+  return { data: (id) => nome.get(id) ?? null, error: null }
+}
+
+// Sobe a foto escolhida (a prévia local) e devolve o caminho no bucket.
+async function guardarFotoDaQualidade(previa) {
+  let arquivo
+  try {
+    arquivo = await (await fetch(previa)).blob()
+  } catch {
+    return { caminho: null, erro: 'Não consegui ler esta foto. Tire de novo.' }
   }
+  const caminho = caminhoDaFotoDaQualidade(obraAtualBanco, crypto.randomUUID())
+  const envio = await supabase.storage.from('qualidade').upload(caminho, arquivo, { contentType: 'image/jpeg', upsert: false })
+  if (envio.error) return { caminho: null, erro: mensagemDaFoto(envio.error) }
+  return { caminho, erro: null }
 }
 
-export function listarPendencias() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.pendencias).map(montarPendencia))
+async function guardarFotosDaQualidade(previas) {
+  const caminhos = []
+  for (const previa of previas) {
+    const { caminho, erro } = await guardarFotoDaQualidade(previa)
+    if (erro) {
+      await apagarFotosDaQualidade(caminhos)
+      return { caminhos: null, erro }
+    }
+    caminhos.push(caminho)
+  }
+  return { caminhos, erro: null }
 }
 
-export const listarEmpresasParaPendencia = () => ok(
-  [...banco.fornecedores].map(({ id, nome }) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome)),
-)
+// Gravação que falhou depois do envio não deixa arquivo órfão no bucket.
+async function apagarFotosDaQualidade(caminhos) {
+  const guardadas = caminhos.filter(ehCaminhoDeFoto)
+  if (guardadas.length) await supabase.storage.from('qualidade').remove(guardadas)
+}
 
-export function criarPendencia(dados, autorId) {
-  if (!obraAtualId) return falha(SEM_OBRA)
+// Troca os caminhos dos campos de foto por endereços assinados. Foto de exemplo (data:) fica como está.
+async function comFotosDaQualidade(linhas, campos) {
+  const valores = (l, c) => (Array.isArray(l[c]) ? l[c] : [l[c]])
+  const caminhos = [...new Set(linhas.flatMap((l) => campos.flatMap((c) => valores(l, c))).filter(ehCaminhoDeFoto))]
+  if (!caminhos.length) return linhas
+  const { data } = await supabase.storage.from('qualidade').createSignedUrls(caminhos, VALIDADE_DO_ENDERECO)
+  const url = new Map((data ?? []).filter((u) => u.signedUrl).map((u) => [u.path, u.signedUrl]))
+  const trocar = (v) => (ehCaminhoDeFoto(v) ? url.get(v) ?? null : v)
+  return linhas.map((l) => {
+    const nova = { ...l }
+    for (const c of campos) nova[c] = Array.isArray(l[c]) ? l[c].map(trocar).filter(Boolean) : trocar(l[c])
+    return nova
+  })
+}
+
+// ── Pendências ──
+async function lerPendencias(id) {
+  const [lidas, nomes, empresas] = await Promise.all([
+    todasAsLinhas(() => {
+      const consulta = supabase.from('pendencias').select(CAMPOS_PENDENCIA).eq('obra_id', obraAtualBanco)
+      return (id ? consulta.eq('id', id) : consulta).order('numero')
+    }),
+    nomesDaQualidade(),
+    nomesDosFornecedores(),
+  ])
+  if (lidas.error || nomes.error || empresas.error) return falha(ERRO_QUALIDADE)
+  const montadas = lidas.data.map((p) => ({
+    ...p, empresa_nome: p.empresa_id ? empresas.data(p.empresa_id) : null, vistoriado_por: nomes.data(p.vistoriado_por_id),
+  }))
+  return ok(await comFotosDaQualidade(montadas, ['foto_url', 'foto_evidencia_url']))
+}
+
+async function umaPendencia(id) {
+  const lida = await lerPendencias(id)
+  if (lida.erro) return lida
+  return lida.data[0] ? ok(lida.data[0]) : falha('Pendência não encontrada nesta obra.')
+}
+
+export async function listarPendencias() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  return lerPendencias()
+}
+
+export async function listarEmpresasParaPendencia() {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  return listarNomesDosFornecedores()
+}
+
+export async function criarPendencia(dados) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = motivoParaNaoSalvarPendencia(dados)
   if (motivo) return falha(motivo)
-  if (dados.empresa_id && !banco.fornecedores.some((f) => f.id === dados.empresa_id)) return falha('Empresa não está no cadastro.')
-  const p = {
-    id: novoId('pq'), obra_id: obraAtualId, numero: proximoNumero(daObra(banco.pendencias)),
-    descricao: dados.descricao.trim(), local: dados.local.trim(), pavimento: dados.pavimento?.trim() || null,
+  const foto = dados.foto_url ? await guardarFotoDaQualidade(dados.foto_url) : { caminho: null }
+  if (foto.erro) return falha(foto.erro)
+  // A nota da criação entra no mesmo insert (carimbo na hora local), para não se perder no meio.
+  const { data, error } = await supabase.from('pendencias').insert({
+    obra_id: obraAtualBanco, descricao: dados.descricao.trim(), local: dados.local.trim(), pavimento: dados.pavimento?.trim() || null,
     empresa_id: dados.empresa_id || null, prazo: dados.prazo, responsavel: dados.responsavel.trim(),
-    data_vistoria: dados.data_vistoria, vistoriado_por_id: autorId ?? null, situacao: PENDENCIA_ABERTA,
-    foto_url: dados.foto_url || null, foto_evidencia_url: null, data_resolucao: null,
-    observacoes: anexarObservacao('', dados.observacao, new Date()),
+    data_vistoria: dados.data_vistoria, foto_url: foto.caminho, observacoes: anexarObservacao('', dados.observacao, new Date()),
+  }).select('id').single()
+  if (error) {
+    await apagarFotosDaQualidade([foto.caminho])
+    return { data: null, erro: mensagemDoBanco(error, { naoExiste: 'Empresa não está no cadastro.' }) }
   }
-  banco.pendencias.push(p)
-  return ok(montarPendencia(p))
+  return umaPendencia(data.id)
 }
 
-// Pendente → Em andamento → Resolvido. Resolver guarda a foto da correção e a data.
-export function moverPendencia(id, para, dados = {}) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const p = daObra(banco.pendencias).find((x) => x.id === id)
-  const motivo = motivoParaNaoMoverPendencia(p, para, dados)
+// Pendente → Em andamento → Resolvido. Resolver leva a foto da correção (o banco põe a data).
+export async function moverPendencia(id, para, dados = {}) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lida = await umaPendencia(id)
+  if (lida.erro) return lida
+  const motivo = motivoParaNaoMoverPendencia(lida.data, para, dados)
   if (motivo) return falha(motivo)
-  p.situacao = para
-  if (para === PENDENCIA_RESOLVIDA) Object.assign(p, { foto_evidencia_url: dados.foto_evidencia_url, data_resolucao: hojeIso() })
-  return ok(montarPendencia(p))
+  const foto = dados.foto_evidencia_url ? await guardarFotoDaQualidade(dados.foto_evidencia_url) : { caminho: null }
+  if (foto.erro) return falha(foto.erro)
+  const { data, error } = await supabase.from('pendencias')
+    .update({ situacao: para, ...(foto.caminho ? { foto_evidencia_url: foto.caminho } : {}) }).eq('id', id).select('id')
+  if (error || !data.length) {
+    await apagarFotosDaQualidade([foto.caminho])
+    return falha(error ? mensagemDoBanco(error) : 'Pendência não encontrada nesta obra.')
+  }
+  return umaPendencia(id)
 }
 
-// Nota nova entra em cima do histórico, com data e hora.
-export function anotarPendencia(id, texto) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const p = daObra(banco.pendencias).find((x) => x.id === id)
-  if (!p) return falha('Pendência não encontrada nesta obra.')
+// Nota nova em cima do histórico, com data e hora de Brasília (o banco escreve o carimbo).
+export async function anotarPendencia(id, texto) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   if (!texto?.trim()) return falha('Escreva a observação.')
-  p.observacoes = anexarObservacao(p.observacoes, texto, new Date())
-  return ok(montarPendencia(p))
+  const { error } = await supabase.rpc('anotar_pendencia', { p_pendencia: id, p_texto: texto })
+  if (error) return falha(mensagemDoBanco(error))
+  return umaPendencia(id)
 }
 
-// Só o gestor (a tela esconde o botão; no Supabase, a RLS recusa).
-export function excluirPendencia(id) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const i = banco.pendencias.findIndex((x) => x.id === id && x.obra_id === obraAtualId)
-  if (i < 0) return falha('Pendência não encontrada nesta obra.')
-  banco.pendencias.splice(i, 1)
+export async function excluirPendencia(id) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('pendencias').delete().eq('id', id).eq('obra_id', obraAtualBanco)
+    .select('foto_url, foto_evidencia_url')
+  if (error) return falha(mensagemDoBanco(error))
+  if (!data.length) return falha('Só o Admin mestre e o Gerente apagam pendências.')
+  await apagarFotosDaQualidade([data[0].foto_url, data[0].foto_evidencia_url])
   return ok(true)
 }
 
-// ── Qualidade: FVS (Fase 5) ───────────────────────────────────
-// Modelos: cadastro compartilhado (sem obra_id); só o gestor cria e edita.
-// Vistorias e não conformidades: lançamento, com obra_id.
-const nomeDe = (id) => banco.profiles.find((x) => x.id === id)?.nome ?? null
+// ── FVS: modelos (cadastro compartilhado entre as obras) ──
+export async function listarModelosFvs() {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await todasAsLinhas(() => supabase.from('fvs_modelos').select(CAMPOS_MODELO_FVS).order('codigo'))
+  return error ? falha(ERRO_QUALIDADE) : ok(data)
+}
 
-export const listarModelosFvs = () => ok([...banco.modelosFvs].sort((a, b) => a.codigo.localeCompare(b.codigo)))
-
-// Sem `id`: cria com o próximo código. Com `id`: edita e sobe a versão.
+// Sem `id`: cria (o banco dá o código). Com `id`: edita, e o banco sobe a versão se algo mudou.
 // Item novo (sem id ou com id provisório da tela) ganha id definitivo aqui.
-export function salvarModeloFvs(dados) {
+export async function salvarModeloFvs(dados) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = motivoParaNaoSalvarModelo(dados)
   if (motivo) return falha(motivo)
   const grupos = limparGrupos(dados.grupos).map((g) => ({
-    ...g, itens: g.itens.map((i) => ({ id: i.id && !i.id.startsWith('novo-') ? i.id : novoId('fi'), titulo: i.titulo })),
+    ...g, itens: g.itens.map((i) => ({ id: i.id && !i.id.startsWith('novo-') ? i.id : crypto.randomUUID(), titulo: i.titulo })),
   }))
+  const campos = { nome: dados.nome.trim(), categoria: dados.categoria, grupos }
   if (dados.id) {
-    const m = banco.modelosFvs.find((x) => x.id === dados.id)
-    if (!m) return falha('Modelo não encontrado.')
-    if (!modeloMudou(m, { ...dados, grupos })) return ok(m)
-    Object.assign(m, { nome: dados.nome.trim(), categoria: dados.categoria, grupos, versao: m.versao + 1 })
-    return ok(m)
+    const antes = await supabase.from('fvs_modelos').select(CAMPOS_MODELO_FVS).eq('id', dados.id).maybeSingle()
+    if (antes.error) return falha(ERRO_QUALIDADE)
+    if (!antes.data) return falha('Modelo não encontrado.')
+    if (!modeloMudou(antes.data, campos)) return ok(antes.data)
+    const { data, error } = await supabase.from('fvs_modelos').update(campos).eq('id', dados.id).select(CAMPOS_MODELO_FVS)
+    if (error) return falha(mensagemDoBanco(error))
+    return data.length ? ok(data[0]) : falha('Modelo não encontrado.')
   }
-  const m = { id: novoId('fvs'), codigo: proximoCodigoDeModelo(banco.modelosFvs), nome: dados.nome.trim(), categoria: dados.categoria, versao: 1, grupos }
-  banco.modelosFvs.push(m)
-  return ok(m)
+  const { data, error } = await supabase.from('fvs_modelos').insert({ ...campos, codigo: '' }).select(CAMPOS_MODELO_FVS).single()
+  return error ? falha(mensagemDoBanco(error)) : ok(data)
 }
 
-const montarVistoria = (v) => ({ ...v, inspetor: nomeDe(v.inspetor_id) })
-
-export function listarVistoriasFvs() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.vistoriasFvs).map(montarVistoria).sort((a, b) => b.data.localeCompare(a.data)))
+// ── FVS: vistorias e não conformidades ──
+async function lerVistorias(id) {
+  const [lidas, nomes] = await Promise.all([
+    todasAsLinhas(() => {
+      const consulta = supabase.from('fvs_vistorias').select(CAMPOS_VISTORIA).eq('obra_id', obraAtualBanco)
+      return (id ? consulta.eq('id', id) : consulta).order('data', { ascending: false }).order('id')
+    }),
+    nomesDaQualidade(),
+  ])
+  if (lidas.error || nomes.error) return falha(ERRO_QUALIDADE)
+  return ok(lidas.data.map((v) => ({ ...v, inspetor: nomes.data(v.inspetor_id) })))
 }
 
-export function criarVistoriaFvs(dados, autorId) {
-  if (!obraAtualId) return falha(SEM_OBRA)
+async function umaVistoria(id) {
+  const lida = await lerVistorias(id)
+  if (lida.erro) return lida
+  return lida.data[0] ? ok(lida.data[0]) : falha('Vistoria não encontrada nesta obra.')
+}
+
+async function lerNCs({ id, vistoriaId } = {}) {
+  const { data, error } = await todasAsLinhas(() => {
+    let consulta = supabase.from('nao_conformidades').select(CAMPOS_NC).eq('obra_id', obraAtualBanco)
+    if (id) consulta = consulta.eq('id', id)
+    if (vistoriaId) consulta = consulta.eq('vistoria_id', vistoriaId)
+    return consulta.order('codigo')
+  })
+  if (error) return falha(ERRO_QUALIDADE)
+  const montadas = data.map(({ fvs_vistorias: v, ...n }) => ({
+    ...n, ambiente: v?.ambiente ?? null, modelo_codigo: v?.modelo_codigo ?? null, modelo_nome: v?.modelo_nome ?? null,
+  }))
+  return ok(await comFotosDaQualidade(montadas, ['fotos']))
+}
+
+export async function listarVistoriasFvs() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  return lerVistorias()
+}
+
+// A vistoria leva uma cópia do checklist do modelo na versão de agora (o banco copia).
+export async function criarVistoriaFvs(dados) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = Object.values(errosDaNovaVistoria(dados))[0]
   if (motivo) return falha(motivo)
-  const m = banco.modelosFvs.find((x) => x.id === dados.modelo_id)
-  if (!m) return falha('Modelo de FVS não encontrado.')
-  const v = {
-    id: novoId('vf'), obra_id: obraAtualId, modelo_id: m.id, modelo_codigo: m.codigo, modelo_nome: m.nome, modelo_versao: m.versao,
-    ambiente: dados.ambiente.trim(), data: dados.data, inspetor_id: autorId ?? null, situacao: VISTORIA_EM_ANDAMENTO, data_conclusao: null,
-    grupos: structuredClone(m.grupos), respostas: {},
-  }
-  banco.vistoriasFvs.push(v)
-  return ok(montarVistoria(v))
+  const { data, error } = await supabase.from('fvs_vistorias')
+    .insert({ obra_id: obraAtualBanco, modelo_id: dados.modelo_id, ambiente: dados.ambiente.trim(), data: dados.data })
+    .select('id').single()
+  if (error) return falha(mensagemDoBanco(error, { naoExiste: 'Modelo de FVS não encontrado.' }))
+  return umaVistoria(data.id)
 }
-
-const vistoriaDaObra = (id) => daObra(banco.vistoriasFvs).find((x) => x.id === id)
-const ncsDaVistoria = (id) => daObra(banco.naoConformidades).filter((n) => n.vistoria_id === id)
 
 // OK ou N.A. NC entra só por registrarNaoConformidade (com a descrição).
-export function responderItemFvs(vistoriaId, itemId, resposta) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const v = vistoriaDaObra(vistoriaId)
-  const motivo = motivoParaNaoResponder(v, itemId, resposta, ncsDaVistoria(vistoriaId))
+export async function responderItemFvs(vistoriaId, itemId, resposta) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const [v, ncs] = await Promise.all([umaVistoria(vistoriaId), lerNCs({ vistoriaId })])
+  if (v.erro && v.erro !== 'Vistoria não encontrada nesta obra.') return v
+  if (ncs.erro) return ncs
+  const motivo = motivoParaNaoResponder(v.data, itemId, resposta, ncs.data)
   if (motivo) return falha(motivo)
-  v.respostas = { ...v.respostas, [itemId]: resposta }
-  return ok(montarVistoria(v))
+  const { error } = await supabase.rpc('responder_item_fvs', { p_vistoria: vistoriaId, p_item: itemId, p_resposta: resposta })
+  if (error) return falha(mensagemDoBanco(error))
+  return umaVistoria(vistoriaId)
 }
 
-// Marca o item como NC e abre a não conformidade, juntos (no Supabase, uma função só).
-export function registrarNaoConformidade(vistoriaId, itemId, dados, autorId) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const v = vistoriaDaObra(vistoriaId)
-  if (!v) return falha('Vistoria não encontrada nesta obra.')
-  if (v.situacao === VISTORIA_CONCLUIDA) return falha('Vistoria concluída: não muda mais.')
-  const item = numerarItens(v.grupos).find((i) => i.id === itemId)
-  if (!item) return falha('Item não pertence a esta vistoria.')
-  if (ncsDaVistoria(vistoriaId).some((n) => n.item_id === itemId)) return falha('Este item já tem uma não conformidade.')
+// Marca o item como NC e abre a não conformidade, juntos (uma função só no banco).
+export async function registrarNaoConformidade(vistoriaId, itemId, dados) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const [v, ncs] = await Promise.all([umaVistoria(vistoriaId), lerNCs({ vistoriaId })])
+  if (v.erro) return v
+  if (ncs.erro) return ncs
+  if (v.data.situacao === VISTORIA_CONCLUIDA) return falha('Vistoria concluída: não muda mais.')
+  if (!numerarItens(v.data.grupos).some((i) => i.id === itemId)) return falha('Item não pertence a esta vistoria.')
+  if (ncs.data.some((n) => n.item_id === itemId)) return falha('Este item já tem uma não conformidade.')
   const motivo = motivoParaNaoAbrirNC(dados)
   if (motivo) return falha(motivo)
-  const agora = momentoLocal(new Date())
-  const nc = {
-    id: novoId('nc'), obra_id: obraAtualId, codigo: proximoCodigoDeNC(daObra(banco.naoConformidades)),
-    vistoria_id: v.id, item_id: itemId, titulo: item.titulo, descricao: dados.descricao.trim(),
-    solucao: dados.solucao?.trim() || null, severidade: dados.severidade, responsavel: dados.responsavel.trim(),
-    fotos: dados.fotos ?? [], situacao: NC_ABERTA, data_abertura: agora.slice(0, 10), data_fechamento: null,
-    timeline: [{ situacao: NC_ABERTA, texto: `Aberta na vistoria ${v.modelo_codigo}`, por: nomeDe(autorId), quando: agora }],
+  const fotos = await guardarFotosDaQualidade(dados.fotos ?? [])
+  if (fotos.erro) return falha(fotos.erro)
+  const { data: ncId, error } = await supabase.rpc('registrar_nc_fvs', {
+    p_vistoria: vistoriaId, p_item: itemId, p_descricao: dados.descricao, p_solucao: dados.solucao ?? '',
+    p_severidade: dados.severidade, p_responsavel: dados.responsavel, p_fotos: fotos.caminhos,
+  })
+  if (error) {
+    await apagarFotosDaQualidade(fotos.caminhos)
+    return falha(mensagemDoBanco(error))
   }
-  banco.naoConformidades.push(nc)
-  v.respostas = { ...v.respostas, [itemId]: 'NC' }
-  return ok({ vistoria: montarVistoria(v), nc: montarNC(nc) })
+  const [vistoria, nc] = await Promise.all([umaVistoria(vistoriaId), lerNCs({ id: ncId })])
+  if (vistoria.erro) return vistoria
+  if (nc.erro) return nc
+  return ok({ vistoria: vistoria.data, nc: nc.data[0] })
 }
 
-export function finalizarVistoriaFvs(id) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const v = vistoriaDaObra(id)
-  const motivo = motivoParaNaoFinalizar(v)
+export async function finalizarVistoriaFvs(id) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const v = await umaVistoria(id)
+  if (v.erro) return v
+  const motivo = motivoParaNaoFinalizar(v.data)
   if (motivo) return falha(motivo)
-  Object.assign(v, { situacao: VISTORIA_CONCLUIDA, data_conclusao: hojeIso() })
-  return ok(montarVistoria(v))
+  const { data, error } = await supabase.from('fvs_vistorias').update({ situacao: VISTORIA_CONCLUIDA }).eq('id', id).select('id')
+  if (error) return falha(mensagemDoBanco(error))
+  if (!data.length) return falha('Vistoria não encontrada nesta obra.')
+  return umaVistoria(id)
 }
 
-function montarNC(n) {
-  const v = banco.vistoriasFvs.find((x) => x.id === n.vistoria_id)
-  return { ...n, ambiente: v?.ambiente ?? null, modelo_codigo: v?.modelo_codigo ?? null, modelo_nome: v?.modelo_nome ?? null }
-}
-
-export function listarNaoConformidades() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.naoConformidades).map(montarNC))
+export async function listarNaoConformidades() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  return lerNCs()
 }
 
 // Aberta → Encaminhada → Corrigida → Fechada (ou Reprovar: volta para Encaminhada).
-export function moverNaoConformidade(id, para, dados = {}, autorId) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const n = daObra(banco.naoConformidades).find((x) => x.id === id)
+// Quem e quando, na linha do tempo, vêm do banco.
+export async function moverNaoConformidade(id, para, dados = {}) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lida = await lerNCs({ id })
+  if (lida.erro) return lida
+  const n = lida.data[0]
   const motivo = motivoParaNaoMoverNC(n, para, dados)
   if (motivo) return falha(motivo)
-  const agora = momentoLocal(new Date())
-  n.timeline = [...n.timeline, { situacao: para, texto: textoDaTimeline(n, para, dados), por: nomeDe(autorId), quando: agora }]
-  n.situacao = para
-  n.data_fechamento = para === NC_FECHADA ? agora.slice(0, 10) : null
-  return ok(montarNC(n))
+  const { error } = await supabase.rpc('mover_nc', { p_nc: id, p_para: para, p_texto: textoDaTimeline(n, para, dados) })
+  if (error) return falha(mensagemDoBanco(error))
+  const nova = await lerNCs({ id })
+  if (nova.erro) return nova
+  return ok(nova.data[0])
 }
 
-// ── Qualidade: Gemba Walk (Fase 5) ────────────────────────────
-// Observações de desperdício, com obra_id. Gestor e engenheiro de campo.
-const montarObservacao = (o) => ({ ...o, observado_por: nomeDe(o.autor_id) })
-
-export function listarObservacoesGemba() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.observacoesGemba).map(montarObservacao))
+// ── Gemba Walk ──
+async function lerObservacoes(id) {
+  const [lidas, nomes] = await Promise.all([
+    todasAsLinhas(() => {
+      const consulta = supabase.from('gemba_observacoes').select(CAMPOS_GEMBA).eq('obra_id', obraAtualBanco)
+      return (id ? consulta.eq('id', id) : consulta).order('data', { ascending: false }).order('id')
+    }),
+    nomesDaQualidade(),
+  ])
+  if (lidas.error || nomes.error) return falha(ERRO_QUALIDADE)
+  const montadas = lidas.data.map(({ created_by: autor, ...o }) => ({ ...o, observado_por: nomes.data(autor) }))
+  return ok(await comFotosDaQualidade(montadas, ['foto_url']))
 }
 
-export function criarObservacaoGemba(dados, autorId) {
-  if (!obraAtualId) return falha(SEM_OBRA)
+async function umaObservacao(id) {
+  const lida = await lerObservacoes(id)
+  if (lida.erro) return lida
+  return lida.data[0] ? ok(lida.data[0]) : falha('Observação não encontrada nesta obra.')
+}
+
+export async function listarObservacoesGemba() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  return lerObservacoes()
+}
+
+export async function criarObservacaoGemba(dados) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = motivoParaNaoSalvarObservacao(dados)
   if (motivo) return falha(motivo)
-  const o = {
-    id: novoId('gw'), obra_id: obraAtualId, data: dados.data, local: dados.local.trim(), descricao: dados.descricao.trim(),
+  const foto = dados.foto_url ? await guardarFotoDaQualidade(dados.foto_url) : { caminho: null }
+  if (foto.erro) return falha(foto.erro)
+  const { data, error } = await supabase.from('gemba_observacoes').insert({
+    obra_id: obraAtualBanco, data: dados.data, local: dados.local.trim(), descricao: dados.descricao.trim(),
     causa_raiz: dados.causa_raiz?.trim() || null, acao: dados.acao?.trim() || null,
     desperdicios: [...new Set(dados.desperdicios)], responsavel: dados.responsavel.trim(), prazo: dados.prazo || null,
-    situacao: GEMBA_PENDENTE, autor_id: autorId ?? null, foto_url: dados.foto_url || null, data_resolucao: null,
+    foto_url: foto.caminho,
+  }).select('id').single()
+  if (error) {
+    await apagarFotosDaQualidade([foto.caminho])
+    return falha(mensagemDoBanco(error))
   }
-  banco.observacoesGemba.push(o)
-  return ok(montarObservacao(o))
+  return umaObservacao(data.id)
 }
 
-// Vai e volta entre as colunas. Resolvido guarda a data; sair de Resolvido apaga.
-export function moverObservacaoGemba(id, para) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const o = daObra(banco.observacoesGemba).find((x) => x.id === id)
-  const motivo = motivoParaNaoMoverObservacao(o, para)
+// Vai e volta entre as colunas. Resolvido ganha a data (o banco põe); sair de Resolvido apaga.
+export async function moverObservacaoGemba(id, para) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lida = await umaObservacao(id)
+  if (lida.erro && lida.erro !== 'Observação não encontrada nesta obra.') return lida
+  const motivo = motivoParaNaoMoverObservacao(lida.data, para)
   if (motivo) return falha(motivo)
-  o.situacao = para
-  o.data_resolucao = para === GEMBA_RESOLVIDO ? hojeIso() : null
-  return ok(montarObservacao(o))
+  const { data, error } = await supabase.from('gemba_observacoes').update({ situacao: para }).eq('id', id).select('id')
+  if (error) return falha(mensagemDoBanco(error))
+  if (!data.length) return falha('Observação não encontrada nesta obra.')
+  return umaObservacao(id)
 }
 
-// Só o gestor (a tela esconde o botão; no Supabase, a RLS recusa).
-export function excluirObservacaoGemba(id) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const i = banco.observacoesGemba.findIndex((x) => x.id === id && x.obra_id === obraAtualId)
-  if (i < 0) return falha('Observação não encontrada nesta obra.')
-  banco.observacoesGemba.splice(i, 1)
+export async function excluirObservacaoGemba(id) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('gemba_observacoes').delete().eq('id', id).eq('obra_id', obraAtualBanco)
+    .select('foto_url')
+  if (error) return falha(mensagemDoBanco(error))
+  if (!data.length) return falha('Só o Admin mestre e o Gerente apagam observações.')
+  await apagarFotosDaQualidade([data[0].foto_url])
   return ok(true)
 }
 

@@ -47,7 +47,7 @@ function GembaDaObra({ inicial, avisar, perfil }) {
 
   // Devolve o erro (a folha continua aberta, com o que foi digitado) ou null.
   async function criar(dados) {
-    const { data: salva, erro } = await criarObservacaoGemba(dados, perfil.id)
+    const { data: salva, erro } = await criarObservacaoGemba(dados)
     if (erro) return `Observação não salva: ${erro}`
     setObservacoes((os) => [...os, salva])
     fechar()

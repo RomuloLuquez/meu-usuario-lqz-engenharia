@@ -24,12 +24,6 @@ export function numerarItens(grupos) {
 
 export const totalDeItens = (grupos) => numerarItens(grupos).length
 
-// FVS-01, FVS-02... o maior que existe + 1.
-export function proximoCodigoDeModelo(modelos) {
-  const maior = modelos.reduce((m, x) => Math.max(m, Number(String(x.codigo).replace(/\D/g, '')) || 0), 0)
-  return `FVS-${String(maior + 1).padStart(2, '0')}`
-}
-
 export function errosDoModelo({ nome, categoria, grupos } = {}) {
   const erros = {}
   if (!nome?.trim()) erros.nome = 'Dê um nome ao modelo (ex.: Revestimento Cerâmico).'
@@ -116,12 +110,6 @@ export function motivoParaNaoFinalizar(v) {
 }
 
 // ── Não conformidades ───────────────────────────────────────
-
-// NC-001, NC-002... por obra.
-export function proximoCodigoDeNC(ncs) {
-  const maior = ncs.reduce((m, x) => Math.max(m, Number(String(x.codigo).replace(/\D/g, '')) || 0), 0)
-  return `NC-${String(maior + 1).padStart(3, '0')}`
-}
 
 export function errosDaNC({ descricao, severidade, responsavel } = {}) {
   const erros = {}

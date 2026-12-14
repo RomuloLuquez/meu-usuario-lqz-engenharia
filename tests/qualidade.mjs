@@ -1,8 +1,8 @@
 // Regras do módulo Qualidade (src/lib/qualidade.js). Node puro.
 import {
   pendenciaVencida, contarPendencias, pendentesPorResponsavel, filtrarPendencias, ordenarPendencias,
-  proximoNumero, errosDaPendencia, motivoParaNaoMoverPendencia, proximaSituacaoDaPendencia,
-  carimbo, anexarObservacao, notasDasObservacoes, responsaveisDasPendencias,
+  errosDaPendencia, motivoParaNaoMoverPendencia, proximaSituacaoDaPendencia,
+  carimbo, anexarObservacao, notasDasObservacoes, responsaveisDasPendencias, caminhoDaFotoDaQualidade, ehCaminhoDeFoto,
 } from '../src/lib/qualidade.js'
 
 let ok = 0
@@ -53,8 +53,6 @@ conferir('filtros somam', nums(filtrarPendencias(lista, { situacao: 'Pendente', 
 conferir('ordem da grade', nums(ordenarPendencias(lista, HOJE)), [1, 2, 3, 5, 4])
 
 // Numeração
-conferir('próximo número numa obra vazia', proximoNumero([]), 1)
-conferir('próximo número não reaproveita buraco', proximoNumero([{ numero: 1 }, { numero: 4 }]), 5)
 
 // Validação
 const bom = { descricao: 'Fissura', local: 'Fachada', responsavel: 'Josué', prazo: '2026-12-15', data_vistoria: HOJE }
@@ -80,6 +78,15 @@ conferir('nota nova entra em cima', anexarObservacao('[08/12/2026 18:00] Vistori
 conferir('nota vazia não muda nada', anexarObservacao('[08/12/2026 18:00] A', '   ', quando), '[08/12/2026 18:00] A')
 conferir('separa as notas', notasDasObservacoes('[09/12/2026 07:05] B\n[08/12/2026 18:00] A'),
   [{ quando: '09/12/2026 07:05', texto: 'B' }, { quando: '08/12/2026 18:00', texto: 'A' }])
+
+// Fotos da Qualidade: o que é arquivo do bucket e o que é prévia ou exemplo.
+const OBRA = '75b8a980-20e0-a1e6-468d-cc3d02782f85'
+conferir('caminho na pasta da obra', caminhoDaFotoDaQualidade(OBRA, 'abc'), `${OBRA}/abc.jpg`)
+conferir('caminho do bucket é foto guardada', ehCaminhoDeFoto(`${OBRA}/abc.jpg`), true)
+conferir('foto de exemplo (data:) não é', ehCaminhoDeFoto('data:image/svg+xml;utf8,<svg/>'), false)
+conferir('prévia local (blob:) não é', ehCaminhoDeFoto('blob:http://localhost:5173/x'), false)
+conferir('pasta que sobe de nível não é', ehCaminhoDeFoto(`${OBRA}/../x.jpg`), false)
+conferir('vazio não é', ehCaminhoDeFoto(null), false)
 
 console.log(`${ok}/${tot} — qualidade`)
 process.exit(ok === tot ? 0 : 1)

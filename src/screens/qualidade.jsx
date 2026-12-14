@@ -53,7 +53,7 @@ function Modulo({ inicial, avisar, perfil }) {
 
   // Devolve o erro (a folha continua aberta, com o que foi digitado) ou null.
   async function criar(dados) {
-    const { data: salva, erro } = await criarPendencia(dados, perfil.id)
+    const { data: salva, erro } = await criarPendencia(dados)
     if (erro) return `Pendência não salva: ${erro}`
     setPendencias((ps) => [...ps, salva])
     fechar()
