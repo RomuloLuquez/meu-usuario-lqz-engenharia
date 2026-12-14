@@ -12,7 +12,6 @@
 // As datas são contadas a partir de hoje, para o exemplo não "envelhecer".
 // ============================================================
 import { hojeIso, somarDias, dataBR } from './formato.js'
-import { SITUACOES_PEDIDO } from './situacoes.js'
 
 // Vire para false na Etapa 7 (ler do Supabase).
 export const USAR_MOCK = true
@@ -63,86 +62,6 @@ export const mockFornecedores = [
   { id: 'f-pintura', nome: 'Pinturas Tom Certo', documento: '88.999.000/0001-07', telefone: '(00) 3333-0707', email: null },
   { id: 'f-hidraulica', nome: 'Hidráulica Gota', documento: '33.444.555/0001-08', telefone: null, email: null },
   { id: 'f-marmoraria', nome: 'Marmoraria Pedra Lisa', documento: '99.000.111/0001-09', telefone: null, email: null },
-]
-
-// ── Materiais (Fase 4) ─────────────────────────────────────────
-// Catálogo: cadastro compartilhado entre as obras (como fornecedores), sem obra_id.
-export const mockMateriais = [
-  { id: 'mat-cimento', nome: 'Cimento CP II 50 kg', unidade: 'saco', categoria: 'Grosso' },
-  { id: 'mat-areia', nome: 'Areia média', unidade: 'm³', categoria: 'Grosso' },
-  { id: 'mat-brita', nome: 'Brita 1', unidade: 'm³', categoria: 'Grosso' },
-  { id: 'mat-bloco', nome: 'Bloco cerâmico 9×19×19', unidade: 'milheiro', categoria: 'Grosso' },
-  { id: 'mat-argamassa', nome: 'Argamassa AC-III 20 kg', unidade: 'saco', categoria: 'Grosso' },
-  { id: 'mat-gesso', nome: 'Placa de gesso acartonado', unidade: 'placa', categoria: 'Acabamento' },
-  { id: 'mat-porcelanato', nome: 'Porcelanato 60×60', unidade: 'm²', categoria: 'Acabamento' },
-  { id: 'mat-rejunte', nome: 'Rejunte flexível', unidade: 'kg', categoria: 'Acabamento' },
-  { id: 'mat-tinta', nome: 'Tinta acrílica fosca 18 L', unidade: 'lata', categoria: 'Acabamento' },
-  { id: 'mat-massa', nome: 'Massa corrida 25 kg', unidade: 'balde', categoria: 'Acabamento' },
-  { id: 'mat-cabo', nome: 'Cabo flexível 2,5 mm (100 m)', unidade: 'rolo', categoria: 'Instalações' },
-  { id: 'mat-tubo', nome: 'Tubo PVC soldável 25 mm', unidade: 'barra', categoria: 'Instalações' },
-]
-
-// Pedidos: Apartamento com 9, espalhados pelas 5 colunas (1 atrasado, 2 críticos,
-// 1 recebido com problema); Escola com 3.
-const semRecebimento = { qtd_recebida: null, qtd_bate_nf: null, estado_ok: null, avarias: null, observacao_recebimento: null }
-const recebidoOk = (qtd_recebida, observacao_recebimento = null) => (
-  { qtd_recebida, qtd_bate_nf: true, estado_ok: true, avarias: null, observacao_recebimento })
-export const mockPedidos = [
-  { id: 'pd1', obra_id: 'o-apto302', material_id: 'mat-porcelanato', quantidade: 42, frente: 'Banheiro social', prioridade: 'Crítico', situacao: 'Solicitar', fornecedor_id: null, previsao_entrega: null, ...semRecebimento },
-  { id: 'pd2', obra_id: 'o-apto302', material_id: 'mat-rejunte', quantidade: 8, frente: 'Banheiro social', prioridade: 'Normal', situacao: 'Solicitar', fornecedor_id: null, previsao_entrega: null, ...semRecebimento },
-  { id: 'pd3', obra_id: 'o-apto302', material_id: 'mat-argamassa', quantidade: 20, frente: 'Banheiro social', prioridade: 'Normal', situacao: 'Em cotação', fornecedor_id: null, previsao_entrega: null, ...semRecebimento },
-  { id: 'pd4', obra_id: 'o-apto302', material_id: 'mat-tinta', quantidade: 6, frente: 'Sala e quartos', prioridade: 'Normal', situacao: 'Em cotação', fornecedor_id: null, previsao_entrega: null, ...semRecebimento },
-  { id: 'pd5', obra_id: 'o-apto302', material_id: 'mat-cabo', quantidade: 3, frente: 'Cozinha', prioridade: 'Crítico', situacao: 'Comprado', fornecedor_id: 'f-eletrica', previsao_entrega: dia(-2), ...semRecebimento },
-  { id: 'pd6', obra_id: 'o-apto302', material_id: 'mat-massa', quantidade: 10, frente: 'Sala e quartos', prioridade: 'Normal', situacao: 'Comprado', fornecedor_id: 'f-tintas', previsao_entrega: dia(1), ...semRecebimento },
-  { id: 'pd7', obra_id: 'o-apto302', material_id: 'mat-gesso', quantidade: 30, frente: 'Teto da sala', prioridade: 'Normal', situacao: 'No almoxarifado', fornecedor_id: 'f-gesso', previsao_entrega: dia(-8), ...recebidoOk(30, 'Guardadas no quarto dos fundos') },
-  { id: 'pd8', obra_id: 'o-apto302', material_id: 'mat-tubo', quantidade: 12, frente: 'Banheiro social', prioridade: 'Normal', situacao: 'No almoxarifado', fornecedor_id: 'f-pedra', previsao_entrega: dia(-3), qtd_recebida: 10, qtd_bate_nf: false, estado_ok: true, avarias: 'Vieram 10 barras; a nota diz 12', observacao_recebimento: 'Fornecedor promete as 2 barras na próxima entrega' },
-  { id: 'pd9', obra_id: 'o-apto302', material_id: 'mat-cimento', quantidade: 15, frente: 'Área de serviço', prioridade: 'Normal', situacao: 'Entregue na frente', fornecedor_id: 'f-pedra', previsao_entrega: dia(-16), ...recebidoOk(15) },
-  { id: 'pd10', obra_id: 'o-emlr', material_id: 'mat-bloco', quantidade: 2, frente: 'Muro do pátio', prioridade: 'Crítico', situacao: 'Comprado', fornecedor_id: 'f-pedra', previsao_entrega: dia(3), ...semRecebimento },
-  { id: 'pd11', obra_id: 'o-emlr', material_id: 'mat-tinta', quantidade: 40, frente: 'Salas 1 a 4', prioridade: 'Normal', situacao: 'Em cotação', fornecedor_id: null, previsao_entrega: null, ...semRecebimento },
-  { id: 'pd12', obra_id: 'o-emlr', material_id: 'mat-areia', quantidade: 6, frente: 'Muro do pátio', prioridade: 'Normal', situacao: 'No almoxarifado', fornecedor_id: 'f-pedra', previsao_entrega: dia(-4), ...recebidoOk(6) },
-]
-
-// Cada mudança de coluna: { situacao, data }. Daqui saem os dias na coluna e o prazo.
-const passos = (pedidoId, obraId, ...diasAtras) => diasAtras.map((n, i) => (
-  { id: `${pedidoId}-h${i + 1}`, obra_id: obraId, pedido_id: pedidoId, situacao: SITUACOES_PEDIDO[i], data: dia(n) }))
-export const mockPedidoHistorico = [
-  ...passos('pd1', 'o-apto302', -1),
-  ...passos('pd2', 'o-apto302', 0),
-  ...passos('pd3', 'o-apto302', -4, -2),
-  ...passos('pd4', 'o-apto302', -3, -3),
-  ...passos('pd5', 'o-apto302', -9, -7, -5),
-  ...passos('pd6', 'o-apto302', -6, -4, -1),
-  ...passos('pd7', 'o-apto302', -15, -13, -11, -8),
-  ...passos('pd8', 'o-apto302', -10, -9, -7, -3),
-  ...passos('pd9', 'o-apto302', -20, -19, -18, -16, -14),
-  ...passos('pd10', 'o-emlr', -6, -5, -2),
-  ...passos('pd11', 'o-emlr', -5, -2),
-  ...passos('pd12', 'o-emlr', -9, -8, -6, -4),
-]
-
-// ── Estoque (Fase 4) ───────────────────────────────────────────
-// Um insumo por material em cada obra, com o saldo mínimo. O saldo não é
-// guardado: sai dos movimentos (entradas menos saídas).
-// Apartamento: gesso ok (18, mín. 10); tubo CRÍTICO (6, mín. 8); cimento
-// CRÍTICO (0, mín. 10). Escola: areia ok (3,5, mín. 2).
-export const mockInsumos = [
-  { id: 'in1', obra_id: 'o-apto302', material_id: 'mat-gesso', saldo_minimo: 10 },
-  { id: 'in2', obra_id: 'o-apto302', material_id: 'mat-tubo', saldo_minimo: 8 },
-  { id: 'in3', obra_id: 'o-apto302', material_id: 'mat-cimento', saldo_minimo: 10 },
-  { id: 'in4', obra_id: 'o-emlr', material_id: 'mat-areia', saldo_minimo: 2 },
-]
-
-const mov = (id, obra_id, insumo_id, tipo, quantidade, n, frente, origem, pedido_id = null, observacao = null) => (
-  { id, obra_id, insumo_id, tipo, quantidade, data: dia(n), frente, origem, pedido_id, observacao })
-export const mockMovimentos = [
-  mov('mv1', 'o-apto302', 'in3', 'Entrada', 15, -16, 'Área de serviço', 'Pedido', 'pd9'),
-  mov('mv2', 'o-apto302', 'in3', 'Saída', 15, -14, 'Área de serviço', 'Pedido', 'pd9'),
-  mov('mv3', 'o-apto302', 'in1', 'Entrada', 30, -8, 'Teto da sala', 'Pedido', 'pd7', 'Guardadas no quarto dos fundos'),
-  mov('mv4', 'o-apto302', 'in1', 'Saída', 12, -5, 'Teto da sala', 'Manual'),
-  mov('mv5', 'o-apto302', 'in2', 'Entrada', 10, -3, 'Banheiro social', 'Pedido', 'pd8', 'Fornecedor promete as 2 barras na próxima entrega'),
-  mov('mv6', 'o-apto302', 'in2', 'Saída', 4, -1, 'Banheiro social', 'Manual', null, 'Ramal da pia'),
-  mov('mv7', 'o-emlr', 'in4', 'Entrada', 6, -4, 'Muro do pátio', 'Pedido', 'pd12'),
-  mov('mv8', 'o-emlr', 'in4', 'Saída', 2.5, -2, 'Muro do pátio', 'Manual'),
 ]
 
 // ── Contratos de empreiteiros e suas medições ────────────────────

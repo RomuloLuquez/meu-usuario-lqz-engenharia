@@ -3,6 +3,7 @@
 // As quatro abas leem a MESMA lista de atividades (a EAP da obra).
 import { paraData, somarDias, diasEntre, segundaDaSemana } from './formato.js'
 import { TIPOS_RESTRICAO } from './situacoes.js'
+import { mensagemDoBanco } from './erros.js'
 
 // ── Dias úteis ────────────────────────────────────────────────
 // Calendário padrão: segunda a sexta, sem os feriados nacionais.
@@ -368,14 +369,5 @@ export function motivoParaNaoPendurar(lista, atual, paiId) {
   return null
 }
 
-// Erro do banco ao gravar no Planejamento → frase para a tela.
-// As travas do banco (gatilhos) já falam português; as regras CHECK e a RLS não.
-export function mensagemDoPlanejamento(erro) {
-  if (!erro) return null
-  const texto = erro.message ?? ''
-  if (erro.code === '42501' && /permission denied|row-level security/i.test(texto)) return 'Você não tem permissão para fazer isso nesta obra.'
-  if (erro.code === '23514' && /check constraint/i.test(texto)) return 'Algum campo está com valor inválido. Confira e tente de novo.'
-  if (['23514', '42501'].includes(erro.code)) return texto
-  if (/fetch|network/i.test(texto)) return 'Sem conexão com o servidor. Nada foi gravado; confira a internet e tente de novo.'
-  return 'Não foi possível gravar. Nada foi gravado; tente de novo.'
-}
+// Erro do banco ao gravar no Planejamento → frase para a tela (regra comum em erros.js).
+export const mensagemDoPlanejamento = (erro) => mensagemDoBanco(erro)

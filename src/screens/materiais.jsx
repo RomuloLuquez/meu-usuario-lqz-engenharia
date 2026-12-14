@@ -3,7 +3,7 @@
 // A tela muda na hora (otimista) e desfaz se a camada de dados recusar.
 import { useEffect, useRef, useState } from 'react'
 import {
-  listarPedidos, criarPedido, moverPedido, listarCatalogoDeMateriais, listarFornecedores,
+  listarPedidos, criarPedido, moverPedido, listarCatalogoDeMateriais, listarFornecedoresDoPedido,
   listarInsumos, listarMovimentos, darBaixa,
 } from '../lib/dados'
 import {
@@ -24,7 +24,7 @@ let provisorios = 0 // id do cartão que aparece antes da camada de dados respon
 
 export function Materiais({ avisar }) {
   const { data, erro, carregando, recarregar } = useCarga(() => juntar({
-    pedidos: listarPedidos(), catalogo: listarCatalogoDeMateriais(), fornecedores: listarFornecedores(),
+    pedidos: listarPedidos(), catalogo: listarCatalogoDeMateriais(), fornecedores: listarFornecedoresDoPedido(),
     insumos: listarInsumos(),
   }))
   if (carregando) return <><Cabecalho titulo="Materiais" /><Carregando /></>

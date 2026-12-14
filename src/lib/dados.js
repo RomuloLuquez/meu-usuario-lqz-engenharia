@@ -24,8 +24,9 @@ import { hojeIso, paraIso, arredondar, centavos, momentoLocal } from './formato.
 import { pagamentoPendente, notaPendente, montarPagamento, montarNota, mensagemDoDinheiro } from './conciliacao.js'
 import { alertaDeDevolucao, ponteDasObras } from './obras.js'
 import { motivoParaNaoSalvarDiario, mensagemDoDiario, caminhoDaFoto, mensagemDaFoto } from './diario.js'
-import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade, quantidadeNoAlmoxarifado } from './materiais.js'
-import { saldoDosMovimentos, insumoCritico, saidaNaEntrega, motivoParaNaoBaixar } from './estoque.js'
+import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade } from './materiais.js'
+import { mensagemDoBanco } from './erros.js'
+import { saldoDosMovimentos, insumoCritico, motivoParaNaoBaixar } from './estoque.js'
 import {
   motivoParaNaoSalvarAtividade, motivoParaNaoPendurar, mensagemDoPlanejamento, proximaOrdem, montarArvore, lerPercentual, ERRO_PERCENTUAL,
   errosDoCalendario, arrumarFeriados, DIAS_DE_TRABALHO_PADRAO,
@@ -54,8 +55,6 @@ const [GEMBA_PENDENTE, , GEMBA_RESOLVIDO] = SITUACOES_GEMBA
 const banco = structuredClone({
   profiles: mock.mockProfiles, obras: mock.mockObras,
   membros: mock.mockMembros, fornecedores: mock.mockFornecedores,
-  materiais: mock.mockMateriais, pedidos: mock.mockPedidos, pedidoHistorico: mock.mockPedidoHistorico,
-  insumos: mock.mockInsumos, movimentos: mock.mockMovimentos,
   contratosEmpreiteiro: mock.mockContratosEmpreiteiro, itensContratoEmpreiteiro: mock.mockItensContratoEmpreiteiro,
   boletinsEmpreiteiro: mock.mockBoletinsEmpreiteiro, linhasBoletimEmpreiteiro: mock.mockLinhasBoletimEmpreiteiro,
   pendencias: mock.mockPendencias,
@@ -869,128 +868,152 @@ export function criarBoletimEmpreiteiro(id, entrada) {
   return ok(montarFicha(c))
 }
 
-// ── Materiais: pedidos (só o gestor) ──────────────────────────
-function montarPedido(p) {
-  const m = banco.materiais.find((x) => x.id === p.material_id)
+// ── Materiais: pedidos (do banco desde a Fase 4) ──────────────
+// A RLS decide: quem vê a obra e tem o módulo Materiais. Mover o pedido grava a situação, o
+// histórico e o movimento de estoque juntos (gatilho no banco, uma transação só):
+//   - chegou "No almoxarifado": ENTRADA do que chegou de fato;
+//   - foi "Entregue na frente": SAÍDA do que sobrou do lote (saidaNaEntrega, também no banco).
+const ERRO_MATERIAIS = 'Não foi possível carregar os materiais. Confira a internet e tente de novo.'
+const CAMPOS_PEDIDO = 'id, obra_id, material_id, quantidade, frente, prioridade, situacao, fornecedor_id, previsao_entrega, ' +
+  'qtd_recebida, qtd_bate_nf, estado_ok, avarias, observacao_recebimento, ' +
+  'material:materiais(nome, unidade, categoria), historico:pedido_historico(situacao, data, created_at)'
+const numeroOuNada = (v) => (v === null || v === undefined ? null : Number(v))
+
+function montarPedido({ material, historico, ...p }, nomeDoFornecedor) {
   return {
-    ...p,
-    material_nome: m?.nome ?? 'Material removido', unidade: m?.unidade ?? '', categoria: m?.categoria ?? null,
-    fornecedor_nome: p.fornecedor_id ? nomeFornecedor(p.fornecedor_id) : null,
-    historico: banco.pedidoHistorico.filter((h) => h.pedido_id === p.id)
-      .map(({ situacao, data }) => ({ situacao, data })).sort((a, b) => a.data.localeCompare(b.data)),
+    ...p, quantidade: Number(p.quantidade), qtd_recebida: numeroOuNada(p.qtd_recebida),
+    material_nome: material?.nome ?? 'Material removido', unidade: material?.unidade ?? '', categoria: material?.categoria ?? null,
+    fornecedor_nome: p.fornecedor_id ? nomeDoFornecedor(p.fornecedor_id) : null,
+    historico: [...(historico ?? [])]
+      .sort((a, b) => a.data.localeCompare(b.data) || a.created_at.localeCompare(b.created_at))
+      .map(({ situacao, data }) => ({ situacao, data })),
   }
 }
 
-export function listarPedidos() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.pedidos).map(montarPedido))
+export async function listarPedidos() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const [pedidos, nomes] = await Promise.all([
+    todasAsLinhas(() => supabase.from('pedidos').select(CAMPOS_PEDIDO).eq('obra_id', obraAtualBanco).order('id')),
+    nomesDosFornecedores(),
+  ])
+  if (pedidos.error || nomes.error) return { data: null, erro: ERRO_MATERIAIS }
+  return ok(pedidos.data.map((p) => montarPedido(p, nomes.data)))
 }
 
-export function criarPedido(dados) {
-  if (!obraAtualId) return falha(SEM_OBRA)
+async function devolverPedido(gravado, naoExiste) {
+  if (gravado.error) return { data: null, erro: mensagemDoBanco(gravado.error, { naoExiste }) }
+  if (!gravado.data) return falha('Pedido não encontrado nesta obra.')
+  const nomes = await nomesDosFornecedores()
+  if (nomes.error) return { data: null, erro: ERRO_MATERIAIS }
+  return ok(montarPedido(gravado.data, nomes.data))
+}
+
+export async function criarPedido(dados) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = motivoParaNaoCriar(dados)
   if (motivo) return falha(motivo)
-  if (!banco.materiais.some((m) => m.id === dados.material_id)) return falha('Material não está no catálogo.')
-  const pedido = {
-    id: novoId('pd'), obra_id: obraAtualId, material_id: dados.material_id,
-    quantidade: lerQuantidade(dados.quantidade), frente: dados.frente.trim(),
-    prioridade: dados.prioridade === 'Crítico' ? 'Crítico' : 'Normal', situacao: 'Solicitar',
-    fornecedor_id: null, previsao_entrega: null,
-    qtd_recebida: null, qtd_bate_nf: null, estado_ok: null, avarias: null, observacao_recebimento: null,
-  }
-  banco.pedidos.push(pedido)
-  banco.pedidoHistorico.push({ id: novoId('ph'), obra_id: obraAtualId, pedido_id: pedido.id, situacao: 'Solicitar', data: hojeIso() })
-  return ok(montarPedido(pedido))
+  const gravado = await supabase.from('pedidos').insert({
+    obra_id: obraAtualBanco, material_id: dados.material_id, quantidade: lerQuantidade(dados.quantidade),
+    frente: dados.frente.trim(), prioridade: dados.prioridade === 'Crítico' ? 'Crítico' : 'Normal',
+  }).select(CAMPOS_PEDIDO).single()
+  return devolverPedido(gravado, 'Material não está no catálogo.')
 }
 
 // Leva o pedido para a próxima coluna. `dados` traz o que a coluna pede
 // (fornecedor e previsão; conferência do recebimento; frente de aplicação).
-// Mexe no estoque junto (no Supabase, uma função só, numa transação):
-//   - chegou "No almoxarifado": ENTRADA do que chegou de fato;
-//   - foi "Entregue na frente": SAÍDA do que sobrou do lote (saidaNaEntrega).
-export function moverPedido(id, para, dados = {}) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const p = daObra(banco.pedidos).find((x) => x.id === id)
-  const motivo = motivoParaNaoMover(p, para, dados)
+export async function moverPedido(id, para, dados = {}) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lido = await supabase.from('pedidos').select(CAMPOS_PEDIDO).eq('id', id).eq('obra_id', obraAtualBanco).maybeSingle()
+  if (lido.error) return { data: null, erro: ERRO_MATERIAIS }
+  const motivo = motivoParaNaoMover(lido.data, para, dados)
   if (motivo) return falha(motivo)
-  if (para === 'Comprado' && !banco.fornecedores.some((f) => f.id === dados.fornecedor_id)) {
-    return falha('Fornecedor não está no cadastro.')
-  }
-  const hoje = hojeIso()
-  if (para === 'Comprado') Object.assign(p, { fornecedor_id: dados.fornecedor_id, previsao_entrega: dados.previsao_entrega })
+  const campos = { situacao: para }
+  if (para === 'Comprado') Object.assign(campos, { fornecedor_id: dados.fornecedor_id, previsao_entrega: dados.previsao_entrega })
   if (para === 'No almoxarifado') {
-    Object.assign(p, {
+    Object.assign(campos, {
       qtd_recebida: lerQuantidade(dados.qtd_recebida), qtd_bate_nf: dados.qtd_bate_nf, estado_ok: dados.estado_ok,
       avarias: dados.avarias?.trim() || null, observacao_recebimento: dados.observacao?.trim() || null,
     })
-    const insumo = insumoDoMaterial(p.material_id)
-    registrarMovimento(insumo.id, 'Entrada', p.qtd_recebida, hoje, p.frente, 'Pedido', p.id, p.observacao_recebimento)
   }
-  if (para === 'Entregue na frente') {
-    p.frente = dados.frente.trim()
-    const insumo = insumoDoMaterial(p.material_id)
-    const sai = saidaNaEntrega(quantidadeNoAlmoxarifado(p), saldoDoInsumo(insumo.id))
-    if (sai > 0) registrarMovimento(insumo.id, 'Saída', sai, hoje, p.frente, 'Pedido', p.id, null)
-  }
-  p.situacao = para
-  banco.pedidoHistorico.push({ id: novoId('ph'), obra_id: obraAtualId, pedido_id: p.id, situacao: para, data: hoje })
-  return ok(montarPedido(p))
+  if (para === 'Entregue na frente') campos.frente = dados.frente.trim()
+  const gravado = await supabase.from('pedidos').update(campos).eq('id', id).eq('obra_id', obraAtualBanco)
+    .select(CAMPOS_PEDIDO).maybeSingle()
+  return devolverPedido(gravado, 'Fornecedor não está no cadastro.')
 }
 
-// ── Materiais: estoque (só o gestor) ──────────────────────────
-// O saldo não é guardado: entradas menos saídas (src/lib/estoque.js).
-const movimentosDoInsumo = (insumoId) => daObra(banco.movimentos).filter((m) => m.insumo_id === insumoId)
-const saldoDoInsumo = (insumoId) => saldoDosMovimentos(movimentosDoInsumo(insumoId))
+// ── Materiais: estoque (do banco desde a Fase 4) ──────────────
+// O saldo não é guardado: entradas menos saídas (src/lib/estoque.js). O banco confere o mesmo
+// saldo antes de aceitar uma saída, com o insumo travado (duas baixas ao mesmo tempo não furam).
+const CAMPOS_MOVIMENTO = 'id, obra_id, insumo_id, tipo, quantidade, data, frente, origem, pedido_id, observacao, created_at'
+const comoMovimento = (m) => ({ ...m, quantidade: Number(m.quantidade) })
 
-// O insumo do material nesta obra; cria (mínimo 0) se ainda não existe.
-function insumoDoMaterial(materialId) {
-  let insumo = daObra(banco.insumos).find((i) => i.material_id === materialId)
-  if (!insumo) {
-    insumo = { id: novoId('in'), obra_id: obraAtualId, material_id: materialId, saldo_minimo: 0 }
-    banco.insumos.push(insumo)
-  }
-  return insumo
-}
-
-function registrarMovimento(insumoId, tipo, quantidade, data, frente, origem, pedidoId, observacao) {
-  banco.movimentos.push({
-    id: novoId('mv'), obra_id: obraAtualId, insumo_id: insumoId, tipo, quantidade, data, frente, origem,
-    pedido_id: pedidoId, observacao,
-  })
-}
-
-function montarInsumo(i) {
-  const m = banco.materiais.find((x) => x.id === i.material_id)
-  const saldo = saldoDoInsumo(i.id)
+function montarInsumo({ material, ...i }, movimentos) {
+  const saldo = saldoDosMovimentos(movimentos.filter((m) => m.insumo_id === i.id))
   return {
-    ...i, material_nome: m?.nome ?? 'Material removido', unidade: m?.unidade ?? '', categoria: m?.categoria ?? null,
+    ...i, saldo_minimo: Number(i.saldo_minimo),
+    material_nome: material?.nome ?? 'Material removido', unidade: material?.unidade ?? '', categoria: material?.categoria ?? null,
     saldo, critico: insumoCritico(saldo, i.saldo_minimo),
   }
 }
 
-export function listarInsumos() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.insumos).map(montarInsumo).sort((a, b) => a.material_nome.localeCompare(b.material_nome)))
+// Insumos (e os movimentos para o saldo) da obra; com `insumoId`, só daquele.
+async function lerEstoque(insumoId) {
+  const doInsumo = (consulta, campo) => (insumoId ? consulta.eq(campo, insumoId) : consulta)
+  const [insumos, movimentos] = await Promise.all([
+    todasAsLinhas(() => {
+      const consulta = supabase.from('insumos').select('id, obra_id, material_id, saldo_minimo, material:materiais(nome, unidade, categoria)')
+        .eq('obra_id', obraAtualBanco)
+      return doInsumo(consulta, 'id').order('id')
+    }),
+    todasAsLinhas(() => doInsumo(supabase.from('movimentos').select(CAMPOS_MOVIMENTO).eq('obra_id', obraAtualBanco), 'insumo_id').order('id')),
+  ])
+  if (insumos.error || movimentos.error) return { data: null, erro: ERRO_MATERIAIS }
+  return { data: { insumos: insumos.data, movimentos: movimentos.data.map(comoMovimento) }, erro: null }
 }
 
-// Histórico de um insumo: do mais recente para o mais antigo.
-export function listarMovimentos(insumoId) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  if (!daObra(banco.insumos).some((i) => i.id === insumoId)) return falha('Insumo não encontrado nesta obra.')
-  // reverse + sort estável: no mesmo dia, o lançado por último vem primeiro.
-  return ok(movimentosDoInsumo(insumoId).reverse().sort((a, b) => b.data.localeCompare(a.data)))
+export async function listarInsumos() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lido = await lerEstoque()
+  if (lido.erro) return lido
+  return ok(lido.data.insumos.map((i) => montarInsumo(i, lido.data.movimentos))
+    .sort((a, b) => a.material_nome.localeCompare(b.material_nome)))
 }
 
-// Baixa manual: saída do almoxarifado sem pedido. O saldo nunca fica negativo.
-export function darBaixa(dados) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const insumo = daObra(banco.insumos).find((i) => i.id === dados.insumo_id)
-  if (dados.insumo_id && !insumo) return falha('Insumo não encontrado nesta obra.')
-  const motivo = motivoParaNaoBaixar(dados, insumo ? saldoDoInsumo(insumo.id) : 0, hojeIso())
+// Histórico de um insumo: do mais recente para o mais antigo (no mesmo dia, o lançado por último primeiro).
+export async function listarMovimentos(insumoId) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lido = await lerEstoque(insumoId)
+  if (lido.erro) return lido
+  if (!lido.data.insumos.length) return falha('Insumo não encontrado nesta obra.')
+  return ok(lido.data.movimentos.sort((a, b) => b.data.localeCompare(a.data) || b.created_at.localeCompare(a.created_at)))
+}
+
+// Baixa manual: saída do almoxarifado sem pedido. O saldo nunca fica negativo (o banco confere de novo).
+export async function darBaixa(dados) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  let saldo = 0
+  if (dados.insumo_id) {
+    const lido = await lerEstoque(dados.insumo_id)
+    if (lido.erro) return lido
+    if (!lido.data.insumos.length) return falha('Insumo não encontrado nesta obra.')
+    saldo = saldoDosMovimentos(lido.data.movimentos)
+  }
+  const motivo = motivoParaNaoBaixar(dados, saldo, hojeIso())
   if (motivo) return falha(motivo)
-  registrarMovimento(insumo.id, 'Saída', lerQuantidade(dados.quantidade), dados.data, dados.frente.trim(), 'Manual', null,
-    dados.observacao?.trim() || null)
-  return ok(montarInsumo(insumo))
+  const { error } = await supabase.from('movimentos').insert({
+    obra_id: obraAtualBanco, insumo_id: dados.insumo_id, tipo: 'Saída', quantidade: lerQuantidade(dados.quantidade),
+    data: dados.data, frente: dados.frente.trim(), origem: 'Manual', observacao: dados.observacao?.trim() || null,
+  })
+  if (error) return { data: null, erro: mensagemDoBanco(error) }
+  const depois = await lerEstoque(dados.insumo_id)
+  if (depois.erro) return depois
+  return ok(montarInsumo(depois.data.insumos[0], depois.data.movimentos))
 }
 
 // ── Painel do dia (uma obra) ──────────────────────────────────
@@ -1277,7 +1300,21 @@ export function excluirObservacaoGemba(id) {
 
 // ── Cadastros compartilhados ──────────────────────────────────
 export const listarFornecedores = () => ok([...banco.fornecedores].sort((a, b) => a.nome.localeCompare(b.nome)))
-export const listarCatalogoDeMateriais = () => ok([...banco.materiais].sort((a, b) => a.nome.localeCompare(b.nome)))
+// Catálogo de materiais (compartilhado entre as obras; do banco).
+export async function listarCatalogoDeMateriais() {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lidos = await todasAsLinhas(() => supabase.from('materiais').select('id, nome, unidade, categoria').order('nome').order('id'))
+  if (lidos.error) return { data: null, erro: ERRO_MATERIAIS }
+  return ok(lidos.data.sort((a, b) => a.nome.localeCompare(b.nome)))
+}
+
+// Fornecedores para o pedido: só id e nome, do banco (a ficha completa é do módulo Fornecedores).
+export async function listarFornecedoresDoPedido() {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.rpc('nomes_dos_fornecedores')
+  if (error) return { data: null, erro: ERRO_MATERIAIS }
+  return ok([...data].sort((a, b) => a.nome.localeCompare(b.nome)))
+}
 
 // ── Comparativo: a ÚNICA consulta que junta obras ──────────────
 // Uma consulta agregada, uma linha por obra (no Supabase vira uma view/rpc,
