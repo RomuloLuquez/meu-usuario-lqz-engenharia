@@ -269,7 +269,7 @@ Para que serve: cada equipamento, próprio ou locado, e onde ele está agora.
 
 ## Tabelas de Materiais (Fase 4, acrescentada em 07/12/2026)
 
-Hoje só no mock (`src/lib/mockData.js`). Viram migration quando o banco entrar.
+No banco desde 14/12/2026 (migrations `supabase/migrations/*_materiais_*`).
 Só o Gestor lê e grava (o Engenheiro de Campo não vê: o pedido mostra fornecedor).
 
 **`materiais`** — catálogo, compartilhado entre as obras (como `fornecedores`, sem `obra_id`):
@@ -551,8 +551,8 @@ Toda tabela leva GRANT só para `authenticated`, e nunca para quem não fez logi
 - **Cliente:** nada.
 - `fvs_modelos` (cadastro compartilhado, sem `obra_id`): ver Gestor e Engenheiro de Campo; criar e
   editar **só o Gestor**.
-- Nomes das tabelas e colunas: a decidir na migration da Qualidade; a forma dos dados está no mock
-  (`mockPendencias`, `mockModelosFvs`, `mockVistoriasFvs`, `mockNaoConformidades`, `mockObservacoesGemba`).
+- Tabelas: `pendencias`, `fvs_modelos`, `fvs_vistorias`, `nao_conformidades`, `gemba_observacoes`
+  (no banco desde 14/12/2026; regras em `supabase/migrations/*_qualidade_*`).
 
 ### Arquivos (Storage)
 - **Buckets privados**, nenhum público.

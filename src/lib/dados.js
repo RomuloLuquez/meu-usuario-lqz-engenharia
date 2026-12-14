@@ -1,6 +1,6 @@
 // ============================================================
 // CAMADA DE DADOS — a única porta do banco.
-// Nenhuma tela lê o mock nem chama o Supabase direto: tudo passa por aqui.
+// Nenhuma tela chama o Supabase direto: tudo passa por aqui.
 //
 // MULTI-OBRA: a obra escolhida fica guardada aqui dentro (definirObraAtual).
 // Toda função de lançamento filtra por ela sozinha; as telas NÃO passam
@@ -15,14 +15,12 @@
 //   - comparativoDasObras: a ÚNICA tela que mostra obras lado a lado.
 //
 // Toda função devolve { data, erro }. A tela nunca vê erro cru.
-// Na Etapa 7 o miolo vira Supabase (USAR_MOCK = false) e nenhuma tela muda.
 // ============================================================
-import * as mock from './mockData.js'
 import { supabase } from './supabase.js'
 import { mensagemDoLogin, mensagemDaConta } from './acesso.js'
 import { hojeIso, paraIso, arredondar, centavos } from './formato.js'
 import { pagamentoPendente, notaPendente, montarPagamento, montarNota, mensagemDoDinheiro } from './conciliacao.js'
-import { alertaDeDevolucao, ponteDasObras } from './obras.js'
+import { alertaDeDevolucao } from './obras.js'
 import { motivoParaNaoSalvarDiario, mensagemDoDiario, caminhoDaFoto, mensagemDaFoto } from './diario.js'
 import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade } from './materiais.js'
 import { mensagemDoBanco } from './erros.js'
@@ -50,23 +48,12 @@ import { SITUACOES_VISTORIA_FVS } from './situacoes.js'
 // Texto idêntico ao CHECK do banco.
 const [, VISTORIA_CONCLUIDA] = SITUACOES_VISTORIA_FVS
 
-// Cópia mexível do mock, para salvar durante a sessão (some ao recarregar).
-const banco = structuredClone({
-  profiles: mock.mockProfiles, obras: mock.mockObras,
-  membros: mock.mockMembros,
-})
-
 const ok = (data) => Promise.resolve({ data: structuredClone(data), erro: null })
 const falha = (erro) => Promise.resolve({ data: null, erro })
 
 // ── Obra escolhida ────────────────────────────────────────────
 let obraAtualId = null
-// Fase 4: a obra escolhida é do banco (obraAtualBanco). Os módulos que ainda leem o exemplo
-// usam obraAtualId, o id da mesma obra no exemplo, achado pela ponte (mesmo código).
-let obraAtualBanco = null
-let ponte = new Map()
-export function definirObraAtual(id) { obraAtualBanco = id; obraAtualId = ponte.get(id) ?? id }
-const idNoBanco = (idExemplo) => [...ponte].find(([, e]) => e === idExemplo)?.[0] ?? idExemplo
+export function definirObraAtual(id) { obraAtualId = id }
 
 const SEM_OBRA = 'Nenhuma obra escolhida.'
 
@@ -167,23 +154,22 @@ export async function listarObrasPermitidas(perfil) {
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const { data, error } = await supabase.from('obras').select(CAMPOS_OBRA).order('nome')
   if (error) return { data: null, erro: ERRO_OBRAS }
-  ponte = ponteDasObras(data, banco.obras)
   return { data, erro: null }
 }
 
 export async function buscarObraAtual() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
-  const { data, error } = await supabase.from('obras').select(CAMPOS_OBRA).eq('id', obraAtualBanco).maybeSingle()
+  const { data, error } = await supabase.from('obras').select(CAMPOS_OBRA).eq('id', obraAtualId).maybeSingle()
   if (error) return { data: null, erro: ERRO_OBRAS }
   return data ? { data, erro: null } : falha(SEM_OBRA)
 }
 
 // Quem está na obra escolhida (ficha da obra). Só id, nome e papel: o e-mail é só do admin.
 export async function listarEquipeDaObra() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
-  const { data, error } = await supabase.rpc('equipe_da_obra', { p_obra: obraAtualBanco })
+  const { data, error } = await supabase.rpc('equipe_da_obra', { p_obra: obraAtualId })
   if (error) return { data: null, erro: 'Não foi possível carregar a equipe da obra.' }
   return { data: data.map((m) => ({ id: m.membro_id, profile_id: m.profile_id, nome: m.nome, role: m.role })), erro: null }
 }
@@ -231,10 +217,10 @@ async function nomesDosFornecedores() {
 
 // Tudo de dinheiro da obra escolhida, já montado: pagamentos, notas e vínculos.
 async function dinheiroDaObra() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const daObraNoBanco = (tabela, campos) => todasAsLinhas(() =>
-    supabase.from(tabela).select(campos).eq('obra_id', obraAtualBanco).order('id'))
+    supabase.from(tabela).select(campos).eq('obra_id', obraAtualId).order('id'))
   const [pags, notas, vincs, nomes] = await Promise.all([
     daObraNoBanco('pagamentos', CAMPOS_PAGAMENTO), daObraNoBanco('notas_fiscais', CAMPOS_NOTA),
     daObraNoBanco('pagamento_notas', CAMPOS_VINCULO), nomesDosFornecedores(),
@@ -250,10 +236,10 @@ async function dinheiroDaObra() {
 
 // Contrato da obra: só quem tem módulo de dinheiro recebe (RLS de obras_contratos).
 export async function buscarContratoDaObra() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const { data, error } = await supabase.from('obras_contratos').select('id, obra_id, valor_contrato, observacao')
-    .eq('obra_id', obraAtualBanco).maybeSingle()
+    .eq('obra_id', obraAtualId).maybeSingle()
   if (error) return { data: null, erro: ERRO_DINHEIRO }
   return { data: data && { ...data, valor_contrato: Number(data.valor_contrato) }, erro: null }
 }
@@ -321,13 +307,13 @@ export async function resumoDaConciliacao() {
 }
 
 export async function vincular(pagamentoId, notaId, valor) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   if (!pagamentoId || !notaId) return falha('Escolha um pagamento e uma nota.')
   if (!(centavos(valor) > 0)) return falha('O valor do vínculo precisa ser maior que zero.')
   const { data: { user } } = await supabase.auth.getUser()
   const { error } = await supabase.from('pagamento_notas').insert({
-    obra_id: obraAtualBanco, pagamento_id: pagamentoId, nota_id: notaId,
+    obra_id: obraAtualId, pagamento_id: pagamentoId, nota_id: notaId,
     valor: centavos(valor) / 100, created_by: user?.id,
   })
   if (error) return { data: null, erro: mensagemDoDinheiro(error) }
@@ -335,11 +321,11 @@ export async function vincular(pagamentoId, notaId, valor) {
 }
 
 export async function dispensarNota(pagamentoId, motivo) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   if (!motivo?.trim()) return falha('Escreva o motivo da dispensa.')
   const { data, error } = await supabase.from('pagamentos').update({ dispensa_motivo: motivo.trim() })
-    .eq('id', pagamentoId).eq('obra_id', obraAtualBanco).select('id')
+    .eq('id', pagamentoId).eq('obra_id', obraAtualId).select('id')
   if (error) return { data: null, erro: mensagemDoDinheiro(error) }
   if (!data.length) return falha('Você não tem permissão para fazer isso nesta obra.')
   return ok(true)
@@ -365,13 +351,13 @@ async function todasAsLinhas(montar) {
 }
 
 export async function listarDiarios() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   // fotos(count): o banco conta as fotos de cada diário; nada de trazer todas só para contar.
   const [diarios, autores] = await Promise.all([
     todasAsLinhas(() => supabase.from('diarios').select(`${CAMPOS_DIARIO}, fotos(count)`)
-      .eq('obra_id', obraAtualBanco).order('data', { ascending: false })),
-    supabase.rpc('autores_dos_diarios', { p_obra: obraAtualBanco }),
+      .eq('obra_id', obraAtualId).order('data', { ascending: false })),
+    supabase.rpc('autores_dos_diarios', { p_obra: obraAtualId }),
   ])
   if (diarios.error || autores.error) return { data: null, erro: ERRO_DIARIO }
   const nome = new Map(autores.data.map((a) => [a.id, a.nome]))
@@ -381,10 +367,10 @@ export async function listarDiarios() {
 }
 
 export async function buscarDiarioDoDia(data) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const { data: d, error } = await supabase.from('diarios').select(CAMPOS_DIARIO)
-    .eq('obra_id', obraAtualBanco).eq('data', data).maybeSingle()
+    .eq('obra_id', obraAtualId).eq('data', data).maybeSingle()
   if (error) return { data: null, erro: ERRO_DIARIO }
   if (!d) return { data: null, erro: null }
   const fotos = await supabase.from('fotos').select(CAMPOS_FOTO).eq('diario_id', d.id).order('created_at')
@@ -394,7 +380,7 @@ export async function buscarDiarioDoDia(data) {
 
 // Grava o diário do dia: cria se ainda não existe (id vazio), senão edita o que já está lá.
 export async function salvarDiario(dados) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = motivoParaNaoSalvarDiario(dados)
   if (motivo) return falha(motivo)
@@ -404,7 +390,7 @@ export async function salvarDiario(dados) {
   }
   const pedido = dados.id
     ? supabase.from('diarios').update(campos).eq('id', dados.id).select('id')
-    : supabase.from('diarios').insert({ ...campos, obra_id: obraAtualBanco, data: dados.data }).select('id')
+    : supabase.from('diarios').insert({ ...campos, obra_id: obraAtualId, data: dados.data }).select('id')
   const { data, error } = await pedido
   if (error) return { data: null, erro: mensagemDoDiario(error) }
   if (!data.length) return falha('Você só pode editar o diário que lançou, até 7 dias depois do dia.')
@@ -412,10 +398,10 @@ export async function salvarDiario(dados) {
 }
 
 export async function listarFotos({ soVisiveisAoCliente } = {}) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const { data, error } = await todasAsLinhas(() => {
-    const consulta = supabase.from('fotos').select(CAMPOS_FOTO).eq('obra_id', obraAtualBanco)
+    const consulta = supabase.from('fotos').select(CAMPOS_FOTO).eq('obra_id', obraAtualId)
     return (soVisiveisAoCliente ? consulta.eq('visivel_cliente', true) : consulta).order('data', { ascending: false }).order('id')
   })
   if (error) return { data: null, erro: 'Não foi possível carregar as fotos.' }
@@ -435,14 +421,14 @@ async function comEndereco(fotos) {
 // Envia a foto (já reduzida pela tela) e grava a linha. A foto nasce escondida do cliente.
 // Se a linha não gravar, o arquivo enviado é apagado: nada de arquivo órfão no bucket.
 export async function enviarFoto({ foto, diarioId, dia, legenda }) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const id = crypto.randomUUID()
-  const caminho = caminhoDaFoto(obraAtualBanco, dia, id)
+  const caminho = caminhoDaFoto(obraAtualId, dia, id)
   const envio = await supabase.storage.from('fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: false })
   if (envio.error) return { data: null, erro: mensagemDaFoto(envio.error) }
   const { data, error } = await supabase.from('fotos')
-    .insert({ id, obra_id: obraAtualBanco, diario_id: diarioId, caminho, legenda: legenda?.trim() || null, data: dia })
+    .insert({ id, obra_id: obraAtualId, diario_id: diarioId, caminho, legenda: legenda?.trim() || null, data: dia })
     .select(CAMPOS_FOTO).single()
   if (error) {
     await supabase.storage.from('fotos').remove([caminho])
@@ -477,11 +463,11 @@ const CAMPOS_EQUIPAMENTO = 'id, obra_id, nome, codigo, origem, fornecedor_id, si
 const ERRO_EQUIPAMENTOS = 'Não foi possível carregar os equipamentos. Confira a internet e tente de novo.'
 
 export async function listarEquipamentos({ incluirDevolvidos = false } = {}) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const [equipamentos, locadoras] = await Promise.all([
     todasAsLinhas(() => {
-      const consulta = supabase.from('equipamentos').select(CAMPOS_EQUIPAMENTO).eq('obra_id', obraAtualBanco)
+      const consulta = supabase.from('equipamentos').select(CAMPOS_EQUIPAMENTO).eq('obra_id', obraAtualId)
       return (incluirDevolvidos ? consulta : consulta.neq('situacao', 'Devolvido')).order('nome').order('id')
     }),
     supabase.rpc('locadoras_dos_equipamentos'),
@@ -509,10 +495,10 @@ const daAtividade = ({ servico, ...a }) => ({ ...a, servico_item: servico?.item 
 
 // Atividades da semana (curto prazo); sem semana, todas da obra (relatórios).
 async function lerAtividades(semanaInicio) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lidas = await todasAsLinhas(() => {
-    const consulta = supabase.from('atividades').select(CAMPOS_ATIVIDADE).eq('obra_id', obraAtualBanco)
+    const consulta = supabase.from('atividades').select(CAMPOS_ATIVIDADE).eq('obra_id', obraAtualId)
     return (semanaInicio ? consulta.eq('semana_inicio', semanaInicio) : consulta).order('dia_previsto').order('id')
   })
   if (lidas.error) return { data: null, erro: ERRO_PLANEJAMENTO }
@@ -522,12 +508,12 @@ async function lerAtividades(semanaInicio) {
 export const listarAtividadesDaSemana = (semanaInicio) => lerAtividades(semanaInicio)
 
 export async function mudarSituacaoDaAtividade(id, situacao, motivo = null) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   if (situacao === 'Não feita' && !motivo?.trim()) return falha('Diga o motivo de não ter sido feita.')
   const { data, error } = await supabase.from('atividades')
     .update({ situacao, motivo: situacao === 'Não feita' ? motivo.trim() : null })
-    .eq('id', id).eq('obra_id', obraAtualBanco).select('id')
+    .eq('id', id).eq('obra_id', obraAtualId).select('id')
   if (error) return naoGravou(error)
   if (!data.length) return falha('Atividade não encontrada nesta obra.')
   return ok(true)
@@ -535,11 +521,11 @@ export async function mudarSituacaoDaAtividade(id, situacao, motivo = null) {
 
 // Sem preço: quem vê o planejamento ou o diário também lê as quantidades.
 export async function listarServicos() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lidos = await todasAsLinhas(() => supabase.from('servicos')
     .select('id, obra_id, item, descricao, unidade, quantidade, inicio_previsto, fim_previsto, percentual_realizado')
-    .eq('obra_id', obraAtualBanco).order('id'))
+    .eq('obra_id', obraAtualId).order('id'))
   if (lidos.error) return { data: null, erro: ERRO_PLANEJAMENTO }
   return ok(lidos.data
     .map((s) => ({ ...s, quantidade: Number(s.quantidade), percentual_realizado: Number(s.percentual_realizado) }))
@@ -550,17 +536,17 @@ export async function listarServicos() {
 // Uma lista só por obra, lida pelas quatro abas. A árvore e o código
 // (1, 1.1...) são montados em src/lib/planejamento.js.
 export async function listarEap() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lidas = await todasAsLinhas(() => supabase.from('eap_atividades').select(CAMPOS_EAP)
-    .eq('obra_id', obraAtualBanco).order('ordem').order('id'))
+    .eq('obra_id', obraAtualId).order('ordem').order('id'))
   if (lidas.error) return { data: null, erro: ERRO_PLANEJAMENTO }
   return { data: lidas.data.map(daEap), erro: null }
 }
 
 // Cria (sem `id`) ou edita (com `id`) título, datas e onde a atividade fica.
 export async function salvarAtividadeDaEap(dados) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   const motivo = motivoParaNaoSalvarAtividade(dados)
   if (motivo) return falha(motivo)
   const lida = await listarEap()
@@ -575,9 +561,9 @@ export async function salvarAtividadeDaEap(dados) {
   const gravado = atual
     ? await supabase.from('eap_atividades')
       .update(paiId !== atual.pai_id ? { ...campos, ordem: proximaOrdem(lista, paiId) } : campos)
-      .eq('id', atual.id).eq('obra_id', obraAtualBanco).select(CAMPOS_EAP).maybeSingle()
+      .eq('id', atual.id).eq('obra_id', obraAtualId).select(CAMPOS_EAP).maybeSingle()
     : await supabase.from('eap_atividades')
-      .insert({ obra_id: obraAtualBanco, ordem: proximaOrdem(lista, paiId), ...campos })
+      .insert({ obra_id: obraAtualId, ordem: proximaOrdem(lista, paiId), ...campos })
       .select(CAMPOS_EAP).single()
   if (gravado.error) return naoGravou(gravado.error)
   if (!gravado.data) return falha('Atividade não encontrada nesta obra.')
@@ -586,10 +572,10 @@ export async function salvarAtividadeDaEap(dados) {
 
 // Arquivar não apaga: a atividade e as filhas saem das listas e voltam ao desarquivar.
 export async function arquivarAtividadeDaEap(id, arquivada) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const { data, error } = await supabase.from('eap_atividades').update({ arquivada: Boolean(arquivada) })
-    .eq('id', id).eq('obra_id', obraAtualBanco).select(CAMPOS_EAP).maybeSingle()
+    .eq('id', id).eq('obra_id', obraAtualId).select(CAMPOS_EAP).maybeSingle()
   if (error) return naoGravou(error)
   if (!data) return falha('Atividade não encontrada nesta obra.')
   return ok(daEap(data))
@@ -598,7 +584,7 @@ export async function arquivarAtividadeDaEap(id, arquivada) {
 // Avanço real (%) de uma atividade sem filhas ativas. O do grupo é calculado
 // pelas de dentro (comAvanco) e não se digita.
 export async function atualizarPercentualDaEap(id, texto) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   const lida = await listarEap()
   if (lida.erro) return lida
   const lista = lida.data
@@ -609,7 +595,7 @@ export async function atualizarPercentualDaEap(id, texto) {
   const percentual = lerPercentual(texto)
   if (percentual === null) return falha(ERRO_PERCENTUAL)
   const { data, error } = await supabase.from('eap_atividades').update({ percentual })
-    .eq('id', id).eq('obra_id', obraAtualBanco).select(CAMPOS_EAP).maybeSingle()
+    .eq('id', id).eq('obra_id', obraAtualId).select(CAMPOS_EAP).maybeSingle()
   if (error) return naoGravou(error)
   if (!data) return falha('Atividade não encontrada nesta obra.')
   return ok(daEap(data))
@@ -618,40 +604,40 @@ export async function atualizarPercentualDaEap(id, texto) {
 // Calendário de trabalho da obra (dias da semana e feriados próprios).
 // Obra sem calendário salvo usa o padrão: segunda a sexta.
 export async function buscarCalendario() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const { data, error } = await supabase.from('obras_calendario').select('dias, feriados')
-    .eq('obra_id', obraAtualBanco).maybeSingle()
+    .eq('obra_id', obraAtualId).maybeSingle()
   if (error) return { data: null, erro: ERRO_PLANEJAMENTO }
   return ok({ dias: data?.dias ?? DIAS_DE_TRABALHO_PADRAO, feriados: data?.feriados ?? [] })
 }
 
 // Um calendário por obra: salvar de novo atualiza o mesmo (unique no banco).
 export async function salvarCalendario(dados) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = Object.values(errosDoCalendario(dados))[0]
   if (motivo) return falha(motivo)
   const campos = { dias: [...new Set(dados.dias)].sort((a, b) => a - b), feriados: arrumarFeriados(dados.feriados) }
   const { data, error } = await supabase.from('obras_calendario')
-    .upsert({ obra_id: obraAtualBanco, ...campos }, { onConflict: 'obra_id' }).select('dias, feriados').single()
+    .upsert({ obra_id: obraAtualId, ...campos }, { onConflict: 'obra_id' }).select('dias, feriados').single()
   if (error) return naoGravou(error)
   return ok(data)
 }
 
 // ── Restrições do Lookahead (Médio prazo) ─────────────────────
 export async function listarRestricoes() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lidas = await todasAsLinhas(() => supabase.from('restricoes').select(CAMPOS_RESTRICAO)
-    .eq('obra_id', obraAtualBanco).order('id'))
+    .eq('obra_id', obraAtualId).order('id'))
   if (lidas.error) return { data: null, erro: ERRO_PLANEJAMENTO }
   return { data: lidas.data, erro: null }
 }
 
 async function lerRestricao(id) {
   const { data, error } = await supabase.from('restricoes').select(CAMPOS_RESTRICAO)
-    .eq('id', id).eq('obra_id', obraAtualBanco).maybeSingle()
+    .eq('id', id).eq('obra_id', obraAtualId).maybeSingle()
   if (error) return { data: null, erro: ERRO_PLANEJAMENTO }
   if (!data) return falha('Restrição não encontrada nesta obra.')
   return { data, erro: null }
@@ -659,7 +645,7 @@ async function lerRestricao(id) {
 
 async function gravarRestricao(id, campos) {
   const { data, error } = await supabase.from('restricoes').update(campos)
-    .eq('id', id).eq('obra_id', obraAtualBanco).select(CAMPOS_RESTRICAO).maybeSingle()
+    .eq('id', id).eq('obra_id', obraAtualId).select(CAMPOS_RESTRICAO).maybeSingle()
   if (error) return naoGravou(error)
   if (!data) return falha('Restrição não encontrada nesta obra.')
   return ok(data)
@@ -668,7 +654,7 @@ async function gravarRestricao(id, campos) {
 // Cria ou edita. A atividade tem de ser ativa e desta obra. A semana da
 // restrição nova é a da atividade (nunca antes desta); editar não muda a semana.
 export async function salvarRestricao(dados) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   const motivo = motivoParaNaoSalvarRestricao(dados)
   if (motivo) return falha(motivo)
   const lida = await listarEap()
@@ -681,14 +667,14 @@ export async function salvarRestricao(dados) {
   }
   if (dados.id) return gravarRestricao(dados.id, campos)
   const { data, error } = await supabase.from('restricoes')
-    .insert({ obra_id: obraAtualBanco, ...campos, semana_inicio: semanaDaRestricao(atividade, hojeIso()), resolvida: false })
+    .insert({ obra_id: obraAtualId, ...campos, semana_inicio: semanaDaRestricao(atividade, hojeIso()), resolvida: false })
     .select(CAMPOS_RESTRICAO).single()
   if (error) return naoGravou(error)
   return ok(data)
 }
 
 export async function resolverRestricao(id, resolvida) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lida = await lerRestricao(id)
   if (lida.erro) return lida
@@ -701,7 +687,7 @@ export async function resolverRestricao(id, resolvida) {
 
 // passo: -1 (semana anterior) ou +1 (próxima). Não volta para antes desta semana.
 export async function moverRestricao(id, passo) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   if (passo !== 1 && passo !== -1) return falha('Movimento inválido.')
   const lida = await lerRestricao(id)
@@ -714,10 +700,10 @@ export async function moverRestricao(id, passo) {
 // Apagar de vez: só para restrição lançada por engano (a tela pede confirmação), e só a gestão.
 // A resolvida fica no histórico: marque como resolvida em vez de excluir.
 export async function excluirRestricao(id) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const { data, error } = await supabase.from('restricoes').delete()
-    .eq('id', id).eq('obra_id', obraAtualBanco).select('id')
+    .eq('id', id).eq('obra_id', obraAtualId).select('id')
   if (error) return naoGravou(error)
   if (!data.length) return falha('Só o Admin mestre e o Gerente excluem restrição. Marque como resolvida.')
   return ok({ id })
@@ -725,10 +711,10 @@ export async function excluirRestricao(id) {
 
 // Medições do cliente: só com o módulo Obras (é dinheiro).
 export async function listarMedicoes() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const { data, error } = await supabase.from('medicoes').select('id, obra_id, mes_referencia, situacao')
-    .eq('obra_id', obraAtualBanco).order('mes_referencia', { ascending: false })
+    .eq('obra_id', obraAtualId).order('mes_referencia', { ascending: false })
   if (error) return { data: null, erro: ERRO_PLANEJAMENTO }
   return ok(data)
 }
@@ -747,14 +733,14 @@ async function lerEmpreiteiros(contratoId) {
   const doContrato = (consulta, campo) => (contratoId ? consulta.eq(campo, contratoId) : consulta)
   const [contratos, itens, boletins, linhas, nomes] = await Promise.all([
     todasAsLinhas(() => doContrato(supabase.from('empreiteiro_contratos').select(CAMPOS_CONTRATO_EMP)
-      .eq('obra_id', obraAtualBanco), 'id').order('created_at').order('id')),
+      .eq('obra_id', obraAtualId), 'id').order('created_at').order('id')),
     todasAsLinhas(() => doContrato(supabase.from('empreiteiro_itens')
-      .select('id, contrato_id, descricao, unidade, quantidade, preco_unitario, ordem').eq('obra_id', obraAtualBanco), 'contrato_id')
+      .select('id, contrato_id, descricao, unidade, quantidade, preco_unitario, ordem').eq('obra_id', obraAtualId), 'contrato_id')
       .order('ordem').order('id')),
     todasAsLinhas(() => doContrato(supabase.from('empreiteiro_boletins').select('id, contrato_id, numero, data, valor')
-      .eq('obra_id', obraAtualBanco), 'contrato_id').order('id')),
+      .eq('obra_id', obraAtualId), 'contrato_id').order('id')),
     todasAsLinhas(() => supabase.from('empreiteiro_boletim_linhas').select('id, boletim_id, item_id, quantidade')
-      .eq('obra_id', obraAtualBanco).order('id')),
+      .eq('obra_id', obraAtualId).order('id')),
     nomesDosFornecedores(),
   ])
   if ([contratos, itens, boletins, linhas, nomes].some((r) => r.error)) return { data: null, erro: ERRO_EMPREITEIROS }
@@ -790,7 +776,7 @@ function montarContratoEmpreiteiro(c, lido) {
 }
 
 export async function listarContratosEmpreiteiro() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lido = await lerEmpreiteiros()
   if (lido.erro) return lido
@@ -799,12 +785,12 @@ export async function listarContratosEmpreiteiro() {
 
 // Nasce em "Em Elaboração", sem valor (o valor entra ao ativar).
 export async function criarContratoEmpreiteiro(dados) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = Object.values(errosDoNovoContrato(dados))[0]
   if (motivo) return falha(motivo)
   const gravado = await supabase.from('empreiteiro_contratos')
-    .insert({ obra_id: obraAtualBanco, fornecedor_id: dados.fornecedor_id, descricao: dados.descricao.trim() })
+    .insert({ obra_id: obraAtualId, fornecedor_id: dados.fornecedor_id, descricao: dados.descricao.trim() })
     .select(CAMPOS_CONTRATO_EMP).single()
   if (gravado.error) {
     return { data: null, erro: mensagemDoBanco(gravado.error, { naoExiste: 'Empreiteiro não está no cadastro de fornecedores.' }) }
@@ -817,7 +803,7 @@ export async function criarContratoEmpreiteiro(dados) {
 // Leva o contrato para a coluna vizinha. Indo para "Aprovado / Ativo", `valor`
 // traz o cadastro do valor ({ tipo_valor, valor_global, itens }), que substitui o anterior.
 export async function moverContratoEmpreiteiro(id, para, valor = null) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lido = await lerEmpreiteiros(id)
   if (lido.erro) return lido
@@ -847,7 +833,7 @@ export async function moverContratoEmpreiteiro(id, para, valor = null) {
     if (error) return { data: null, erro: mensagemDoBanco(error) }
   } else {
     const { data, error } = await supabase.from('empreiteiro_contratos').update({ situacao: para })
-      .eq('id', c.id).eq('obra_id', obraAtualBanco).select('id')
+      .eq('id', c.id).eq('obra_id', obraAtualId).select('id')
     if (error) return { data: null, erro: mensagemDoBanco(error) }
     if (!data.length) return falha('Só o Admin mestre e o Gerente mudam contratos de empreiteiros.')
   }
@@ -859,7 +845,7 @@ export async function moverContratoEmpreiteiro(id, para, valor = null) {
 // Ficha de medição de um contrato: o contrato, os itens com o já medido de
 // cada um e os boletins, do mais recente para o mais antigo.
 export async function buscarFichaEmpreiteiro(id) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lido = await lerEmpreiteiros(id)
   if (lido.erro) return lido
@@ -882,7 +868,7 @@ function montarFicha(c, lido) {
 // Grava um boletim novo (o banco dá o nº seguinte). `entrada` é a mesma da
 // tela (src/lib/empreiteiros.js, errosDoBoletim): quem confere é a regra, aqui também, e o banco de novo.
 export async function criarBoletimEmpreiteiro(id, entrada) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lido = await lerEmpreiteiros(id)
   if (lido.erro) return lido
@@ -926,10 +912,10 @@ function montarPedido({ material, historico, ...p }, nomeDoFornecedor) {
 }
 
 export async function listarPedidos() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const [pedidos, nomes] = await Promise.all([
-    todasAsLinhas(() => supabase.from('pedidos').select(CAMPOS_PEDIDO).eq('obra_id', obraAtualBanco).order('id')),
+    todasAsLinhas(() => supabase.from('pedidos').select(CAMPOS_PEDIDO).eq('obra_id', obraAtualId).order('id')),
     nomesDosFornecedores(),
   ])
   if (pedidos.error || nomes.error) return { data: null, erro: ERRO_MATERIAIS }
@@ -945,12 +931,12 @@ async function devolverPedido(gravado, naoExiste) {
 }
 
 export async function criarPedido(dados) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = motivoParaNaoCriar(dados)
   if (motivo) return falha(motivo)
   const gravado = await supabase.from('pedidos').insert({
-    obra_id: obraAtualBanco, material_id: dados.material_id, quantidade: lerQuantidade(dados.quantidade),
+    obra_id: obraAtualId, material_id: dados.material_id, quantidade: lerQuantidade(dados.quantidade),
     frente: dados.frente.trim(), prioridade: dados.prioridade === 'Crítico' ? 'Crítico' : 'Normal',
   }).select(CAMPOS_PEDIDO).single()
   return devolverPedido(gravado, 'Material não está no catálogo.')
@@ -959,9 +945,9 @@ export async function criarPedido(dados) {
 // Leva o pedido para a próxima coluna. `dados` traz o que a coluna pede
 // (fornecedor e previsão; conferência do recebimento; frente de aplicação).
 export async function moverPedido(id, para, dados = {}) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
-  const lido = await supabase.from('pedidos').select(CAMPOS_PEDIDO).eq('id', id).eq('obra_id', obraAtualBanco).maybeSingle()
+  const lido = await supabase.from('pedidos').select(CAMPOS_PEDIDO).eq('id', id).eq('obra_id', obraAtualId).maybeSingle()
   if (lido.error) return { data: null, erro: ERRO_MATERIAIS }
   const motivo = motivoParaNaoMover(lido.data, para, dados)
   if (motivo) return falha(motivo)
@@ -974,7 +960,7 @@ export async function moverPedido(id, para, dados = {}) {
     })
   }
   if (para === 'Entregue na frente') campos.frente = dados.frente.trim()
-  const gravado = await supabase.from('pedidos').update(campos).eq('id', id).eq('obra_id', obraAtualBanco)
+  const gravado = await supabase.from('pedidos').update(campos).eq('id', id).eq('obra_id', obraAtualId)
     .select(CAMPOS_PEDIDO).maybeSingle()
   return devolverPedido(gravado, 'Fornecedor não está no cadastro.')
 }
@@ -1000,17 +986,17 @@ async function lerEstoque(insumoId) {
   const [insumos, movimentos] = await Promise.all([
     todasAsLinhas(() => {
       const consulta = supabase.from('insumos').select('id, obra_id, material_id, saldo_minimo, material:materiais(nome, unidade, categoria)')
-        .eq('obra_id', obraAtualBanco)
+        .eq('obra_id', obraAtualId)
       return doInsumo(consulta, 'id').order('id')
     }),
-    todasAsLinhas(() => doInsumo(supabase.from('movimentos').select(CAMPOS_MOVIMENTO).eq('obra_id', obraAtualBanco), 'insumo_id').order('id')),
+    todasAsLinhas(() => doInsumo(supabase.from('movimentos').select(CAMPOS_MOVIMENTO).eq('obra_id', obraAtualId), 'insumo_id').order('id')),
   ])
   if (insumos.error || movimentos.error) return { data: null, erro: ERRO_MATERIAIS }
   return { data: { insumos: insumos.data, movimentos: movimentos.data.map(comoMovimento) }, erro: null }
 }
 
 export async function listarInsumos() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lido = await lerEstoque()
   if (lido.erro) return lido
@@ -1020,7 +1006,7 @@ export async function listarInsumos() {
 
 // Histórico de um insumo: do mais recente para o mais antigo (no mesmo dia, o lançado por último primeiro).
 export async function listarMovimentos(insumoId) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lido = await lerEstoque(insumoId)
   if (lido.erro) return lido
@@ -1030,7 +1016,7 @@ export async function listarMovimentos(insumoId) {
 
 // Baixa manual: saída do almoxarifado sem pedido. O saldo nunca fica negativo (o banco confere de novo).
 export async function darBaixa(dados) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   let saldo = 0
   if (dados.insumo_id) {
@@ -1042,7 +1028,7 @@ export async function darBaixa(dados) {
   const motivo = motivoParaNaoBaixar(dados, saldo, hojeIso())
   if (motivo) return falha(motivo)
   const { error } = await supabase.from('movimentos').insert({
-    obra_id: obraAtualBanco, insumo_id: dados.insumo_id, tipo: 'Saída', quantidade: lerQuantidade(dados.quantidade),
+    obra_id: obraAtualId, insumo_id: dados.insumo_id, tipo: 'Saída', quantidade: lerQuantidade(dados.quantidade),
     data: dados.data, frente: dados.frente.trim(), origem: 'Manual', observacao: dados.observacao?.trim() || null,
   })
   if (error) return { data: null, erro: mensagemDoBanco(error) }
@@ -1054,13 +1040,13 @@ export async function darBaixa(dados) {
 // ── Painel do dia (uma obra) ──────────────────────────────────
 export async function resumoDoPainel(semanaInicio) {
   if (!obraAtualId) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const hoje = hojeIso()
-  let diario = null
-  if (supabase && obraAtualBanco) {
-    const lido = await supabase.from('diarios').select(CAMPOS_DIARIO).eq('obra_id', obraAtualBanco).eq('data', hoje).maybeSingle()
-    if (lido.error) return { data: null, erro: ERRO_DIARIO }
-    diario = lido.data
-  }
+  const lido = await supabase.from('diarios').select(CAMPOS_DIARIO).eq('obra_id', obraAtualId).eq('data', hoje).maybeSingle()
+  if (lido.error) return { data: null, erro: ERRO_DIARIO }
+  const diario = lido.data
+  const obra = await buscarObraAtual()
+  if (obra.erro) return obra
   const lidos = await listarEquipamentos()
   if (lidos.erro) return lidos
   const equipamentos = lidos.data
@@ -1070,7 +1056,6 @@ export async function resumoDoPainel(semanaInicio) {
   const lidaConciliacao = await resumoDaConciliacao()
   if (lidaConciliacao.erro) return lidaConciliacao
   const conciliacao = lidaConciliacao.data
-  const obra = banco.obras.find((o) => o.id === obraAtualId)
   return ok({
     diario,
     efetivo: diario ? diario.efetivo_proprio + diario.efetivo_terceiros : null,
@@ -1080,7 +1065,7 @@ export async function resumoDoPainel(semanaInicio) {
     semanaFeitas: atividades.filter((a) => a.situacao === 'Concluída').length,
     semanaTotal: atividades.length,
     naoFeitas: atividades.filter((a) => a.situacao === 'Não feita'),
-    avanco: obra.percentual_avanco,
+    avanco: obra.data.percentual_avanco,
     conciliacao,
   })
 }
@@ -1091,12 +1076,13 @@ export async function resumoDoPainel(semanaInicio) {
 // a RLS dessas tabelas devolve lista vazia para quem não tem Empreiteiros nem Relatórios.
 export async function dadosDoBi() {
   if (!obraAtualId) return falha(SEM_OBRA)
-  const obra = banco.obras.find((o) => o.id === obraAtualId)
-  const [eap, calendario, atividades, contratos] = await Promise.all([listarEap(), buscarCalendario(), lerAtividades(), listarContratosEmpreiteiro()])
-  const comErro = [eap, calendario, atividades, contratos].find((r) => r.erro)
+  const [obra, eap, calendario, atividades, contratos] = await Promise.all([
+    buscarObraAtual(), listarEap(), buscarCalendario(), lerAtividades(), listarContratosEmpreiteiro(),
+  ])
+  const comErro = [obra, eap, calendario, atividades, contratos].find((r) => r.erro)
   if (comErro) return comErro
   return ok({
-    obra,
+    obra: obra.data,
     eap: eap.data,
     calendario: calendario.data,
     atividades: atividades.data,
@@ -1123,7 +1109,7 @@ const CAMPOS_GEMBA = 'id, obra_id, data, local, descricao, causa_raiz, acao, des
 
 // Quem vistoriou, inspecionou ou observou: só id e nome (função do banco; nunca o perfil inteiro).
 async function nomesDaQualidade() {
-  const { data, error } = await supabase.rpc('nomes_da_qualidade', { p_obra: obraAtualBanco })
+  const { data, error } = await supabase.rpc('nomes_da_qualidade', { p_obra: obraAtualId })
   if (error) return { data: null, error }
   const nome = new Map(data.map((p) => [p.id, p.nome]))
   return { data: (id) => nome.get(id) ?? null, error: null }
@@ -1137,7 +1123,7 @@ async function guardarFotoDaQualidade(previa) {
   } catch {
     return { caminho: null, erro: 'Não consegui ler esta foto. Tire de novo.' }
   }
-  const caminho = caminhoDaFotoDaQualidade(obraAtualBanco, crypto.randomUUID())
+  const caminho = caminhoDaFotoDaQualidade(obraAtualId, crypto.randomUUID())
   const envio = await supabase.storage.from('qualidade').upload(caminho, arquivo, { contentType: 'image/jpeg', upsert: false })
   if (envio.error) return { caminho: null, erro: mensagemDaFoto(envio.error) }
   return { caminho, erro: null }
@@ -1181,7 +1167,7 @@ async function comFotosDaQualidade(linhas, campos) {
 async function lerPendencias(id) {
   const [lidas, nomes, empresas] = await Promise.all([
     todasAsLinhas(() => {
-      const consulta = supabase.from('pendencias').select(CAMPOS_PENDENCIA).eq('obra_id', obraAtualBanco)
+      const consulta = supabase.from('pendencias').select(CAMPOS_PENDENCIA).eq('obra_id', obraAtualId)
       return (id ? consulta.eq('id', id) : consulta).order('numero')
     }),
     nomesDaQualidade(),
@@ -1201,7 +1187,7 @@ async function umaPendencia(id) {
 }
 
 export async function listarPendencias() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   return lerPendencias()
 }
@@ -1212,7 +1198,7 @@ export async function listarEmpresasParaPendencia() {
 }
 
 export async function criarPendencia(dados) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = motivoParaNaoSalvarPendencia(dados)
   if (motivo) return falha(motivo)
@@ -1220,7 +1206,7 @@ export async function criarPendencia(dados) {
   if (foto.erro) return falha(foto.erro)
   // A nota da criação entra no mesmo insert (carimbo na hora local), para não se perder no meio.
   const { data, error } = await supabase.from('pendencias').insert({
-    obra_id: obraAtualBanco, descricao: dados.descricao.trim(), local: dados.local.trim(), pavimento: dados.pavimento?.trim() || null,
+    obra_id: obraAtualId, descricao: dados.descricao.trim(), local: dados.local.trim(), pavimento: dados.pavimento?.trim() || null,
     empresa_id: dados.empresa_id || null, prazo: dados.prazo, responsavel: dados.responsavel.trim(),
     data_vistoria: dados.data_vistoria, foto_url: foto.caminho, observacoes: anexarObservacao('', dados.observacao, new Date()),
   }).select('id').single()
@@ -1233,7 +1219,7 @@ export async function criarPendencia(dados) {
 
 // Pendente → Em andamento → Resolvido. Resolver leva a foto da correção (o banco põe a data).
 export async function moverPendencia(id, para, dados = {}) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lida = await umaPendencia(id)
   if (lida.erro) return lida
@@ -1252,7 +1238,7 @@ export async function moverPendencia(id, para, dados = {}) {
 
 // Nota nova em cima do histórico, com data e hora de Brasília (o banco escreve o carimbo).
 export async function anotarPendencia(id, texto) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   if (!texto?.trim()) return falha('Escreva a observação.')
   const { error } = await supabase.rpc('anotar_pendencia', { p_pendencia: id, p_texto: texto })
@@ -1261,9 +1247,9 @@ export async function anotarPendencia(id, texto) {
 }
 
 export async function excluirPendencia(id) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
-  const { data, error } = await supabase.from('pendencias').delete().eq('id', id).eq('obra_id', obraAtualBanco)
+  const { data, error } = await supabase.from('pendencias').delete().eq('id', id).eq('obra_id', obraAtualId)
     .select('foto_url, foto_evidencia_url')
   if (error) return falha(mensagemDoBanco(error))
   if (!data.length) return falha('Só o Admin mestre e o Gerente apagam pendências.')
@@ -1305,7 +1291,7 @@ export async function salvarModeloFvs(dados) {
 async function lerVistorias(id) {
   const [lidas, nomes] = await Promise.all([
     todasAsLinhas(() => {
-      const consulta = supabase.from('fvs_vistorias').select(CAMPOS_VISTORIA).eq('obra_id', obraAtualBanco)
+      const consulta = supabase.from('fvs_vistorias').select(CAMPOS_VISTORIA).eq('obra_id', obraAtualId)
       return (id ? consulta.eq('id', id) : consulta).order('data', { ascending: false }).order('id')
     }),
     nomesDaQualidade(),
@@ -1322,7 +1308,7 @@ async function umaVistoria(id) {
 
 async function lerNCs({ id, vistoriaId } = {}) {
   const { data, error } = await todasAsLinhas(() => {
-    let consulta = supabase.from('nao_conformidades').select(CAMPOS_NC).eq('obra_id', obraAtualBanco)
+    let consulta = supabase.from('nao_conformidades').select(CAMPOS_NC).eq('obra_id', obraAtualId)
     if (id) consulta = consulta.eq('id', id)
     if (vistoriaId) consulta = consulta.eq('vistoria_id', vistoriaId)
     return consulta.order('codigo')
@@ -1335,19 +1321,19 @@ async function lerNCs({ id, vistoriaId } = {}) {
 }
 
 export async function listarVistoriasFvs() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   return lerVistorias()
 }
 
 // A vistoria leva uma cópia do checklist do modelo na versão de agora (o banco copia).
 export async function criarVistoriaFvs(dados) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = Object.values(errosDaNovaVistoria(dados))[0]
   if (motivo) return falha(motivo)
   const { data, error } = await supabase.from('fvs_vistorias')
-    .insert({ obra_id: obraAtualBanco, modelo_id: dados.modelo_id, ambiente: dados.ambiente.trim(), data: dados.data })
+    .insert({ obra_id: obraAtualId, modelo_id: dados.modelo_id, ambiente: dados.ambiente.trim(), data: dados.data })
     .select('id').single()
   if (error) return falha(mensagemDoBanco(error, { naoExiste: 'Modelo de FVS não encontrado.' }))
   return umaVistoria(data.id)
@@ -1355,7 +1341,7 @@ export async function criarVistoriaFvs(dados) {
 
 // OK ou N.A. NC entra só por registrarNaoConformidade (com a descrição).
 export async function responderItemFvs(vistoriaId, itemId, resposta) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const [v, ncs] = await Promise.all([umaVistoria(vistoriaId), lerNCs({ vistoriaId })])
   if (v.erro && v.erro !== 'Vistoria não encontrada nesta obra.') return v
@@ -1369,7 +1355,7 @@ export async function responderItemFvs(vistoriaId, itemId, resposta) {
 
 // Marca o item como NC e abre a não conformidade, juntos (uma função só no banco).
 export async function registrarNaoConformidade(vistoriaId, itemId, dados) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const [v, ncs] = await Promise.all([umaVistoria(vistoriaId), lerNCs({ vistoriaId })])
   if (v.erro) return v
@@ -1396,7 +1382,7 @@ export async function registrarNaoConformidade(vistoriaId, itemId, dados) {
 }
 
 export async function finalizarVistoriaFvs(id) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const v = await umaVistoria(id)
   if (v.erro) return v
@@ -1409,7 +1395,7 @@ export async function finalizarVistoriaFvs(id) {
 }
 
 export async function listarNaoConformidades() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   return lerNCs()
 }
@@ -1417,7 +1403,7 @@ export async function listarNaoConformidades() {
 // Aberta → Encaminhada → Corrigida → Fechada (ou Reprovar: volta para Encaminhada).
 // Quem e quando, na linha do tempo, vêm do banco.
 export async function moverNaoConformidade(id, para, dados = {}) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lida = await lerNCs({ id })
   if (lida.erro) return lida
@@ -1435,7 +1421,7 @@ export async function moverNaoConformidade(id, para, dados = {}) {
 async function lerObservacoes(id) {
   const [lidas, nomes] = await Promise.all([
     todasAsLinhas(() => {
-      const consulta = supabase.from('gemba_observacoes').select(CAMPOS_GEMBA).eq('obra_id', obraAtualBanco)
+      const consulta = supabase.from('gemba_observacoes').select(CAMPOS_GEMBA).eq('obra_id', obraAtualId)
       return (id ? consulta.eq('id', id) : consulta).order('data', { ascending: false }).order('id')
     }),
     nomesDaQualidade(),
@@ -1452,20 +1438,20 @@ async function umaObservacao(id) {
 }
 
 export async function listarObservacoesGemba() {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   return lerObservacoes()
 }
 
 export async function criarObservacaoGemba(dados) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = motivoParaNaoSalvarObservacao(dados)
   if (motivo) return falha(motivo)
   const foto = dados.foto_url ? await guardarFotoDaQualidade(dados.foto_url) : { caminho: null }
   if (foto.erro) return falha(foto.erro)
   const { data, error } = await supabase.from('gemba_observacoes').insert({
-    obra_id: obraAtualBanco, data: dados.data, local: dados.local.trim(), descricao: dados.descricao.trim(),
+    obra_id: obraAtualId, data: dados.data, local: dados.local.trim(), descricao: dados.descricao.trim(),
     causa_raiz: dados.causa_raiz?.trim() || null, acao: dados.acao?.trim() || null,
     desperdicios: [...new Set(dados.desperdicios)], responsavel: dados.responsavel.trim(), prazo: dados.prazo || null,
     foto_url: foto.caminho,
@@ -1479,7 +1465,7 @@ export async function criarObservacaoGemba(dados) {
 
 // Vai e volta entre as colunas. Resolvido ganha a data (o banco põe); sair de Resolvido apaga.
 export async function moverObservacaoGemba(id, para) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const lida = await umaObservacao(id)
   if (lida.erro && lida.erro !== 'Observação não encontrada nesta obra.') return lida
@@ -1492,9 +1478,9 @@ export async function moverObservacaoGemba(id, para) {
 }
 
 export async function excluirObservacaoGemba(id) {
-  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!obraAtualId) return falha(SEM_OBRA)
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
-  const { data, error } = await supabase.from('gemba_observacoes').delete().eq('id', id).eq('obra_id', obraAtualBanco)
+  const { data, error } = await supabase.from('gemba_observacoes').delete().eq('id', id).eq('obra_id', obraAtualId)
     .select('foto_url')
   if (error) return falha(mensagemDoBanco(error))
   if (!data.length) return falha('Só o Admin mestre e o Gerente apagam observações.')
@@ -1541,23 +1527,24 @@ export async function comparativoDasObras() {
   if (emObra.error) return { data: null, erro: ERRO_EQUIPAMENTOS }
   // Dinheiro de todas as obras que a pessoa vê (a RLS filtra): uma consulta por tabela, nunca por obra.
   const todas = (tabela, campos) => todasAsLinhas(() => supabase.from(tabela).select(campos).order('id'))
-  const [pagsT, notasT, vincsT, contratos] = await Promise.all([
+  const [obras, pagsT, notasT, vincsT, contratos] = await Promise.all([
+    todasAsLinhas(() => supabase.from('obras').select(CAMPOS_OBRA).order('nome').order('id')),
     todas('pagamentos', 'id, obra_id, fornecedor_id, valor, dispensa_motivo'), todas('notas_fiscais', 'id, obra_id, fornecedor_id, valor'),
     todas('pagamento_notas', 'obra_id, pagamento_id, nota_id, valor'), todas('obras_contratos', 'id, obra_id, valor_contrato'),
   ])
+  if (obras.error) return { data: null, erro: ERRO_OBRAS }
   if (pagsT.error || notasT.error || vincsT.error || contratos.error) return { data: null, erro: ERRO_DINHEIRO }
   const semNome = () => null
-  // Só as obras que a pessoa vê: a ponte guarda as que o banco devolveu (RLS) e têm par no exemplo.
-  const liberadas = new Set(ponte.values())
-  return ok(banco.obras.filter((o) => liberadas.has(o.id)).map((o) => {
-    const doObra = (lista) => lista.filter((x) => x.obra_id === idNoBanco(o.id))
-    const diario = doDia.data.find((d) => d.obra_id === idNoBanco(o.id))
+  // Só as obras que a pessoa vê (a RLS filtra); as contas por obra são feitas aqui, sem voltar ao banco.
+  return ok(obras.data.map((o) => {
+    const doObra = (lista) => lista.filter((x) => x.obra_id === o.id)
+    const diario = doDia.data.find((d) => d.obra_id === o.id)
     const vincs = doObra(vincsT.data)
     const pags = doObra(pagsT.data).map((p) => montarPagamento(p, vincs, semNome)).filter(pagamentoPendente)
     const notas = doObra(notasT.data).map((n) => montarNota(n, vincs, semNome)).filter(notaPendente)
-    const equip = emObra.data.filter((e) => e.obra_id === idNoBanco(o.id))
+    const equip = emObra.data.filter((e) => e.obra_id === o.id)
     return {
-      id: idNoBanco(o.id), codigo: o.codigo, nome: o.nome, tipo: o.tipo, situacao: o.situacao,
+      id: o.id, codigo: o.codigo, nome: o.nome, tipo: o.tipo, situacao: o.situacao,
       avanco: o.percentual_avanco,
       valor_contrato: Number(doObra(contratos.data)[0]?.valor_contrato ?? 0),
       diario_hoje: Boolean(diario),

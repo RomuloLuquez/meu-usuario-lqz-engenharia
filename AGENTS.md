@@ -54,9 +54,8 @@ Uma pergunta decide: **"isto continuaria verdade se a tela fosse outra?"**
   `lib` com `.js` explícito). É a única camada com teste.
 - **Não → `src/screens/*.jsx`.** Estado de interface, layout, o que se toca. A tela
   **pede a decisão à lib**; não decide.
-- `src/lib/dados.js` — **única porta do banco** (hoje lê o mock; na Etapa 7, o
-  Supabase). Nenhuma tela chama o Supabase nem o mock direto. Devolve sempre
-  `{ data, erro }`.
+- `src/lib/dados.js` — **única porta do banco** (o Supabase; o mock saiu em 14/12/2026).
+  Nenhuma tela chama o Supabase direto. Devolve sempre `{ data, erro }`.
 - `src/lib/situacoes.js` — as listas fechadas. **O texto é idêntico ao CHECK do banco**
   (ex.: `Paralisada`, não "Parada"). Mudou de um lado, muda do outro.
 
