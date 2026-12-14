@@ -11,7 +11,7 @@
 //
 // As datas são contadas a partir de hoje, para o exemplo não "envelhecer".
 // ============================================================
-import { hojeIso, somarDias, segundaDaSemana, dataBR } from './formato.js'
+import { hojeIso, somarDias, dataBR } from './formato.js'
 import { SITUACOES_PEDIDO } from './situacoes.js'
 
 // Vire para false na Etapa 7 (ler do Supabase).
@@ -19,13 +19,6 @@ export const USAR_MOCK = true
 
 const HOJE = hojeIso()
 const dia = (n) => somarDias(HOJE, n)
-const SEGUNDA = segundaDaSemana(HOJE)
-const naSemana = (n) => somarDias(SEGUNDA, n)
-const mesAtras = (n) => {
-  const [a, m] = HOJE.split('-').map(Number)
-  const d = new Date(a, m - 1 - n, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
-}
 
 export const mockProfiles = [
   { id: 'u-ricardo', nome: 'Ricardo Alves', email: 'ricardo@exemplo.com', role: 'Gestor', ativo: true },
@@ -70,163 +63,6 @@ export const mockFornecedores = [
   { id: 'f-pintura', nome: 'Pinturas Tom Certo', documento: '88.999.000/0001-07', telefone: '(00) 3333-0707', email: null },
   { id: 'f-hidraulica', nome: 'Hidráulica Gota', documento: '33.444.555/0001-08', telefone: null, email: null },
   { id: 'f-marmoraria', nome: 'Marmoraria Pedra Lisa', documento: '99.000.111/0001-09', telefone: null, email: null },
-]
-
-// Cronograma: só a Escola tem. O Apartamento mostra o estado vazio.
-export const mockServicos = [
-  { id: 's1', obra_id: 'o-emlr', item: '1.1', descricao: 'Demolição de piso', unidade: 'm²', quantidade: 800, inicio_previsto: '2026-09-01', fim_previsto: '2026-09-30', percentual_realizado: 100 },
-  { id: 's2', obra_id: 'o-emlr', item: '2.1', descricao: 'Troca de telhado', unidade: 'm²', quantidade: 1200, inicio_previsto: '2026-09-15', fim_previsto: '2026-12-15', percentual_realizado: 70 },
-  { id: 's3', obra_id: 'o-emlr', item: '3.1', descricao: 'Pintura acrílica', unidade: 'm²', quantidade: 4500, inicio_previsto: '2026-11-01', fim_previsto: '2027-01-31', percentual_realizado: 20 },
-  { id: 's4', obra_id: 'o-emlr', item: '4.1', descricao: 'Instalações elétricas', unidade: 'vb', quantidade: 1, inicio_previsto: '2026-10-01', fim_previsto: '2026-12-20', percentual_realizado: 80 },
-  { id: 's5', obra_id: 'o-emlr', item: '5.1', descricao: 'Esquadrias de alumínio', unidade: 'un', quantidade: 60, inicio_previsto: '2026-12-01', fim_previsto: '2027-01-31', percentual_realizado: 0 },
-  { id: 's6', obra_id: 'o-emlr', item: '6.1', descricao: 'Serviços gerais e limpeza', unidade: 'vb', quantidade: 1, inicio_previsto: '2026-09-01', fim_previsto: '2027-01-31', percentual_realizado: 50 },
-]
-
-// Preço: tabela separada, só o gestor lê.
-export const mockServicosPrecos = [
-  { id: 'sp1', obra_id: 'o-emlr', servico_id: 's1', preco_unitario: 18 },
-  { id: 'sp2', obra_id: 'o-emlr', servico_id: 's2', preco_unitario: 145 },
-  { id: 'sp3', obra_id: 'o-emlr', servico_id: 's3', preco_unitario: 22 },
-  { id: 'sp4', obra_id: 'o-emlr', servico_id: 's4', preco_unitario: 98000 },
-  { id: 'sp5', obra_id: 'o-emlr', servico_id: 's5', preco_unitario: 1650 },
-  { id: 'sp6', obra_id: 'o-emlr', servico_id: 's6', preco_unitario: 59600 },
-]
-
-// Uma semana já passada do Apartamento: n = quantas semanas atrás; cada linha
-// é [descrição, responsável, dia da semana (0 = segunda), situação, motivo].
-const semanaPassada = (n, linhas) => linhas.map(([descricao, responsavel, d, situacao, motivo = null], i) => ({
-  id: `a-s${n}-${i + 1}`, obra_id: 'o-apto302', semana_inicio: naSemana(-7 * n), servico_id: null,
-  descricao, responsavel, dia_previsto: naSemana(-7 * n + d), situacao, motivo,
-}))
-export const mockAtividades = [
-  // Apartamento (sem serviço ligado: não tem cronograma)
-  { id: 'a1', obra_id: 'o-apto302', semana_inicio: SEGUNDA, servico_id: null, descricao: 'Massa corrida na sala e cozinha', responsavel: 'Equipe do Zé', dia_previsto: naSemana(0), situacao: 'Concluída', motivo: null },
-  { id: 'a2', obra_id: 'o-apto302', semana_inicio: SEGUNDA, servico_id: null, descricao: 'Gesso no teto da sala', responsavel: 'Gesso Fino', dia_previsto: naSemana(3), situacao: 'Concluída', motivo: null },
-  { id: 'a3', obra_id: 'o-apto302', semana_inicio: SEGUNDA, servico_id: null, descricao: 'Instalar tomadas da cozinha', responsavel: 'Elétrica', dia_previsto: naSemana(5), situacao: 'Planejada', motivo: null },
-  { id: 'a4', obra_id: 'o-apto302', semana_inicio: SEGUNDA, servico_id: null, descricao: 'Primeira demão na suíte', responsavel: 'Equipe do Zé', dia_previsto: naSemana(5), situacao: 'Planejada', motivo: null },
-  // Apartamento: as 8 semanas anteriores (PPC subindo de 40% para 80%), com
-  // causas variadas nas "Não feita" para o Pareto dos Relatórios.
-  ...semanaPassada(8, [
-    ['Contrapiso da sala', 'Equipe do Zé', 0, 'Concluída'],
-    ['Chapisco da cozinha', 'Equipe do Zé', 1, 'Não feita', 'chuva'],
-    ['Retirar azulejo da área de serviço', 'Serventes', 2, 'Concluída'],
-    ['Rasgos para a fiação da sala', 'Elétrica', 3, 'Não feita', 'faltou mão de obra'],
-    ['Subir blocos para a área de serviço', 'Serventes', 4, 'Não feita', 'material não chegou'],
-  ]),
-  ...semanaPassada(7, [
-    ['Contrapiso da área de serviço', 'Equipe do Zé', 0, 'Concluída'],
-    ['Chapisco da cozinha', 'Equipe do Zé', 1, 'Não feita', 'chuva'],
-    ['Retirar entulho pelo elevador', 'Serventes', 2, 'Não feita', 'aguardando liberação do síndico'],
-    ['Rasgos para a fiação da sala', 'Elétrica', 3, 'Concluída'],
-  ]),
-  ...semanaPassada(6, [
-    ['Estrutura do drywall da sala', 'Drywall Prumo Certo', 0, 'Concluída'],
-    ['Chapisco da cozinha', 'Equipe do Zé', 1, 'Concluída'],
-    ['Reboco da parede da pia', 'Equipe do Zé', 2, 'Não feita', 'chuva'],
-    ['Passar eletrodutos da sala', 'Elétrica', 3, 'Concluída'],
-    ['Placas de drywall do quarto 1', 'Drywall Prumo Certo', 4, 'Não feita', 'material não chegou'],
-  ]),
-  ...semanaPassada(5, [
-    ['Reboco da parede da pia', 'Equipe do Zé', 0, 'Concluída'],
-    ['Placas de drywall do quarto 1', 'Drywall Prumo Certo', 1, 'Concluída'],
-    ['Furar a laje para o ralo', 'Hidráulica Gota', 2, 'Não feita', 'equipamento quebrado'],
-    ['Passar eletrodutos dos quartos', 'Elétrica', 3, 'Concluída'],
-    ['Juntas do drywall da sala', 'Drywall Prumo Certo', 4, 'Não feita', 'faltou mão de obra'],
-  ]),
-  ...semanaPassada(4, [
-    ['Juntas do drywall da sala', 'Drywall Prumo Certo', 0, 'Concluída'],
-    ['Furar a laje para o ralo', 'Hidráulica Gota', 0, 'Concluída'],
-    ['Reboco da cozinha, parede do fogão', 'Equipe do Zé', 1, 'Não feita', 'chuva'],
-    ['Sanca de gesso da sala', 'Gesso Fino', 2, 'Concluída'],
-    ['Passar fiação da sala', 'Elétrica', 3, 'Concluída'],
-    ['Teste do ramal da cozinha', 'Hidráulica Gota', 4, 'Não feita', 'serviço anterior atrasou'],
-  ]),
-  ...semanaPassada(3, [
-    ['Reboco da cozinha, parede do fogão', 'Equipe do Zé', 0, 'Concluída'],
-    ['Pontos de água da cozinha', 'Hidráulica Gota', 1, 'Concluída'],
-    ['Placas de drywall do quarto 2', 'Drywall Prumo Certo', 2, 'Não feita', 'material não chegou'],
-    ['Passar fiação dos quartos', 'Elétrica', 3, 'Concluída'],
-  ]),
-  ...semanaPassada(2, [
-    ['Placas de drywall do quarto 2', 'Drywall Prumo Certo', 0, 'Concluída'],
-    ['Juntas do drywall do quarto 2', 'Drywall Prumo Certo', 2, 'Concluída'],
-    ['Reboco das paredes da cozinha', 'Equipe do Zé', 1, 'Concluída'],
-    ['Subir o porcelanato pelo elevador', 'Serventes', 3, 'Não feita', 'aguardando liberação do síndico'],
-    ['Forro de gesso da cozinha', 'Gesso Fino', 4, 'Concluída'],
-  ]),
-  ...semanaPassada(1, [
-    ['Lixar paredes da suíte', 'Equipe do Zé', 0, 'Concluída'],
-    ['Regularizar contrapiso da área de serviço', 'Equipe do Zé', 1, 'Concluída'],
-    ['Vedar a janela da sala', 'Equipe do Zé', 2, 'Não feita', 'chuva'],
-    ['Fiação nova da cozinha', 'Elétrica', 3, 'Concluída'],
-    ['Retirar revestimento do banheiro social', 'Serventes', 4, 'Concluída'],
-  ]),
-  // Escola
-  { id: 'a5', obra_id: 'o-emlr', semana_inicio: SEGUNDA, servico_id: 's2', descricao: 'Telhado bloco B — terminar madeiramento', responsavel: 'Equipe do telhado', dia_previsto: naSemana(1), situacao: 'Concluída', motivo: null },
-  { id: 'a6', obra_id: 'o-emlr', semana_inicio: SEGUNDA, servico_id: 's3', descricao: 'Pintura salas 1 a 4', responsavel: 'Pintores', dia_previsto: naSemana(3), situacao: 'Em andamento', motivo: null },
-  { id: 'a7', obra_id: 'o-emlr', semana_inicio: SEGUNDA, servico_id: 's4', descricao: 'Fiação do bloco A', responsavel: 'Elétrica', dia_previsto: naSemana(2), situacao: 'Não feita', motivo: 'material não chegou' },
-  { id: 'a8', obra_id: 'o-emlr', semana_inicio: SEGUNDA, servico_id: 's6', descricao: 'Limpeza do pátio', responsavel: 'Serventes', dia_previsto: naSemana(4), situacao: 'Planejada', motivo: null },
-]
-
-// ------------------------------------------------------------
-// PLANEJAMENTO (Last Planner): a EAP. Uma lista só, lida pelas 4 abas
-// (EAP, Longo, Médio e Curto prazo). pai_id null = grupo; com pai_id =
-// subatividade. O código (1, 1.1...) NÃO é guardado: sai da ordem.
-// Situação: as mesmas do plano (SITUACOES_ATIVIDADE). "Impedida" não é
-// situação: é ter restrição aberta (mockRestricoes).
-// Semana atual no Apartamento: 6 atividades (4.2 entra acumulada, por
-// estar atrasada), 2 concluídas → PPC de 33%.
-// ------------------------------------------------------------
-export const mockEap = [
-  // Apartamento: a reforma completa
-  { id: 'p1', obra_id: 'o-apto302', pai_id: null, ordem: 1, titulo: 'Demolição', inicio: naSemana(-14), fim: naSemana(-10), percentual: 100, situacao: 'Concluída', responsavel: null, servico_id: null, motivo: null, arquivada: false },
-  { id: 'p1a', obra_id: 'o-apto302', pai_id: 'p1', ordem: 1, titulo: 'Retirar revestimento e piso da cozinha', inicio: naSemana(-14), fim: naSemana(-10), percentual: 100, situacao: 'Concluída', responsavel: 'Equipe do Zé', servico_id: null, motivo: null, arquivada: false },
-  { id: 'p2', obra_id: 'o-apto302', pai_id: null, ordem: 2, titulo: 'Hidráulica', inicio: naSemana(-3), fim: naSemana(2), percentual: 60, situacao: 'Em andamento', responsavel: null, servico_id: null, motivo: null, arquivada: false },
-  { id: 'p2a', obra_id: 'o-apto302', pai_id: 'p2', ordem: 1, titulo: 'Pontos de água da cozinha', inicio: naSemana(-3), fim: naSemana(1), percentual: 100, situacao: 'Concluída', responsavel: 'Hidráulica Silva', servico_id: null, motivo: null, arquivada: false },
-  { id: 'p2b', obra_id: 'o-apto302', pai_id: 'p2', ordem: 2, titulo: 'Teste de estanqueidade', inicio: naSemana(2), fim: naSemana(2), percentual: 0, situacao: 'Planejada', responsavel: 'Hidráulica Silva', servico_id: null, motivo: null, arquivada: false },
-  { id: 'p3', obra_id: 'o-apto302', pai_id: null, ordem: 3, titulo: 'Elétrica', inicio: naSemana(-3), fim: naSemana(4), percentual: 40, situacao: 'Em andamento', responsavel: null, servico_id: null, motivo: null, arquivada: false },
-  { id: 'p3a', obra_id: 'o-apto302', pai_id: 'p3', ordem: 1, titulo: 'Passar fiação nova', inicio: naSemana(-3), fim: naSemana(4), percentual: 60, situacao: 'Em andamento', responsavel: 'Elétrica', servico_id: null, motivo: null, arquivada: false },
-  { id: 'p3b', obra_id: 'o-apto302', pai_id: 'p3', ordem: 2, titulo: 'Instalar tomadas da cozinha', inicio: naSemana(3), fim: naSemana(4), percentual: 0, situacao: 'Planejada', responsavel: 'Elétrica', servico_id: null, motivo: null, arquivada: false },
-  { id: 'p4', obra_id: 'o-apto302', pai_id: null, ordem: 4, titulo: 'Reboco', inicio: naSemana(-7), fim: naSemana(0), percentual: 85, situacao: 'Em andamento', responsavel: null, servico_id: null, motivo: null, arquivada: false },
-  { id: 'p4a', obra_id: 'o-apto302', pai_id: 'p4', ordem: 1, titulo: 'Regularizar contrapiso da sala', inicio: naSemana(-7), fim: naSemana(-3), percentual: 70, situacao: 'Em andamento', responsavel: 'Equipe do Zé', servico_id: null, motivo: null, arquivada: false },
-  { id: 'p4b', obra_id: 'o-apto302', pai_id: 'p4', ordem: 2, titulo: 'Reboco das paredes da cozinha', inicio: naSemana(-4), fim: naSemana(0), percentual: 100, situacao: 'Concluída', responsavel: 'Equipe do Zé', servico_id: null, motivo: null, arquivada: false },
-  { id: 'p5', obra_id: 'o-apto302', pai_id: null, ordem: 5, titulo: 'Acabamento', inicio: naSemana(7), fim: naSemana(16), percentual: 0, situacao: 'Planejada', responsavel: null, servico_id: null, motivo: null, arquivada: false },
-  { id: 'p5a', obra_id: 'o-apto302', pai_id: 'p5', ordem: 1, titulo: 'Assentar porcelanato da cozinha', inicio: naSemana(7), fim: naSemana(11), percentual: 0, situacao: 'Planejada', responsavel: 'Equipe do Zé', servico_id: null, motivo: null, arquivada: false },
-  // Forro e drywall: um pouco atrasado (previsto x real separados na Curva S).
-  { id: 'p8', obra_id: 'o-apto302', pai_id: null, ordem: 6, titulo: 'Forro e drywall', inicio: naSemana(-42), fim: naSemana(21), percentual: 60, situacao: 'Em andamento', responsavel: null, servico_id: null, motivo: null, arquivada: false },
-  { id: 'p8a', obra_id: 'o-apto302', pai_id: 'p8', ordem: 1, titulo: 'Paredes de drywall da sala e dos quartos', inicio: naSemana(-42), fim: naSemana(-7), percentual: 80, situacao: 'Em andamento', responsavel: 'Drywall Prumo Certo', servico_id: null, motivo: null, arquivada: false },
-  { id: 'p8b', obra_id: 'o-apto302', pai_id: 'p8', ordem: 2, titulo: 'Forro e sancas de gesso', inicio: naSemana(-28), fim: naSemana(21), percentual: 40, situacao: 'Em andamento', responsavel: 'Gesso Fino', servico_id: null, motivo: null, arquivada: false },
-  // Escola: poucos registros, ligados aos serviços do cronograma
-  { id: 'p6', obra_id: 'o-emlr', pai_id: null, ordem: 1, titulo: 'Cobertura', inicio: naSemana(-4), fim: naSemana(9), percentual: 70, situacao: 'Em andamento', responsavel: null, servico_id: 's2', motivo: null, arquivada: false },
-  { id: 'p6a', obra_id: 'o-emlr', pai_id: 'p6', ordem: 1, titulo: 'Telhas do bloco B', inicio: naSemana(0), fim: naSemana(4), percentual: 30, situacao: 'Em andamento', responsavel: 'Equipe do telhado', servico_id: 's2', motivo: null, arquivada: false },
-  { id: 'p7', obra_id: 'o-emlr', pai_id: null, ordem: 2, titulo: 'Quadro elétrico do bloco A', inicio: naSemana(1), fim: naSemana(3), percentual: 0, situacao: 'Planejada', responsavel: 'Elétrica', servico_id: 's4', motivo: null, arquivada: false },
-]
-
-// Calendário de trabalho de cada obra (somam aos feriados nacionais).
-// O Apartamento não tem: usa o padrão (segunda a sexta). A Escola trabalha
-// sábado e tem um feriado municipal inventado.
-export const mockCalendarios = [
-  { id: 'cal1', obra_id: 'o-emlr', dias: [1, 2, 3, 4, 5, 6], feriados: [naSemana(1)] },
-]
-
-// Restrições (impedimentos) do Lookahead. semana_inicio = a coluna
-// (segunda-feira) em que ela aparece no quadro.
-export const mockRestricoes = [
-  { id: 'r1', obra_id: 'o-apto302', atividade_id: 'p2b', descricao: 'Alugar bomba de teste de pressão', tipo: 'Equipamento', prazo: naSemana(1), responsavel: 'Ricardo Alves', semana_inicio: SEGUNDA, resolvida: false },
-  { id: 'r2', obra_id: 'o-apto302', atividade_id: 'p3b', descricao: 'Tomadas 20 A não chegaram', tipo: 'Material', prazo: naSemana(2), responsavel: 'Josué Pereira', semana_inicio: SEGUNDA, resolvida: false },
-  { id: 'r3', obra_id: 'o-apto302', atividade_id: 'p5a', descricao: 'Cliente escolher o porcelanato', tipo: 'Projeto', prazo: naSemana(4), responsavel: 'Ricardo Alves', semana_inicio: naSemana(7), resolvida: false },
-  { id: 'r4', obra_id: 'o-apto302', atividade_id: 'p4b', descricao: 'Liberar elevador de carga com o síndico', tipo: 'Logística', prazo: naSemana(-5), responsavel: 'Josué Pereira', semana_inicio: naSemana(-7), resolvida: true },
-  { id: 'r6', obra_id: 'o-apto302', atividade_id: 'p4a', descricao: 'Equipe do contrapiso só volta depois de outra obra', tipo: 'Mão de Obra', prazo: naSemana(-3), responsavel: 'Ricardo Alves', semana_inicio: naSemana(-7), resolvida: false },
-  { id: 'r7', obra_id: 'o-apto302', atividade_id: 'p3b', descricao: 'Desligar o disjuntor geral com o síndico avisado', tipo: 'Segurança', prazo: naSemana(9), responsavel: 'Josué Pereira', semana_inicio: naSemana(14), resolvida: false },
-  { id: 'r5', obra_id: 'o-emlr', atividade_id: 'p7', descricao: 'Projeto do quadro sem aprovação da prefeitura', tipo: 'Projeto', prazo: naSemana(1), responsavel: 'Camila Duarte', semana_inicio: SEGUNDA, resolvida: false },
-]
-
-// Medições: só a Escola tem.
-export const mockMedicoes = [
-  { id: 'md1', obra_id: 'o-emlr', mes_referencia: mesAtras(3), situacao: 'Aprovada' },
-  { id: 'md2', obra_id: 'o-emlr', mes_referencia: mesAtras(2), situacao: 'Aprovada' },
-  { id: 'md3', obra_id: 'o-emlr', mes_referencia: mesAtras(1), situacao: 'Enviada' },
-  { id: 'md4', obra_id: 'o-emlr', mes_referencia: mesAtras(0), situacao: 'Rascunho' },
 ]
 
 // ── Materiais (Fase 4) ─────────────────────────────────────────
@@ -311,7 +147,7 @@ export const mockMovimentos = [
 
 // ── Contratos de empreiteiros e suas medições ────────────────────
 // Não confundir com o contrato da obra (o valor com o cliente, no banco) nem com
-// mockMedicoes (a medição do cliente). Aqui é o que a obra paga a quem executa.
+// a medição do cliente (no banco). Aqui é o que a obra paga a quem executa.
 // Apartamento: um em cada coluna; Gesso (Global, R$ 30.000,00, 1 boletim de
 // R$ 12.000,00 = 40%) e Drywall (Por escopo, R$ 30.000,00, 2 boletins de
 // R$ 9.200,00 e R$ 9.000,00 = R$ 18.200,00, 60,7%) ativos; Elétrica concluída

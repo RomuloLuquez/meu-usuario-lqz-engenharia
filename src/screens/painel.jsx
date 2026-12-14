@@ -25,6 +25,7 @@ export function Painel({ goto, perfil }) {
   // Sem o módulo Diário, o banco não devolve o diário: não dá para dizer que falta.
   const veDiario = moduloVisivel(perfil, 'diario')
   const veEquipamentos = moduloVisivel(perfil, 'equipamentos')
+  const vePlanejamento = moduloVisivel(perfil, 'planejamento')
   const pendencias = []
   if (veDiario && !r.diario) pendencias.push({ chave: 'diario', texto: 'Diário de hoje não lançado', cor: 'crit', tela: 'diario-hoje' })
   if (veEquipamentos) r.alertasLocacao.forEach((e) => pendencias.push({
@@ -32,7 +33,7 @@ export function Painel({ goto, perfil }) {
     texto: `${e.nome}: ${e.alerta === 'vencida' ? 'devolução venceu' : 'devolver até'} ${dataCurta(e.devolver_ate)}`,
     cor: e.alerta === 'vencida' ? 'crit' : 'aten',
   }))
-  r.naoFeitas.forEach((a) => pendencias.push({ chave: a.id, texto: `Não feita: ${a.descricao}${a.motivo ? ` (${a.motivo})` : ''}`, cor: 'crit', tela: 'planejamento', params: { aba: 'Curto prazo' } }))
+  if (vePlanejamento) r.naoFeitas.forEach((a) => pendencias.push({ chave: a.id, texto: `Não feita: ${a.descricao}${a.motivo ? ` (${a.motivo})` : ''}`, cor: 'crit', tela: 'planejamento', params: { aba: 'Curto prazo' } }))
   const temConciliacao = c.pagamentosSemNota + c.notasSemPagamento > 0
 
   return (
@@ -63,8 +64,8 @@ export function Painel({ goto, perfil }) {
             cor={r.alertasLocacao.some((e) => e.alerta === 'vencida') ? 'crit' : r.alertasLocacao.length ? 'aten' : ''}
             extra={r.alertasLocacao.length ? `${r.alertasLocacao.length} ${r.alertasLocacao.length > 1 ? "locações" : "locação"} com alerta` : `${r.equipamentosEmUso} em uso`}
             onClick={() => goto('equipamentos')} />}
-          <Numero rotulo="Semana" valor={`${r.semanaFeitas}/${r.semanaTotal}`} cor={r.naoFeitas.length ? 'crit' : 'ok'}
-            extra={r.naoFeitas.length ? `${r.naoFeitas.length} não feita` : 'atividades concluídas'} onClick={() => goto('planejamento', { aba: 'Curto prazo' })} />
+          {vePlanejamento && <Numero rotulo="Semana" valor={`${r.semanaFeitas}/${r.semanaTotal}`} cor={r.naoFeitas.length ? 'crit' : 'ok'}
+            extra={r.naoFeitas.length ? `${r.naoFeitas.length} não feita` : 'atividades concluídas'} onClick={() => goto('planejamento', { aba: 'Curto prazo' })} />}
         </div>
 
         <div className="dois">

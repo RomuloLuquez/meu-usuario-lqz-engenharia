@@ -4,6 +4,7 @@ import {
   proximaOrdem, errosDaAtividade, motivoParaNaoSalvarAtividade,
   textoDosDias, errosDoCalendario, arrumarFeriados, previstoHoje, comAvanco, avancoGeral, lerPercentual, escalaDoCronograma,
   semanasDoLookahead, semanaDaRestricao, podeVoltarSemana, semanaAoMover, semanaAtualDaRestricao, quadroDeRestricoes, responsaveisDasRestricoes, errosDaRestricao,
+  motivoParaNaoPendurar, mensagemDoPlanejamento,
 } from '../src/lib/planejamento.js'
 
 let ok = 0
@@ -186,6 +187,28 @@ conferir('responsáveis sem repetir, em ordem', responsaveisDasRestricoes(R), ['
 conferir('restrição vazia: todos os avisos', Object.keys(errosDaRestricao({})), ['atividade_id', 'descricao', 'tipo', 'prazo', 'responsavel'])
 conferir('restrição: tipo fora da lista', errosDaRestricao({ atividade_id: 'x', descricao: 'a', tipo: 'Clima', prazo: HOJE, responsavel: 'Ana' }), { tipo: 'Escolha o tipo.' })
 conferir('restrição completa: sem aviso', errosDaRestricao({ atividade_id: 'x', descricao: ' a ', tipo: 'Mão de Obra', prazo: HOJE, responsavel: 'Ana' }), {})
+
+// Onde a atividade da EAP pode ficar (veio de tests/dados-planejamento.mjs quando a EAP foi para o banco)
+const ARV = [
+  { id: 'g1', pai_id: null, ordem: 1, titulo: 'Hidráulica', arquivada: false },
+  { id: 'g1a', pai_id: 'g1', ordem: 1, titulo: 'Tubos', arquivada: false },
+  { id: 'g2', pai_id: null, ordem: 2, titulo: 'Elétrica', arquivada: true },
+  { id: 'g2a', pai_id: 'g2', ordem: 1, titulo: 'Fiação', arquivada: false },
+]
+conferir('pendurar: na raiz pode', motivoParaNaoPendurar(ARV, null, null), null)
+conferir('pendurar: dentro de ativa pode', motivoParaNaoPendurar(ARV, null, 'g1'), null)
+conferir('pendurar: não fica dentro de arquivada', motivoParaNaoPendurar(ARV, null, 'g2'), 'A atividade escolhida para ficar dentro não está nesta obra.')
+conferir('pendurar: nem dentro de filha de arquivada (bug da revisão)', motivoParaNaoPendurar(ARV, null, 'g2a'), 'A atividade escolhida para ficar dentro não está nesta obra.')
+conferir('pendurar: nem dentro de atividade que não existe nesta obra', motivoParaNaoPendurar(ARV, null, 'outra-obra'), 'A atividade escolhida para ficar dentro não está nesta obra.')
+conferir('pendurar: grupo não fica dentro da própria filha', motivoParaNaoPendurar(ARV, ARV[0], 'g1a'), 'Uma atividade não pode ficar dentro dela mesma.')
+conferir('pendurar: nem dentro de si', motivoParaNaoPendurar(ARV, ARV[0], 'g1'), 'Uma atividade não pode ficar dentro dela mesma.')
+conferir('pendurar: filha da arquivada continua onde está ao editar', motivoParaNaoPendurar(ARV, ARV[3], 'g2'), null)
+
+// Mensagens do banco
+conferir('RLS vira frase de permissão', mensagemDoPlanejamento({ code: '42501', message: 'new row violates row-level security policy' }), 'Você não tem permissão para fazer isso nesta obra.')
+conferir('trava do banco passa o texto', mensagemDoPlanejamento({ code: '23514', message: 'O serviço escolhido não está nesta obra.' }), 'O serviço escolhido não está nesta obra.')
+conferir('CHECK em inglês não aparece', mensagemDoPlanejamento({ code: '23514', message: 'new row violates check constraint "x"' }), 'Algum campo está com valor inválido. Confira e tente de novo.')
+conferir('sem internet', mensagemDoPlanejamento({ message: 'TypeError: Failed to fetch' }).startsWith('Sem conexão'), true)
 
 console.log(`${ok}/${tot} — planejamento`)
 if (ok !== tot) process.exit(1)

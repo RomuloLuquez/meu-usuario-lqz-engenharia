@@ -27,7 +27,7 @@ import { motivoParaNaoSalvarDiario, mensagemDoDiario, caminhoDaFoto, mensagemDaF
 import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade, quantidadeNoAlmoxarifado } from './materiais.js'
 import { saldoDosMovimentos, insumoCritico, saidaNaEntrega, motivoParaNaoBaixar } from './estoque.js'
 import {
-  motivoParaNaoSalvarAtividade, descendentes, proximaOrdem, montarArvore, lerPercentual, ERRO_PERCENTUAL,
+  motivoParaNaoSalvarAtividade, motivoParaNaoPendurar, mensagemDoPlanejamento, proximaOrdem, montarArvore, lerPercentual, ERRO_PERCENTUAL,
   errosDoCalendario, arrumarFeriados, DIAS_DE_TRABALHO_PADRAO,
   motivoParaNaoSalvarRestricao, semanaDaRestricao, semanaAoMover, semanaAtualDaRestricao,
 } from './planejamento.js'
@@ -54,11 +54,8 @@ const [GEMBA_PENDENTE, , GEMBA_RESOLVIDO] = SITUACOES_GEMBA
 const banco = structuredClone({
   profiles: mock.mockProfiles, obras: mock.mockObras,
   membros: mock.mockMembros, fornecedores: mock.mockFornecedores,
-  servicos: mock.mockServicos, precos: mock.mockServicosPrecos,
-  atividades: mock.mockAtividades, medicoes: mock.mockMedicoes,
   materiais: mock.mockMateriais, pedidos: mock.mockPedidos, pedidoHistorico: mock.mockPedidoHistorico,
   insumos: mock.mockInsumos, movimentos: mock.mockMovimentos,
-  eap: mock.mockEap, calendarios: mock.mockCalendarios, restricoes: mock.mockRestricoes,
   contratosEmpreiteiro: mock.mockContratosEmpreiteiro, itensContratoEmpreiteiro: mock.mockItensContratoEmpreiteiro,
   boletinsEmpreiteiro: mock.mockBoletinsEmpreiteiro, linhasBoletimEmpreiteiro: mock.mockLinhasBoletimEmpreiteiro,
   pendencias: mock.mockPendencias,
@@ -510,178 +507,242 @@ export async function listarEquipamentos({ incluirDevolvidos = false } = {}) {
   })), erro: null }
 }
 
-export function listarAtividadesDaSemana(semanaInicio) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const servico = (id) => banco.servicos.find((s) => s.id === id)
-  return ok(daObra(banco.atividades)
-    .filter((a) => a.semana_inicio === semanaInicio)
-    .map((a) => ({ ...a, servico_item: servico(a.servico_id)?.item ?? null }))
-    .sort((a, b) => (a.dia_previsto ?? '').localeCompare(b.dia_previsto ?? '')))
+// ── Planejamento, serviços e medição (do banco desde a Fase 4) ──
+// A RLS decide: Planejamento para quem tem o módulo; as atividades da semana também para quem
+// tem o Diário (o Diário de hoje marca feito/não feito); medição e preços só com o módulo Obras.
+// Os gatilhos do banco garantem que nada muda de obra nem aponta para linha de outra obra.
+const ERRO_PLANEJAMENTO = 'Não foi possível carregar o planejamento. Confira a internet e tente de novo.'
+const CAMPOS_EAP = 'id, obra_id, pai_id, ordem, titulo, inicio, fim, percentual, situacao, responsavel, servico_id, motivo, arquivada'
+const CAMPOS_ATIVIDADE = 'id, obra_id, semana_inicio, servico_id, descricao, responsavel, dia_previsto, situacao, motivo, servico:servicos(item)'
+const CAMPOS_RESTRICAO = 'id, obra_id, atividade_id, descricao, tipo, prazo, responsavel, semana_inicio, resolvida'
+const naoGravou = (error) => ({ data: null, erro: mensagemDoPlanejamento(error) })
+const daEap = (a) => ({ ...a, percentual: Number(a.percentual) })
+const daAtividade = ({ servico, ...a }) => ({ ...a, servico_item: servico?.item ?? null })
+
+// Atividades da semana (curto prazo); sem semana, todas da obra (relatórios).
+async function lerAtividades(semanaInicio) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lidas = await todasAsLinhas(() => {
+    const consulta = supabase.from('atividades').select(CAMPOS_ATIVIDADE).eq('obra_id', obraAtualBanco)
+    return (semanaInicio ? consulta.eq('semana_inicio', semanaInicio) : consulta).order('dia_previsto').order('id')
+  })
+  if (lidas.error) return { data: null, erro: ERRO_PLANEJAMENTO }
+  return { data: lidas.data.map(daAtividade), erro: null }
 }
 
-export function mudarSituacaoDaAtividade(id, situacao, motivo = null) {
-  const a = daObra(banco.atividades).find((x) => x.id === id)
-  if (!a) return falha('Atividade não encontrada nesta obra.')
+export const listarAtividadesDaSemana = (semanaInicio) => lerAtividades(semanaInicio)
+
+export async function mudarSituacaoDaAtividade(id, situacao, motivo = null) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   if (situacao === 'Não feita' && !motivo?.trim()) return falha('Diga o motivo de não ter sido feita.')
-  a.situacao = situacao
-  a.motivo = situacao === 'Não feita' ? motivo.trim() : null
+  const { data, error } = await supabase.from('atividades')
+    .update({ situacao, motivo: situacao === 'Não feita' ? motivo.trim() : null })
+    .eq('id', id).eq('obra_id', obraAtualBanco).select('id')
+  if (error) return naoGravou(error)
+  if (!data.length) return falha('Atividade não encontrada nesta obra.')
   return ok(true)
 }
 
-// Sem preço: o engenheiro de campo também lê o cronograma.
-export function listarServicos() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.servicos).sort((a, b) => a.item.localeCompare(b.item, 'pt-BR', { numeric: true })))
+// Sem preço: quem vê o planejamento ou o diário também lê as quantidades.
+export async function listarServicos() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lidos = await todasAsLinhas(() => supabase.from('servicos')
+    .select('id, obra_id, item, descricao, unidade, quantidade, inicio_previsto, fim_previsto, percentual_realizado')
+    .eq('obra_id', obraAtualBanco).order('id'))
+  if (lidos.error) return { data: null, erro: ERRO_PLANEJAMENTO }
+  return ok(lidos.data
+    .map((s) => ({ ...s, quantidade: Number(s.quantidade), percentual_realizado: Number(s.percentual_realizado) }))
+    .sort((a, b) => a.item.localeCompare(b.item, 'pt-BR', { numeric: true })))
 }
 
-// ── Planejamento: a EAP (Gestor e Engenheiro de Campo; sem preço) ──
+// ── Planejamento: a EAP ──
 // Uma lista só por obra, lida pelas quatro abas. A árvore e o código
 // (1, 1.1...) são montados em src/lib/planejamento.js.
-export function listarEap() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.eap))
+export async function listarEap() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lidas = await todasAsLinhas(() => supabase.from('eap_atividades').select(CAMPOS_EAP)
+    .eq('obra_id', obraAtualBanco).order('ordem').order('id'))
+  if (lidas.error) return { data: null, erro: ERRO_PLANEJAMENTO }
+  return { data: lidas.data.map(daEap), erro: null }
 }
 
 // Cria (sem `id`) ou edita (com `id`) título, datas e onde a atividade fica.
-export function salvarAtividadeDaEap(dados) {
-  if (!obraAtualId) return falha(SEM_OBRA)
+export async function salvarAtividadeDaEap(dados) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
   const motivo = motivoParaNaoSalvarAtividade(dados)
   if (motivo) return falha(motivo)
-  const lista = daObra(banco.eap)
+  const lida = await listarEap()
+  if (lida.erro) return lida
+  const lista = lida.data
   const paiId = dados.pai_id || null
   const atual = dados.id ? lista.find((x) => x.id === dados.id) : null
   if (dados.id && !atual) return falha('Atividade não encontrada nesta obra.')
-  // A mãe nova tem que estar ativa: nem arquivada, nem dentro de uma arquivada.
-  if (paiId && paiId !== atual?.pai_id && !montarArvore(lista).some((x) => x.id === paiId)) {
-    return falha('A atividade escolhida para ficar dentro não está nesta obra.')
-  }
-  if (atual && paiId && (paiId === atual.id || descendentes(lista, atual.id).has(paiId))) {
-    return falha('Uma atividade não pode ficar dentro dela mesma.')
-  }
+  const naoPendura = motivoParaNaoPendurar(lista, atual, paiId)
+  if (naoPendura) return falha(naoPendura)
   const campos = { titulo: dados.titulo.trim(), inicio: dados.inicio, fim: dados.fim, pai_id: paiId }
-  if (atual) {
-    if (paiId !== atual.pai_id) campos.ordem = proximaOrdem(lista, paiId)
-    Object.assign(atual, campos)
-    return ok(atual)
-  }
-  const nova = {
-    id: novoId('p'), obra_id: obraAtualId, ordem: proximaOrdem(lista, paiId), ...campos,
-    percentual: 0, situacao: 'Planejada', responsavel: null, servico_id: null, motivo: null, arquivada: false,
-  }
-  banco.eap.push(nova)
-  return ok(nova)
+  const gravado = atual
+    ? await supabase.from('eap_atividades')
+      .update(paiId !== atual.pai_id ? { ...campos, ordem: proximaOrdem(lista, paiId) } : campos)
+      .eq('id', atual.id).eq('obra_id', obraAtualBanco).select(CAMPOS_EAP).maybeSingle()
+    : await supabase.from('eap_atividades')
+      .insert({ obra_id: obraAtualBanco, ordem: proximaOrdem(lista, paiId), ...campos })
+      .select(CAMPOS_EAP).single()
+  if (gravado.error) return naoGravou(gravado.error)
+  if (!gravado.data) return falha('Atividade não encontrada nesta obra.')
+  return ok(daEap(gravado.data))
 }
 
 // Arquivar não apaga: a atividade e as filhas saem das listas e voltam ao desarquivar.
-export function arquivarAtividadeDaEap(id, arquivada) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const a = daObra(banco.eap).find((x) => x.id === id)
-  if (!a) return falha('Atividade não encontrada nesta obra.')
-  a.arquivada = Boolean(arquivada)
-  return ok(a)
+export async function arquivarAtividadeDaEap(id, arquivada) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('eap_atividades').update({ arquivada: Boolean(arquivada) })
+    .eq('id', id).eq('obra_id', obraAtualBanco).select(CAMPOS_EAP).maybeSingle()
+  if (error) return naoGravou(error)
+  if (!data) return falha('Atividade não encontrada nesta obra.')
+  return ok(daEap(data))
 }
 
 // Avanço real (%) de uma atividade sem filhas ativas. O do grupo é calculado
 // pelas de dentro (comAvanco) e não se digita.
-export function atualizarPercentualDaEap(id, texto) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const lista = daObra(banco.eap)
-  const a = montarArvore(lista).find((x) => x.id === id)
-  if (!a) return falha('Atividade não encontrada nesta obra.')
+export async function atualizarPercentualDaEap(id, texto) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  const lida = await listarEap()
+  if (lida.erro) return lida
+  const lista = lida.data
+  if (!montarArvore(lista).some((x) => x.id === id)) return falha('Atividade não encontrada nesta obra.')
   if (lista.some((x) => x.pai_id === id && !x.arquivada)) {
     return falha('O avanço do grupo é calculado pelas subatividades.')
   }
   const percentual = lerPercentual(texto)
   if (percentual === null) return falha(ERRO_PERCENTUAL)
-  const salvo = lista.find((x) => x.id === id)
-  salvo.percentual = percentual
-  return ok(salvo)
+  const { data, error } = await supabase.from('eap_atividades').update({ percentual })
+    .eq('id', id).eq('obra_id', obraAtualBanco).select(CAMPOS_EAP).maybeSingle()
+  if (error) return naoGravou(error)
+  if (!data) return falha('Atividade não encontrada nesta obra.')
+  return ok(daEap(data))
 }
 
 // Calendário de trabalho da obra (dias da semana e feriados próprios).
 // Obra sem calendário salvo usa o padrão: segunda a sexta.
-export function buscarCalendario() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const c = daObra(banco.calendarios)[0]
-  return ok({ dias: c?.dias ?? DIAS_DE_TRABALHO_PADRAO, feriados: c?.feriados ?? [] })
+export async function buscarCalendario() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('obras_calendario').select('dias, feriados')
+    .eq('obra_id', obraAtualBanco).maybeSingle()
+  if (error) return { data: null, erro: ERRO_PLANEJAMENTO }
+  return ok({ dias: data?.dias ?? DIAS_DE_TRABALHO_PADRAO, feriados: data?.feriados ?? [] })
 }
 
-export function salvarCalendario(dados) {
-  if (!obraAtualId) return falha(SEM_OBRA)
+// Um calendário por obra: salvar de novo atualiza o mesmo (unique no banco).
+export async function salvarCalendario(dados) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   const motivo = Object.values(errosDoCalendario(dados))[0]
   if (motivo) return falha(motivo)
   const campos = { dias: [...new Set(dados.dias)].sort((a, b) => a - b), feriados: arrumarFeriados(dados.feriados) }
-  const c = daObra(banco.calendarios)[0]
-  if (c) Object.assign(c, campos)
-  else banco.calendarios.push({ id: novoId('cal'), obra_id: obraAtualId, ...campos })
-  return ok(campos)
+  const { data, error } = await supabase.from('obras_calendario')
+    .upsert({ obra_id: obraAtualBanco, ...campos }, { onConflict: 'obra_id' }).select('dias, feriados').single()
+  if (error) return naoGravou(error)
+  return ok(data)
 }
 
 // ── Restrições do Lookahead (Médio prazo) ─────────────────────
-export function listarRestricoes() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.restricoes))
+export async function listarRestricoes() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lidas = await todasAsLinhas(() => supabase.from('restricoes').select(CAMPOS_RESTRICAO)
+    .eq('obra_id', obraAtualBanco).order('id'))
+  if (lidas.error) return { data: null, erro: ERRO_PLANEJAMENTO }
+  return { data: lidas.data, erro: null }
+}
+
+async function lerRestricao(id) {
+  const { data, error } = await supabase.from('restricoes').select(CAMPOS_RESTRICAO)
+    .eq('id', id).eq('obra_id', obraAtualBanco).maybeSingle()
+  if (error) return { data: null, erro: ERRO_PLANEJAMENTO }
+  if (!data) return falha('Restrição não encontrada nesta obra.')
+  return { data, erro: null }
+}
+
+async function gravarRestricao(id, campos) {
+  const { data, error } = await supabase.from('restricoes').update(campos)
+    .eq('id', id).eq('obra_id', obraAtualBanco).select(CAMPOS_RESTRICAO).maybeSingle()
+  if (error) return naoGravou(error)
+  if (!data) return falha('Restrição não encontrada nesta obra.')
+  return ok(data)
 }
 
 // Cria ou edita. A atividade tem de ser ativa e desta obra. A semana da
 // restrição nova é a da atividade (nunca antes desta); editar não muda a semana.
-export function salvarRestricao(dados) {
-  if (!obraAtualId) return falha(SEM_OBRA)
+export async function salvarRestricao(dados) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
   const motivo = motivoParaNaoSalvarRestricao(dados)
   if (motivo) return falha(motivo)
-  const atividade = montarArvore(daObra(banco.eap)).find((a) => a.id === dados.atividade_id)
+  const lida = await listarEap()
+  if (lida.erro) return lida
+  const atividade = montarArvore(lida.data).find((a) => a.id === dados.atividade_id)
   if (!atividade) return falha('A atividade escolhida não está ativa nesta obra.')
   const campos = {
     atividade_id: atividade.id, descricao: dados.descricao.trim(), tipo: dados.tipo,
     prazo: dados.prazo, responsavel: dados.responsavel.trim(),
   }
-  if (dados.id) {
-    const r = daObra(banco.restricoes).find((x) => x.id === dados.id)
-    if (!r) return falha('Restrição não encontrada nesta obra.')
-    Object.assign(r, campos)
-    return ok(r)
-  }
-  const nova = { id: novoId('r'), obra_id: obraAtualId, ...campos, semana_inicio: semanaDaRestricao(atividade, hojeIso()), resolvida: false }
-  banco.restricoes.push(nova)
-  return ok(nova)
+  if (dados.id) return gravarRestricao(dados.id, campos)
+  const { data, error } = await supabase.from('restricoes')
+    .insert({ obra_id: obraAtualBanco, ...campos, semana_inicio: semanaDaRestricao(atividade, hojeIso()), resolvida: false })
+    .select(CAMPOS_RESTRICAO).single()
+  if (error) return naoGravou(error)
+  return ok(data)
 }
 
-export function resolverRestricao(id, resolvida) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const r = daObra(banco.restricoes).find((x) => x.id === id)
-  if (!r) return falha('Restrição não encontrada nesta obra.')
+export async function resolverRestricao(id, resolvida) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const lida = await lerRestricao(id)
+  if (lida.erro) return lida
   // Resolvida em semana passada sumiria do quadro (e não daria para reabrir):
   // ela foi resolvida nesta semana, então fica nesta.
-  if (resolvida) r.semana_inicio = semanaAtualDaRestricao(r, hojeIso())
-  r.resolvida = Boolean(resolvida)
-  return ok(r)
+  const campos = { resolvida: Boolean(resolvida) }
+  if (resolvida) campos.semana_inicio = semanaAtualDaRestricao(lida.data, hojeIso())
+  return gravarRestricao(id, campos)
 }
 
 // passo: -1 (semana anterior) ou +1 (próxima). Não volta para antes desta semana.
-export function moverRestricao(id, passo) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const r = daObra(banco.restricoes).find((x) => x.id === id)
-  if (!r) return falha('Restrição não encontrada nesta obra.')
+export async function moverRestricao(id, passo) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
   if (passo !== 1 && passo !== -1) return falha('Movimento inválido.')
-  const semana = semanaAoMover(r, passo, hojeIso())
+  const lida = await lerRestricao(id)
+  if (lida.erro) return lida
+  const semana = semanaAoMover(lida.data, passo, hojeIso())
   if (!semana) return falha('A restrição já está na semana atual.')
-  r.semana_inicio = semana
-  return ok(r)
+  return gravarRestricao(id, { semana_inicio: semana })
 }
 
-// Apagar de vez: só para restrição lançada por engano (a tela pede confirmação).
+// Apagar de vez: só para restrição lançada por engano (a tela pede confirmação), e só a gestão.
 // A resolvida fica no histórico: marque como resolvida em vez de excluir.
-export function excluirRestricao(id) {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  const r = daObra(banco.restricoes).find((x) => x.id === id)
-  if (!r) return falha('Restrição não encontrada nesta obra.')
-  banco.restricoes = banco.restricoes.filter((x) => x.id !== id)
+export async function excluirRestricao(id) {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('restricoes').delete()
+    .eq('id', id).eq('obra_id', obraAtualBanco).select('id')
+  if (error) return naoGravou(error)
+  if (!data.length) return falha('Só o Admin mestre e o Gerente excluem restrição. Marque como resolvida.')
   return ok({ id })
 }
 
-export function listarMedicoes() {
-  if (!obraAtualId) return falha(SEM_OBRA)
-  return ok(daObra(banco.medicoes).sort((a, b) => b.mes_referencia.localeCompare(a.mes_referencia)))
+// Medições do cliente: só com o módulo Obras (é dinheiro).
+export async function listarMedicoes() {
+  if (!obraAtualBanco) return falha(SEM_OBRA)
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('medicoes').select('id, obra_id, mes_referencia, situacao')
+    .eq('obra_id', obraAtualBanco).order('mes_referencia', { ascending: false })
+  if (error) return { data: null, erro: ERRO_PLANEJAMENTO }
+  return ok(data)
 }
 
 // ── Contratos de empreiteiros (só o gestor) ───────────────────
@@ -945,7 +1006,9 @@ export async function resumoDoPainel(semanaInicio) {
   const lidos = await listarEquipamentos()
   if (lidos.erro) return lidos
   const equipamentos = lidos.data
-  const atividades = daObra(banco.atividades).filter((a) => a.semana_inicio === semanaInicio)
+  const lidasAtividades = await lerAtividades(semanaInicio)
+  if (lidasAtividades.erro) return lidasAtividades
+  const atividades = lidasAtividades.data
   const lidaConciliacao = await resumoDaConciliacao()
   if (lidaConciliacao.erro) return lidaConciliacao
   const conciliacao = lidaConciliacao.data
@@ -971,11 +1034,14 @@ export async function resumoDoPainel(semanaInicio) {
 export async function dadosDoBi() {
   if (!obraAtualId) return falha(SEM_OBRA)
   const obra = banco.obras.find((o) => o.id === obraAtualId)
+  const [eap, calendario, atividades] = await Promise.all([listarEap(), buscarCalendario(), lerAtividades()])
+  const comErro = [eap, calendario, atividades].find((r) => r.erro)
+  if (comErro) return comErro
   return ok({
     obra,
-    eap: daObra(banco.eap),
-    calendario: (await buscarCalendario()).data,
-    atividades: daObra(banco.atividades),
+    eap: eap.data,
+    calendario: calendario.data,
+    atividades: atividades.data,
     contratos: daObra(banco.contratosEmpreiteiro).map(montarContratoEmpreiteiro),
   })
 }

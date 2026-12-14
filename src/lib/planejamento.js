@@ -354,3 +354,28 @@ export function errosDaRestricao(dados) {
 }
 
 export const motivoParaNaoSalvarRestricao = (dados) => Object.values(errosDaRestricao(dados))[0] ?? null
+
+// ── Onde a atividade da EAP pode ficar ───────────────────────────
+// A mãe nova tem que estar ativa (nem arquivada, nem dentro de uma arquivada)
+// e não pode ser a própria atividade nem uma filha dela (a árvore viraria laço).
+export function motivoParaNaoPendurar(lista, atual, paiId) {
+  if (paiId && paiId !== atual?.pai_id && !montarArvore(lista).some((x) => x.id === paiId)) {
+    return 'A atividade escolhida para ficar dentro não está nesta obra.'
+  }
+  if (atual && paiId && (paiId === atual.id || descendentes(lista, atual.id).has(paiId))) {
+    return 'Uma atividade não pode ficar dentro dela mesma.'
+  }
+  return null
+}
+
+// Erro do banco ao gravar no Planejamento → frase para a tela.
+// As travas do banco (gatilhos) já falam português; as regras CHECK e a RLS não.
+export function mensagemDoPlanejamento(erro) {
+  if (!erro) return null
+  const texto = erro.message ?? ''
+  if (erro.code === '42501' && /permission denied|row-level security/i.test(texto)) return 'Você não tem permissão para fazer isso nesta obra.'
+  if (erro.code === '23514' && /check constraint/i.test(texto)) return 'Algum campo está com valor inválido. Confira e tente de novo.'
+  if (['23514', '42501'].includes(erro.code)) return texto
+  if (/fetch|network/i.test(texto)) return 'Sem conexão com o servidor. Nada foi gravado; confira a internet e tente de novo.'
+  return 'Não foi possível gravar. Nada foi gravado; tente de novo.'
+}
