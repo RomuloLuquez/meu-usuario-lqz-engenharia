@@ -6,6 +6,8 @@ de quem vê e quem grava, e de como isso foi conferido.
 ## O que está pronto
 
 - **Login real** (Supabase Auth). Conta criada pelo navegador nasce `usuario`/`pendente`.
+- **Senha:** o servidor exige 8 caracteres com letras e números e recusa senha já vazada na
+  internet (plano Pro do Supabase, desde 15/12/2026).
 - **Ninguém muda o próprio papel, situação ou módulos** — trava no banco (`privado.travar_perfil`).
 - **Conta pendente ou bloqueada não lê nem grava nada**, mesmo sendo membro de obra e com todos
   os módulos ligados: toda regra passa por `privado.meu_papel()`, que só responde para conta `ativo`.
@@ -32,19 +34,19 @@ Rodar pelo MCP do Supabase depois de qualquer mudança de permissão.
 
 ## Avisos do painel do Supabase que ficam (de propósito)
 
+Só um, desde 15/12/2026:
+
 1. **Cinco funções de nomes rodam com poder de dono** (`autores_dos_diarios`, `equipe_da_obra`,
    `locadoras_dos_equipamentos`, `nomes_da_qualidade`, `nomes_dos_fornecedores`). Devolvem
    id e nome (a `equipe_da_obra` também o papel, e só para Admin mestre e Gerente), para a tela
    mostrar "quem lançou" sem abrir a ficha completa da pessoa ou da empresa. Todas exigem conta
    ativa; as que recebem uma obra conferem se a pessoa vê aquela obra. Testado: conta pendente
    recebe 0 linhas em todas.
-2. **Proteção contra senha vazada desligada.** É uma chave do painel do Supabase
-   (Authentication → senhas). Decisão do Rômulo; pode depender do plano contratado.
 
 ## Anotado para depois (não bloqueia)
 
 - Telas de criar/editar/apagar fornecedor (hoje a tela só lista) — decisão de produto.
 - Foto enviada e não usada fica no bucket (arquivo órfão); limpar exige rotina própria.
 - Se a pessoa perde um módulo com a tela aberta, a lista volta vazia em vez de "sem acesso".
-- Antes de dado real: Vercel (Etapa 9), cadastro público desligado ou mantido com aprovação,
-  e a conferência de segurança completa.
+- App no ar desde 14/12/2026 (https://lqz-engenharia.vercel.app); cadastro aberto com aprovação
+  (conta nova nasce pendente). Antes de dado real: a conferência de segurança completa.
