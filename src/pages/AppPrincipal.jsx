@@ -115,9 +115,13 @@ function Shell({ perfil, onSair }) {
 
   let corpo
   if (carregando) corpo = <Carregando />
-  else if (!obraId && !['equipe', 'perfil', 'fornecedores'].includes(screen)) {
+  else if (!obraId && !['equipe', 'perfil', 'fornecedores', 'obras'].includes(screen)) {
     corpo = <div className="miolo">{pode('obra.criar', perfil)
-      ? <Vazio titulo="Nenhuma obra cadastrada" texto="Comece criando a primeira obra." />
+      ? (
+        <Vazio titulo="Nenhuma obra cadastrada" texto="Comece criando a primeira obra.">
+          {telaPermitida(perfil, 'obras') && <button type="button" className="btn principal" onClick={() => goto('obras', { nova: true })}>Criar obra</button>}
+        </Vazio>
+      )
       : <Vazio titulo="Nenhuma obra liberada para você" texto="Peça ao administrador para incluir você na obra em que trabalha." />}</div>
   } else {
     switch (screen) {
@@ -129,7 +133,7 @@ function Shell({ perfil, onSair }) {
       case 'pagamento': corpo = <Pagamento {...p} id={params.id} />; break
       case 'notas': corpo = <Notas {...p} />; break
       case 'nota': corpo = <Nota {...p} id={params.id} />; break
-      case 'obras': corpo = <Obras {...p} />; break
+      case 'obras': corpo = <Obras {...p} nova={params.nova} />; break
       case 'obra': corpo = <Obra {...p} aba={params.aba} />; break
       case 'comparativo': corpo = <Comparativo {...p} />; break
       case 'relatorios': corpo = <Suspense fallback={<Carregando />}><Relatorios {...p} /></Suspense>; break

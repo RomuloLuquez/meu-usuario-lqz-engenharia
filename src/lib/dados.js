@@ -7,7 +7,8 @@
 // obra_id. Assim nenhuma tela consegue esquecer o filtro.
 // Exceções, todas com o nome dizendo o que são:
 //   - listarObrasPermitidas: a lista de obras do seletor;
-//   - listarFornecedores: cadastro compartilhado, sem obra_id;
+//   - criarObra, editarObra, apagarObra: o cadastro das próprias obras (gestão);
+//   - listarFornecedores, criarFornecedor, editarFornecedor, apagarFornecedor: cadastro compartilhado, sem obra_id;
 //   - listarCatalogoDeMateriais: cadastro compartilhado, sem obra_id;
 //   - listarEmpresasParaPendencia: só id e nome dos fornecedores, sem obra_id;
 //   - listarModelosFvs: modelos de FVS, cadastro compartilhado, sem obra_id;
@@ -20,7 +21,8 @@ import { supabase } from './supabase.js'
 import { mensagemDoLogin, mensagemDaConta } from './acesso.js'
 import { hojeIso, paraIso, arredondar, centavos } from './formato.js'
 import { pagamentoPendente, notaPendente, montarPagamento, montarNota, mensagemDoDinheiro } from './conciliacao.js'
-import { alertaDeDevolucao } from './obras.js'
+import { alertaDeDevolucao, normalizarObra, errosDaObra } from './obras.js'
+import { normalizarFornecedor, errosDoFornecedor } from './fornecedores.js'
 import { motivoParaNaoSalvarDiario, mensagemDoDiario, caminhoDaFoto, mensagemDaFoto } from './diario.js'
 import { motivoParaNaoCriar, motivoParaNaoMover, lerQuantidade } from './materiais.js'
 import { mensagemDoBanco } from './erros.js'
@@ -43,7 +45,7 @@ import {
   motivoParaNaoFinalizar, motivoParaNaoAbrirNC, motivoParaNaoMoverNC, textoDaTimeline, numerarItens, modeloMudou,
 } from './fvs.js'
 import { motivoParaNaoSalvarObservacao, motivoParaNaoMoverObservacao } from './gemba.js'
-import { SITUACOES_VISTORIA_FVS } from './situacoes.js'
+import { SITUACOES_VISTORIA_FVS, TIPOS_OBRA, SITUACOES_OBRA } from './situacoes.js'
 
 // Texto idêntico ao CHECK do banco.
 const [, VISTORIA_CONCLUIDA] = SITUACOES_VISTORIA_FVS
@@ -163,6 +165,47 @@ export async function buscarObraAtual() {
   const { data, error } = await supabase.from('obras').select(CAMPOS_OBRA).eq('id', obraAtualId).maybeSingle()
   if (error) return { data: null, erro: ERRO_OBRAS }
   return data ? { data, erro: null } : falha(SEM_OBRA)
+}
+
+// Cadastro da obra (Admin mestre e Gerente; a RLS confere). O % de avanço não se grava aqui: o banco guarda.
+// `outras`: as obras da lista, para recusar código repetido antes de ir ao banco.
+function mensagemDaObra(error) {
+  if (error.code === '23505') return 'Já existe uma obra com este código.'
+  if (error.code === '42501' && /permission denied|row-level security/i.test(error.message ?? '')) return 'Só o Admin mestre e o Gerente cadastram obras.'
+  return mensagemDoBanco(error)
+}
+const motivoDaObra = (dados, outras, idProprio) =>
+  Object.values(errosDaObra(dados, { tipos: TIPOS_OBRA, situacoes: SITUACOES_OBRA, outras, idProprio }))[0]
+
+export async function criarObra(dados, outras = []) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const motivo = motivoDaObra(dados, outras, null)
+  if (motivo) return falha(motivo)
+  const { data, error } = await supabase.from('obras').insert(normalizarObra(dados)).select(CAMPOS_OBRA).single()
+  if (error) return falha(mensagemDaObra(error))
+  return ok(data)
+}
+
+export async function editarObra(id, dados, outras = []) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const motivo = motivoDaObra(dados, outras, id)
+  if (motivo) return falha(motivo)
+  const { data, error } = await supabase.from('obras').update(normalizarObra(dados)).eq('id', id).select(CAMPOS_OBRA).maybeSingle()
+  if (error) return falha(mensagemDaObra(error))
+  if (!data) return falha('Só o Admin mestre e o Gerente editam obras.')
+  return ok(data)
+}
+
+// Só a obra vazia: com qualquer lançamento o banco recusa (chave estrangeira) e ela vira Concluída.
+export async function apagarObra(id) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('obras').delete().eq('id', id).select('id')
+  if (error) {
+    if (error.code === '23503') return falha('Esta obra já tem lançamentos e não pode ser apagada. Mude a situação para Concluída.')
+    return falha(mensagemDaObra(error))
+  }
+  if (!data.length) return falha('Só o Admin mestre e o Gerente apagam obras.')
+  return ok(true)
 }
 
 // Quem está na obra escolhida (ficha da obra). Só id, nome e papel: o e-mail é só do admin.
@@ -1492,10 +1535,48 @@ export async function excluirObservacaoGemba(id) {
 // Fornecedores com a ficha completa (CNPJ, telefone, e-mail): só quem tem o módulo Fornecedores (a RLS filtra).
 export async function listarFornecedores() {
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }
-  const lidos = await todasAsLinhas(() => supabase.from('fornecedores').select('id, nome, documento, telefone, email').order('nome').order('id'))
+  const lidos = await todasAsLinhas(() => supabase.from('fornecedores').select(CAMPOS_FORNECEDOR).order('nome').order('id'))
   if (lidos.error) return falha('Não foi possível carregar os fornecedores. Confira a internet e tente de novo.')
   return ok(lidos.data.sort((a, b) => a.nome.localeCompare(b.nome)))
 }
+function mensagemDoFornecedor(error) {
+  if (error.code === '42501' && /permission denied|row-level security/i.test(error.message ?? '')) return 'Você não tem permissão para mexer no cadastro de fornecedores.'
+  return mensagemDoBanco(error)
+}
+const CAMPOS_FORNECEDOR = 'id, nome, documento, telefone, email'
+
+// `outros`: a lista já carregada, para recusar nome repetido antes de ir ao banco.
+export async function criarFornecedor(dados, outros = []) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const motivo = Object.values(errosDoFornecedor(dados, { outros }))[0]
+  if (motivo) return falha(motivo)
+  const { data, error } = await supabase.from('fornecedores').insert(normalizarFornecedor(dados)).select(CAMPOS_FORNECEDOR).single()
+  if (error) return falha(mensagemDoFornecedor(error))
+  return ok(data)
+}
+
+export async function editarFornecedor(id, dados, outros = []) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const motivo = Object.values(errosDoFornecedor(dados, { outros, idProprio: id }))[0]
+  if (motivo) return falha(motivo)
+  const { data, error } = await supabase.from('fornecedores').update(normalizarFornecedor(dados)).eq('id', id).select(CAMPOS_FORNECEDOR).maybeSingle()
+  if (error) return falha(mensagemDoFornecedor(error))
+  if (!data) return falha('Você não tem permissão para editar fornecedores.')
+  return ok(data)
+}
+
+// Só sem nada ligado (pagamento, nota, pedido, contrato, equipamento, pendência): o banco recusa pela chave estrangeira.
+export async function apagarFornecedor(id) {
+  if (!supabase) return { data: null, erro: SEM_SERVIDOR }
+  const { data, error } = await supabase.from('fornecedores').delete().eq('id', id).select('id')
+  if (error) {
+    if (error.code === '23503') return falha('Este fornecedor já aparece em pagamento, nota, pedido ou contrato e não pode ser apagado.')
+    return falha(mensagemDoFornecedor(error))
+  }
+  if (!data.length) return falha('Só o Admin mestre e o Gerente apagam fornecedores.')
+  return ok(true)
+}
+
 // Catálogo de materiais (compartilhado entre as obras; do banco).
 export async function listarCatalogoDeMateriais() {
   if (!supabase) return { data: null, erro: SEM_SERVIDOR }

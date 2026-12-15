@@ -31,8 +31,25 @@ export function ObraProvider({ perfil, children }) {
     setObraId(id)
   }
 
+  // Depois de criar ou editar no cadastro: a lista (e o seletor) mostram a obra sem recarregar o app.
+  function guardarObra(nova) {
+    setObras((lista) => [...lista.filter((o) => o.id !== nova.id), nova].sort((a, b) => a.nome.localeCompare(b.nome)))
+  }
+
+  // Depois de apagar: se era a escolhida, escolhe outra pela regra de sempre.
+  function tirarObra(id) {
+    const resto = obras.filter((o) => o.id !== id)
+    setObras(resto)
+    if (id !== obraId) return
+    const outra = escolherObraInicial(resto, null)
+    definirObraAtual(outra)
+    if (outra) localStorage.setItem(chaveObraEscolhida(perfil.id), outra)
+    else localStorage.removeItem(chaveObraEscolhida(perfil.id))
+    setObraId(outra)
+  }
+
   const obra = obras?.find((o) => o.id === obraId) ?? null
-  const valor = { obras, obra, obraId, trocarObra, carregando: obras === null && !erro, erro }
+  const valor = { obras, obra, obraId, trocarObra, guardarObra, tirarObra, carregando: obras === null && !erro, erro }
   return <ObraContext.Provider value={valor}>{children}</ObraContext.Provider>
 }
 

@@ -3,8 +3,9 @@ import { telaPermitida, pode } from '../lib/permissoes'
 import { rotuloDoPapel } from '../lib/acesso'
 import { useState } from 'react'
 import { useObra } from '../lib/ObraContext'
+import { FolhaObra } from './obras'
 import {
-  buscarContratoDaObra, resumoDaConciliacao, listarPagamentos, listarDiarios, listarServicos,
+  editarObra, apagarObra, buscarContratoDaObra, resumoDaConciliacao, listarPagamentos, listarDiarios, listarServicos,
   listarEquipamentos, listarMedicoes, listarEquipeDaObra,
 } from '../lib/dados'
 import { dataBR, dataCurta, mesDeReferencia, reais, arredondar, hojeIso } from '../lib/formato'
@@ -14,11 +15,35 @@ import { useCarga, juntar } from '../components/useCarga'
 
 const ABAS = ['Resumo', 'Diário', 'Cronograma', 'Equipamentos', 'Medição', 'Financeiro', 'Equipe']
 
-export function Obra({ goto, perfil, aba: abaInicial }) {
+export function Obra({ goto, avisar, perfil, aba: abaInicial }) {
   // Atalho para tela que a pessoa não abre (módulo desligado) não aparece.
   const abre = (tela) => telaPermitida(perfil, tela)
-  const { obra } = useObra()
+  const { obra, obras, guardarObra, tirarObra } = useObra()
   const [aba, setAba] = useState(ABAS.includes(abaInicial) ? abaInicial : 'Resumo')
+  const [editando, setEditando] = useState(false)
+
+  async function salvar(dados) {
+    const { data, erro } = await editarObra(obra.id, dados, obras)
+    if (erro) { avisar(erro); return false }
+    guardarObra(data)
+    setEditando(false)
+    avisar('Obra salva')
+    return true
+  }
+
+  async function apagar() {
+    const { erro } = await apagarObra(obra.id)
+    if (erro) { avisar(erro); return false }
+    avisar(`Obra ${obra.codigo} apagada`)
+    goto('obras')
+    tirarObra(obra.id)
+    return true
+  }
+
+  const folhaEditar = editando && (
+    <FolhaObra titulo="Editar obra" inicial={obra} outras={obras} onSalvar={salvar}
+      onApagar={pode('obra.apagar', perfil) ? apagar : undefined} onFechar={() => setEditando(false)} />
+  )
   const { data, erro, carregando } = useCarga(() => juntar({
     contrato: buscarContratoDaObra(), conciliacao: resumoDaConciliacao(), pagamentos: listarPagamentos(),
     diarios: listarDiarios(), servicos: listarServicos(), equipamentos: listarEquipamentos(),
@@ -26,12 +51,13 @@ export function Obra({ goto, perfil, aba: abaInicial }) {
   }))
 
   const cabecalho = (
-    <Cabecalho titulo={obra.nome} sub={`${obra.percentual_avanco}% concluída`} onVoltar={() => goto('obras')}>
+    <Cabecalho titulo={obra.nome} sub={`${obra.percentual_avanco}% concluída`} onVoltar={() => goto('obras')}
+      acao={pode('obra.editar', perfil) && <button type="button" className="acao-topo" onClick={() => setEditando(true)}>Editar</button>}>
       <Abas abas={ABAS} atual={aba} onTrocar={setAba} rotulo="Partes da obra" />
     </Cabecalho>
   )
-  if (carregando) return <>{cabecalho}<Carregando /></>
-  if (erro) return <>{cabecalho}<Erro texto={erro} /></>
+  if (carregando) return <>{cabecalho}<Carregando />{folhaEditar}</>
+  if (erro) return <>{cabecalho}<Erro texto={erro} />{folhaEditar}</>
   const d = data
   const hoje = hojeIso()
 
@@ -122,5 +148,5 @@ export function Obra({ goto, perfil, aba: abaInicial }) {
     )
   }
 
-  return <>{cabecalho}<div className="miolo">{conteudo}</div></>
+  return <>{cabecalho}<div className="miolo">{conteudo}</div>{folhaEditar}</>
 }

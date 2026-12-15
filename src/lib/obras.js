@@ -42,3 +42,41 @@ export function servicoAtrasado(servico, hoje) {
   const previsto = previstoParaHoje(servico, hoje)
   return previsto !== null && servico.percentual_realizado < previsto
 }
+
+// ── Cadastro da obra ──────────────────────────────────────────
+// O que vai para o banco: textos sem espaço sobrando, código em maiúsculas, vazio vira nulo.
+const limpo = (t) => (t ?? '').replace(/\s+/g, ' ').trim()
+export function normalizarObra(d) {
+  return {
+    codigo: limpo(d.codigo).toUpperCase(),
+    nome: limpo(d.nome),
+    tipo: d.tipo,
+    situacao: d.situacao || 'Em andamento',
+    contratante: limpo(d.contratante),
+    endereco: limpo(d.endereco) || null,
+    data_inicio: d.data_inicio || null,
+    data_prevista_termino: d.data_prevista_termino || null,
+  }
+}
+
+// Erros campo a campo ({} = pode gravar). `outras`: as obras que já existem (para não repetir o código);
+// `idProprio`: a obra que está sendo editada, que não conta como repetida.
+const DATA = /^\d{4}-\d{2}-\d{2}$/
+export function errosDaObra(dados, { tipos, situacoes, outras = [], idProprio = null }) {
+  const o = normalizarObra(dados)
+  const erros = {}
+  if (!o.codigo) erros.codigo = 'Dê um código curto para a obra (ex.: APTO302).'
+  else if (o.codigo.length > 20) erros.codigo = 'O código tem no máximo 20 letras ou números.'
+  else if (!/^[A-Z0-9][A-Z0-9-]*$/.test(o.codigo)) erros.codigo = 'Use só letras, números e hífen, sem espaço nem acento.'
+  else if (outras.some((x) => x.id !== idProprio && x.codigo?.toUpperCase() === o.codigo)) erros.codigo = 'Já existe uma obra com este código.'
+  if (!o.nome) erros.nome = 'Dê o nome da obra.'
+  if (!tipos.includes(o.tipo)) erros.tipo = 'Escolha o tipo da obra.'
+  if (!situacoes.includes(o.situacao)) erros.situacao = 'Escolha a situação.'
+  if (!o.contratante) erros.contratante = 'Diga quem contratou a obra.'
+  if (o.data_inicio && !DATA.test(o.data_inicio)) erros.data_inicio = 'Data inválida.'
+  if (o.data_prevista_termino && !DATA.test(o.data_prevista_termino)) erros.data_prevista_termino = 'Data inválida.'
+  else if (o.data_inicio && o.data_prevista_termino && o.data_prevista_termino < o.data_inicio) {
+    erros.data_prevista_termino = 'A entrega não pode ser antes do início.'
+  }
+  return erros
+}
