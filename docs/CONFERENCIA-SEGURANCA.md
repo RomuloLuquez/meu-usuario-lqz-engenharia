@@ -4,11 +4,12 @@ App: https://lqz-engenharia.vercel.app · Banco: Supabase (plano Pro) · Código
 Feita de fora (como um estranho na internet) e de dentro (como cada tipo de conta).
 Nada foi mudado durante a conferência; os testes no banco rodaram em transação desfeita.
 
-## Nota: 8,5 de 10
+## Nota: 9 de 10
 
-Os dados estão bem trancados. O que tira pontos é de fora do banco: o código está aberto
-no GitHub e o site não tem as proteções de navegador recomendadas. Com os itens 1 e 2
-resolvidos, a nota vai a 9,5.
+Os dados estão bem trancados. A conferência deu 8,5; com as proteções de navegador no ar
+(item 2, resolvido em 15/12/2026) foi a 9. O que falta para 9,5 é o repositório privado
+(item 1): o Rômulo decidiu seguir assim por ora, em 15/12/2026, porque não há segredo nem
+dado real no repositório.
 
 ## O que passou
 
@@ -38,8 +39,8 @@ resolvidos, a nota vai a 9,5.
 
 | # | Gravidade | O que é | Como resolver | Quem |
 |---|---|---|---|---|
-| 1 | Média | **O repositório do GitHub está público.** Qualquer pessoa lê o código, as regras do banco, os documentos do projeto e o e-mail de autor dos envios. Não há senha nem dado real lá, mas não há motivo para ficar aberto. | GitHub → repositório → **Settings** → **Danger Zone** → **Change visibility** → **Private**. A Vercel continua publicando normalmente. | Rômulo |
-| 2 | Baixa | **O site não manda as proteções de navegador** (impedir que outro site "embrulhe" o app numa moldura para enganar cliques, e afins). | Acrescentar os cabeçalhos no `vercel.json`. | Agente |
+| 1 | Média | **O repositório do GitHub está público.** Qualquer pessoa lê o código, as regras do banco, os documentos do projeto e o e-mail de autor dos envios. Não há senha nem dado real lá, mas não há motivo para ficar aberto. | GitHub → repositório → **Settings** → **Danger Zone** → **Change visibility** → **Private**. A Vercel continua publicando normalmente. Aceito por ora (15/12/2026). | Rômulo |
+| 2 | ✅ Resolvido | **O site não mandava as proteções de navegador** (impedir que outro site "embrulhe" o app numa moldura para enganar cliques, e afins). | Cabeçalhos no `vercel.json`, no ar desde 15/12/2026. | Agente |
 | 3 | Baixa | **Conta de teste ativa** ("Teste Engenheiro", Usuário). | Antes de dado real: bloquear a conta na tela Equipe. | Rômulo |
 | 4 | Baixa | **Dados de exemplo misturados com testes** (pendência #7, diário, vínculo, NC-005 etc.). | Antes de dado real: decidir se começa limpo ou mantém o exemplo. | Rômulo decide |
 | 5 | Opcional | **Login em duas etapas** (código no celular) para o Admin mestre. | Exige uma tela nova no app. | Decisão do Rômulo |
